@@ -18,6 +18,7 @@ import (
 	"github.com/smackerel/smackerel/internal/backup"
 	"github.com/smackerel/smackerel/internal/config"
 	"github.com/smackerel/smackerel/internal/intelligence/surfacing"
+	"github.com/smackerel/smackerel/internal/mcp/audit"
 	"github.com/smackerel/smackerel/internal/metrics"
 	"github.com/smackerel/smackerel/internal/scheduler"
 	"github.com/smackerel/smackerel/internal/telegram"
@@ -137,6 +138,16 @@ func run() error {
 	// not scrolling for a boot line. Publish the gauge from the same resolved
 	// value so the two can never disagree.
 	metrics.SetCorpusGrantEnforcementMode(corpusGrantEnforce)
+
+	// Spec 109 SCOPE-01 — resolve the MCP knowledge-server settings exactly
+	// once, before any service is built. Absent, empty or malformed is a boot
+	// refusal; there is no default for the flag, the audience, or the bound.
+	mcpCfg, err := resolveMCPSettings(mcpEnv())
+	if err != nil {
+		return fmt.Errorf("mcp knowledge server configuration: %w", err)
+	}
+	slog.Info("mcp knowledge server settings resolved",
+		"env_var", mcpKnowledgeServerEnvVar, "enabled", mcpCfg.Enabled)
 
 	// Build core services (DB, NATS, pipeline, knowledge, etc.)
 	svc, err := buildCoreServices(ctx, cfg)
@@ -289,6 +300,19 @@ func run() error {
 	// bridge ⇒ no-op; ingestion keeps using the deterministic TierSignals
 	// fallback. Only wired when judgment_source=scenario.
 	wireEvergreenScorer(agentBridge, svc.evergreenScorer, cfg.Retrieval.Evergreen.JudgmentSource)
+
+	// Spec 109 SCOPE-01 — mount /mcp (stateless Streamable HTTP) on this same
+	// listener, outside bearerAuthMiddleware: the MCP authorizer is its own
+	// (D3). Mounts nothing when mcp.knowledge_server is false.
+	{
+		var auditDB audit.Execer
+		if svc != nil && svc.pg != nil && svc.pg.Pool != nil {
+			auditDB = svc.pg.Pool
+		}
+		if err := mountMCP(router, mcpCfg, cfg, auditDB, version); err != nil {
+			return fmt.Errorf("mcp knowledge server mount: %w", err)
+		}
+	}
 
 	// Spec 061 SCOPE-05 design §17.4 — when Telegram is configured to
 	// run in webhook mode, register the POST handler on the existing

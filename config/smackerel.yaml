@@ -1160,6 +1160,24 @@ auth:
   # in every train; spec 108 Scope 03 owns the flip to ENFORCE.
   corpus_grant_enforcement: false
 
+# Spec 109 — MCP Knowledge Server (specs/109-mcp-knowledge-server/). Every key
+# is REQUIRED with NO default: scripts/commands/config.sh reads each with
+# required_value and emits it with the fail-loud ${VAR:?...} form, and cmd/core
+# refuses to start on an absent or malformed value (resolveMCPKnowledgeServer).
+mcp:
+  # The mcpKnowledgeServer flag (spec §15). false mounts nothing: /mcp does not
+  # exist on the listener. Closed two-value vocabulary "true"/"false"; anything
+  # else is REFUSED-BOOT. Default-ON in exactly one train (`next`) is delivered
+  # by the Scope 07 flag bundles; until then it stays false here and is true only
+  # in environments.test, so the disposable lane exercises the real mount.
+  knowledge_server: false
+  # The audience (`aud` claim) an MCP credential MUST carry. Verified by
+  # POSITIVE equality at /mcp, so a legacy first-party token (no aud) is
+  # rejected. Wired into issuance by auth.IssueOptions.Audience (F-109-004).
+  audience: "smackerel-mcp"
+  # Upper bound on one /mcp request body, enforced with http.MaxBytesReader.
+  max_request_bytes: 1048576
+
 # Spec 061 SCOPE-06c (Round 71d) — Hardware-tier × model-role matrix.
 # Switch key: SMACKEREL_HARDWARE_TIER={cpu,accel}. REQUIRED at
 # `./smackerel.sh config generate` time, fail-loud per smackerel-no-defaults
@@ -2691,6 +2709,10 @@ environments:
     # Spec 044 — per-user bearer auth disabled in test (test stack uses
     # the disposable shared SMACKEREL_AUTH_TOKEN; SCN-AUTH-005/011).
     auth_enabled: false
+    # Spec 109 SCOPE-01 — the disposable test stack mounts /mcp so the live
+    # e2e lane exercises the real endpoint. Every other environment inherits
+    # mcp.knowledge_server (false) until the Scope 07 train bundles land.
+    mcp_knowledge_server: true
     # Spec 064 SCOPE-07 — test stack auto-starts SearxNG so the integration
     # leg runs `TestSearxNGIntegration_Smoke` against a real container.
     # smackerel.sh integration injects OPEN_KNOWLEDGE_SEARXNG_URL=http://searxng:8080

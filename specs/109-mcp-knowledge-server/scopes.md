@@ -180,7 +180,7 @@ toolset. Recorded in `scenario-manifest.json` with `plannedIn: null` and status 
 
 ## Scope 01: MCP Foundation — Credential, Authorizer, Projection, Refusal, Audit, Transport
 
-**Status:** Not Started
+**Status:** In Progress
 **Depends On:** — (root scope; blocks 02, 03, 04, 05, 06, 07)
 **Foundation:** `foundation: true` — this is the capability foundation (`design.md` § Capability Foundation)
 **Resolves:** F-109-004 (missing `aud` claim — conformance blocker)
@@ -293,18 +293,18 @@ And the client observes changes only by calling a tool
 
 ### Definition of Done
 
-- [ ] `internal/mcp/` exists with exactly the six sub-packages of `design.md` §2; no import edge from `internal/agent` or `internal/assistant` into `internal/mcp`
-- [ ] `/mcp` is mounted on the existing `smackerel-core` listener — no new port, no new service, no new container; MCP is **not** registered as an assistant `TransportAdapter`
-- [ ] `TP-01-01` unit test passes — `IssueToken` emits the MCP `aud` claim (F-109-004 closed)
-- [ ] `TP-01-02` unit test passes — legacy no-`aud` bearer rejected by positive equality, not a negative filter
-- [ ] `TP-01-03` unit test passes — no session, connection state, or `initialize` snapshot authorizes a request
-- [ ] `TP-01-04` unit test passes — `projection.Artifact` field set is closed by two-way set equality; no open field, no `content_raw`, no `external_ref`
-- [ ] `TP-01-05` unit test passes — `agent.Outcome` mapping table complete and the banned-string scan is clean
-- [ ] `TP-01-06` integration test passes — append-only ledger rows use only the closed seven tokens; `agent_traces` untouched
-- [ ] `TP-01-07` e2e-api test passes — zero server-initiated messages across a full session
-- [ ] `mcp.knowledge_server` resolves fail-loud with **no** default; absent/malformed value aborts startup
-- [ ] `TP-01-08` regression e2e-api test passes — audience binding, per-request authorization, the closed refusal vocabulary, and the no-push transport are permanently protected
-- [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-01-08`, `./smackerel.sh test e2e`)
+- [x] `internal/mcp/` exists with exactly the six sub-packages of `design.md` §2; no import edge from `internal/agent` or `internal/assistant` into `internal/mcp`
+- [x] `/mcp` is mounted on the existing `smackerel-core` listener — no new port, no new service, no new container; MCP is **not** registered as an assistant `TransportAdapter`
+- [x] `TP-01-01` unit test passes — `IssueToken` emits the MCP `aud` claim (F-109-004 closed)
+- [x] `TP-01-02` unit test passes — legacy no-`aud` bearer rejected by positive equality, not a negative filter
+- [x] `TP-01-03` unit test passes — no session, connection state, or `initialize` snapshot authorizes a request
+- [x] `TP-01-04` unit test passes — `projection.Artifact` field set is closed by two-way set equality; no open field, no `content_raw`, no `external_ref`
+- [x] `TP-01-05` unit test passes — `agent.Outcome` mapping table complete and the banned-string scan is clean
+- [x] `TP-01-06` integration test passes — append-only ledger rows use only the closed seven tokens; `agent_traces` untouched
+- [x] `TP-01-07` e2e-api test passes — zero server-initiated messages across a full session
+- [x] `mcp.knowledge_server` resolves fail-loud with **no** default; absent/malformed value aborts startup
+- [x] `TP-01-08` regression e2e-api test passes — audience binding, per-request authorization, the closed refusal vocabulary, and the no-push transport are permanently protected
+- [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-01-08`, `./smackerel.sh test e2e`)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
 - [ ] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 

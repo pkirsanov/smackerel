@@ -49,6 +49,15 @@ type IssueOptions struct {
 	// nil or empty, IssueToken OMITS the claim entirely so the wire
 	// shape matches a legacy spec-044 token byte-for-byte.
 	Scopes []string
+
+	// Audience is the optional PASETO `aud` claim (spec 109 F-109-004).
+	// When empty, IssueToken OMITS the claim entirely so every legacy
+	// first-party token keeps its byte-for-byte wire shape — and, by
+	// the same token, carries NO audience, which is precisely why the
+	// MCP verifier must require a positive audience match rather than a
+	// negative filter. A non-empty value mints a token bound to that one
+	// audience (the MCP server's configured audience, never a default).
+	Audience Audience
 }
 
 // IssueResult is the PASETO v4.public wire token plus the IssuedAt /
@@ -109,6 +118,10 @@ func IssueToken(opts IssueOptions) (IssueResult, error) {
 		if err := token.Set("scope", opts.Scopes); err != nil {
 			return IssueResult{}, fmt.Errorf("auth: set scope claim: %w", err)
 		}
+	}
+
+	if opts.Audience != "" {
+		token.SetAudience(string(opts.Audience))
 	}
 
 	wire := token.V4Sign(secret, nil)

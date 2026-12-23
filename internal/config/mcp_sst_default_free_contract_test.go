@@ -1,0 +1,143 @@
+// Package config — spec 109 SCOPE-01 contract test for the three SST keys
+// `mcp.knowledge_server`, `mcp.audience` and `mcp.max_request_bytes`.
+//
+// Under .github/instructions/smackerel-no-defaults.instructions.md none of them
+// may be supplied by a fallback. A defaulted flag would turn a deleted SST key
+// into a silent, permanent "off"; a defaulted audience would let every legacy
+// first-party token (which carries no aud) satisfy the check meant to reject
+// it. Two obligations, asserted separately so a failure names the right one:
+//
+//  1. DECLARED — each key exists in config/smackerel.yaml with a non-null,
+//     correctly-typed scalar.
+//  2. NO DEFAULT ON THE RESOLUTION PATH — the generator reads each key through
+//     `required_value` (directly, or via `env_override_value`, whose own
+//     fallthrough is `required_value`) and emits it with the fail-loud
+//     `${VAR:?…}` form. No `${VAR:-…}`, `${VAR-…}`, `${VAR:=…}`, getenv with a
+//     default, or `yaml_get … || VAR=…` shape may exist for these keys.
+//
+// The invariant is a pure function over text so the adversarial fixtures are
+// literals and the real generator is never mutated.
+package config
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+type mcpSSTKey struct {
+	yamlPath string
+	envVar   string
+	// readCall is the exact read the generator must contain.
+	readCall string
+	tag      string
+}
+
+var mcpSSTKeys = []mcpSSTKey{
+	{"mcp.knowledge_server", "SMACKEREL_MCP_KNOWLEDGE_SERVER", "env_override_value mcp_knowledge_server mcp.knowledge_server", "!!bool"},
+	{"mcp.audience", "SMACKEREL_MCP_AUDIENCE", "required_value mcp.audience", "!!str"},
+	{"mcp.max_request_bytes", "SMACKEREL_MCP_MAX_REQUEST_BYTES", "required_value mcp.max_request_bytes", "!!int"},
+}
+
+type mcpSSTDoc struct {
+	MCP struct {
+		KnowledgeServer yaml.Node `yaml:"knowledge_server"`
+		Audience        yaml.Node `yaml:"audience"`
+		MaxRequestBytes yaml.Node `yaml:"max_request_bytes"`
+	} `yaml:"mcp"`
+}
+
+func assertMCPSSTHasNoDefault(sstYAML, resolution string) error {
+	var doc mcpSSTDoc
+	if err := yaml.Unmarshal([]byte(sstYAML), &doc); err != nil {
+		return fmt.Errorf("contract violation: config/smackerel.yaml is not valid YAML: %w", err)
+	}
+	nodes := map[string]yaml.Node{
+		"mcp.knowledge_server":  doc.MCP.KnowledgeServer,
+		"mcp.audience":          doc.MCP.Audience,
+		"mcp.max_request_bytes": doc.MCP.MaxRequestBytes,
+	}
+	for _, k := range mcpSSTKeys {
+		n := nodes[k.yamlPath]
+		if n.Kind == 0 {
+			return fmt.Errorf("contract violation: config/smackerel.yaml does not declare %s", k.yamlPath)
+		}
+		if n.Tag != k.tag {
+			return fmt.Errorf("contract violation: %s is %s (%q), want %s; an empty or null declaration is not a declaration", k.yamlPath, n.Tag, n.Value, k.tag)
+		}
+		if k.tag == "!!str" && strings.TrimSpace(n.Value) == "" {
+			return fmt.Errorf("contract violation: %s is empty", k.yamlPath)
+		}
+		if !strings.Contains(resolution, k.readCall) {
+			return fmt.Errorf("contract violation: the resolution path never calls %q; a missing SST key would resolve to empty instead of aborting generation", k.readCall)
+		}
+		if !strings.Contains(resolution, "${"+k.envVar+":?") {
+			return fmt.Errorf("contract violation: %s is never emitted with the fail-loud ${%s:?…} form", k.envVar, k.envVar)
+		}
+		for _, shape := range []string{"${" + k.envVar + ":-", "${" + k.envVar + "-", "${" + k.envVar + ":="} {
+			if strings.Contains(resolution, shape) {
+				return fmt.Errorf("contract violation (smackerel-no-defaults): fallback shape %q on the resolution path", shape)
+			}
+		}
+		if regexp.MustCompile(`(?i)getenv(?:or)?\(\s*"?` + regexp.QuoteMeta(k.envVar) + `"?\s*,`).MatchString(resolution) {
+			return fmt.Errorf("contract violation (smackerel-no-defaults): %s read via a getenv-with-default", k.envVar)
+		}
+		if regexp.MustCompile(regexp.QuoteMeta(k.yamlPath) + `[^\n]*\|\|`).MatchString(resolution) {
+			return fmt.Errorf("contract violation (smackerel-no-defaults): %s read with a `||` fallback; the key is REQUIRED and must abort", k.yamlPath)
+		}
+	}
+	return nil
+}
+
+const mcpSSTBaselineYAML = `mcp:
+  knowledge_server: false
+  audience: "smackerel-mcp"
+  max_request_bytes: 1048576
+`
+
+const mcpSSTBaselineResolution = `SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
+SMACKEREL_MCP_AUDIENCE="$(required_value mcp.audience)"
+SMACKEREL_MCP_MAX_REQUEST_BYTES="$(required_value mcp.max_request_bytes)"
+SMACKEREL_MCP_KNOWLEDGE_SERVER=${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}
+SMACKEREL_MCP_AUDIENCE=${SMACKEREL_MCP_AUDIENCE:?resolved empty}
+SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}
+`
+
+func TestMCPSST_LiveFiles(t *testing.T) {
+	sst := readRepoFile(t, "config/smackerel.yaml")
+	gen := readRepoFile(t, "scripts/commands/config.sh")
+	if err := assertMCPSSTHasNoDefault(sst, gen); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused(t *testing.T) {
+	if err := assertMCPSSTHasNoDefault(mcpSSTBaselineYAML, mcpSSTBaselineResolution); err != nil {
+		t.Fatalf("baseline must conform (anti-tautology): %v", err)
+	}
+	mut := func(src, old, repl string) string {
+		t.Helper()
+		if !strings.Contains(src, old) {
+			t.Fatalf("stale fixture: %q", old)
+		}
+		return strings.Replace(src, old, repl, 1)
+	}
+	for name, c := range map[string]struct{ yaml, res string }{
+		"colon-dash default on flag": {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}", "${SMACKEREL_MCP_KNOWLEDGE_SERVER:-false}")},
+		"colon-dash default on aud":  {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_AUDIENCE:?resolved empty}", "${SMACKEREL_MCP_AUDIENCE:-smackerel-mcp}")},
+		"bare emission":              {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}", "$SMACKEREL_MCP_MAX_REQUEST_BYTES")},
+		"|| fallback read":           {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_value mcp.audience)"`, `"$(yaml_get mcp.audience)" || X=""`)},
+		"getenv with default":        {mcpSSTBaselineYAML, mcpSSTBaselineResolution + `a := os.Getenv("SMACKEREL_MCP_AUDIENCE", "smackerel-mcp")` + "\n"},
+		"key removed from yaml":      {mut(mcpSSTBaselineYAML, "  audience: \"smackerel-mcp\"\n", ""), mcpSSTBaselineResolution},
+		"null flag":                  {mut(mcpSSTBaselineYAML, "knowledge_server: false", "knowledge_server:"), mcpSSTBaselineResolution},
+		"empty audience":             {mut(mcpSSTBaselineYAML, `audience: "smackerel-mcp"`, `audience: ""`), mcpSSTBaselineResolution},
+		"string bound":               {mut(mcpSSTBaselineYAML, "max_request_bytes: 1048576", `max_request_bytes: "big"`), mcpSSTBaselineResolution},
+	} {
+		if err := assertMCPSSTHasNoDefault(c.yaml, c.res); err == nil {
+			t.Errorf("%s: contract accepted a defaulted/degraded shape", name)
+		}
+	}
+}

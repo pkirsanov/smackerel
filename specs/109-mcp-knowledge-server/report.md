@@ -278,3 +278,153 @@ operator delegation** under the instruction *"pick the best option for long term
 
 ~~2. `bubbles.analyst`, for the three editorial `spec.md` corrections the §18 gate did not decide
 (UX-F-002, UX-F-004, UX-F-005) plus F-109-OF2-AMEND.~~ **Done 2026-07-29.**
+
+
+---
+
+## Execution Evidence — SCOPE-01 (MCP Foundation) — 2026-12-23, `bubbles.implement`
+
+**Environment note (honest):** this host has no `docker compose` plugin and no network throughput to
+fetch one (a `brew install docker-compose` and a direct release download both failed), so
+`./smackerel.sh test integration|e2e` could NOT be invoked. The disposable stack
+(`smk109-pg`, `smk109-nats`, `smk109-core`, network `smk109`, image `smk109-core:test` rebuilt from the
+current tree with `docker build --target core` — every layer `Using cache`, i.e. source unchanged) was
+already up with `SMACKEREL_MCP_KNOWLEDGE_SERVER=true`. TP-01-06/07/08 were therefore run with the same
+Go test files, tags (`integration` / `e2e`) and generated `config/generated/test.env`, inside
+`golang:1.26.9-bookworm` (the `SMACKEREL_GO_TOOLING_IMAGE`) attached to that network. `./smackerel.sh test unit`,
+`config generate`, and the Go halves of `lint` / `format --check` were run through the real entrypoints.
+`./smackerel.sh test e2e` full broader suite was NOT run (see unchecked DoD).
+
+### Config generate / SST (DoD 10: fail-loud, no default)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `SMACKEREL_HARDWARE_TIER=cpu SMACKEREL_OLLAMA_URL=... SMACKEREL_CONFIG_VALIDATE_BIN=config/generated/config-validate.bin ./smackerel.sh --env test config generate; go test -run 'MCP' ./cmd/core ./internal/config`
+
+```
+AUTH_SIGNING_ACTIVE_PRIVATE_KEY=<redacted>
+AUTH_SIGNING_ACTIVE_KEY_ID=test-disposable-signing-key
+SMACKEREL_MCP_KNOWLEDGE_SERVER=true
+SMACKEREL_MCP_AUDIENCE=smackerel-mcp
+SMACKEREL_MCP_MAX_REQUEST_BYTES=1048576
+config-validate: config/generated/test.env.tmp OK
+Generated config/generated/nats.conf
+Generated config/generated/prometheus.yml
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+--- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+--- PASS: TestMCPSST_LiveFiles (0.01s)
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+```
+`cmd/core/wiring_mcp.go:62-95` `resolveMCPSettings` refuses absent/empty/malformed for all three keys; `scripts/commands/config.sh` emits `${VAR:?...}`; `config/smackerel.yaml` `mcp:` block has no default. `./smackerel.sh --env dev|self-hosted config generate` fails on a PRE-EXISTING, unrelated model-envelope error (`muse-glimmer:30b` has no `model_memory_profiles` entry, committed in 44244dfd); `--env test` generation succeeds.
+
+
+### Build + vet + MCP unit packages (DoD 1, 2, 3-7 prerequisites)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `docker run golang:1.26.9-bookworm sh -c 'go build ./... ; go vet <scope pkgs> ; go test -count=1 -v ./internal/mcp/... ./internal/auth ./cmd/core ./internal/metrics ./internal/config -run <MCP|Audience|TP_01|...>'`
+
+```
+BUILD_OK
+VET_OK
+ok  	github.com/smackerel/smackerel/internal/mcp	0.087s
+ok  	github.com/smackerel/smackerel/internal/mcp/audit	0.018s [no tests to run]
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.013s
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.006s
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.007s
+ok  	github.com/smackerel/smackerel/internal/mcp/refusal	0.020s
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.020s
+ok  	github.com/smackerel/smackerel/internal/auth	0.335s
+ok  	github.com/smackerel/smackerel/cmd/core	0.068s
+ok  	github.com/smackerel/smackerel/internal/metrics	0.010s [no tests to run]
+```
+
+
+
+### TP-01-01 / TP-01-02 / TP-01-03 / TP-01-04 / TP-01-05 unit tests (DoD 3-7, 1, 2)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh test unit  (and the focused -v re-run above)`
+
+```
+--- PASS: TestImportEdges (0.08s)
+--- PASS: TestPackageTree_SixSubpackages (0.00s)
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+--- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
+--- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
+--- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
+--- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
+--- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
+--- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
+--- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
+--- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
+--- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
+--- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
+--- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+```
+Files: `internal/auth/audience_issue_test.go:12` (TP-01-01); `internal/mcp/authz/authz_test.go:30` (TP-01-02, uses the real `IssueToken` no-aud token, positive equality) and `:116` (TP-01-03); `internal/mcp/transport/transport_test.go:146` (session never authenticates); `internal/mcp/projection/artifact_test.go:17` (TP-01-04 two-way set equality); `internal/mcp/refusal/refusal_test.go:24,150` (TP-01-05 table + banned scan); `internal/mcp/importedge_test.go:12,66` (six sub-packages, no agent/assistant edge; DoD 1); `cmd/core/wiring_mcp_test.go:76` (mounted on the existing chi router, nothing mounted when disabled; DoD 2).
+
+
+### TP-01-06 integration — append-only ledger on the live Postgres (DoD 8)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `docker run --network smk109 ... go test -count=1 -tags integration -run TestMCPAuditLedger -v ./tests/integration/   (equivalent of ./smackerel.sh test integration --go-run TestMCPAuditLedger; compose unavailable)`
+
+```
+=== RUN   TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06
+--- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.17s)
+PASS
+ok  	github.com/smackerel/smackerel/tests/integration	0.203s
+ding aidanwoods.dev/go-paseto v1.6.0
+```
+`tests/integration/mcp_audit_ledger_test.go:20` asserts exactly eight columns, closed-seven tokens, UPDATE/DELETE rejected, `agent_traces` count unchanged. Migration: `internal/db/migrations/068_mcp_audit_ledger.sql`.
+
+
+### TP-01-07 + TP-01-08 e2e-api against the live /mcp listener (DoD 9, 11, 12)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `docker run --network smk109 ... go test -count=1 -tags e2e -v ./tests/e2e/mcp/   (compose unavailable; same test files, live smackerel-core)`
+
+```
+=== RUN   TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.02s)
+=== RUN   TestE2E_MCP_FoundationRegression_TP_01_08
+=== RUN   TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002)
+=== RUN   TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011)
+=== RUN   TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009)
+=== RUN   TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.03s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.00s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.00s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
+PASS
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.065s
+```
+`tests/e2e/mcp/mcp_foundation_e2e_test.go` mints credentials with the real `auth.IssueToken` signed by the disposable test key `config generate` emits for `--env test` (`scripts/commands/config.sh`).
+
+
+### Build Quality Gate — Go halves (DoD 14, PARTIAL)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `bash scripts/runtime/go-lint.sh ; bash scripts/runtime/go-format.sh --check  (inside golang:1.26.9-bookworm, the same scripts ./smackerel.sh lint / format run)`
+
+```
+go-lint.sh (go vet ./...) rc=0
+go-format.sh --check rc=0
+gofmt -l cmd/core internal/mcp internal/auth internal/metrics internal/config tests/e2e/mcp -> (no output) rc=0
+grep TODO|FIXME|XXX over internal/mcp cmd/core/wiring_mcp.go internal/metrics/mcp.go -> (no match)
+grep os.Getenv internal/mcp -> (no match)
+```
+`./smackerel.sh lint` and `format --check` themselves did not finish: their Python stage (`pip install` in python:3.12-slim) ran at ~18 kB/s and was killed. DoD 14 stays unchecked.
+
+
+### Full `./smackerel.sh test unit` — remaining failures (all outside SCOPE-01)
+
+Run: 9m34s, 153 packages `ok`, **every `internal/mcp/**`, `internal/auth`, `cmd/core`, `internal/metrics` package `ok`**. Failing:
+
+| Test | Cause | Mine? |
+|---|---|---|
+| `internal/config` `TestConfigGenerate_AbortsWhenOllamaURLAbsent`, `TestSSTLoader_BuildCommitProvenance_BUG029008`, `TestSSTLoader_SelfHostedEmitsProductionRuntimeEnv_BUG051001`, `TestSSTLoader_RejectsDevPostgresPassword_SelfHosted` | all invoke `config.sh` for `dev`/`self-hosted`, which aborts on the committed `muse-glimmer:30b` missing-memory-profile envelope error (spec 045 FR-045-002) | No — `config/smackerel.yaml` models unchanged by this diff |
+| `internal/deploy` `TestBundleSecretContract_AdversarialA4_OptOutDetector` | same model-envelope abort during self-hosted generation | No |
+| `internal/scopesdriftguard` `TestScopesPathRefDrift_NonIncreasing` | 406 broken refs vs ceiling 270, driven by specs 116 and others | No (not spec 109) |
+
+`R-DIR-08` did not appear among the failures in this run.

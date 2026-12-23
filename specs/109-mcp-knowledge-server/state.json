@@ -35,7 +35,8 @@
     "runStartedAt": "2026-12-14T00:00:00Z",
     "statusBefore": "specs_hardened",
     "statusAfter": "in_progress",
-    "currentScope": "SCOPE-01"
+    "currentScope": "SCOPE-01",
+    "scope01Progress": "12/14 DoD checked 2026-12-23; open: broader e2e suite via ./smackerel.sh (no docker compose on host) and Build Quality Gate (python lint stage not completed); TP-01-06/07/08 ran via equivalent golang container on the disposable smk109 stack"
   },
   "certification": {
     "status": "specs_hardened",
@@ -197,7 +198,8 @@
     },
     "autoCommit": {
       "mode": "off",
-      "source": "repo-default"
+      "source": "repo-default",
+      "note": "Owner directive 2026-12-16: commit+push to origin main after each verified milestone. SCOPE-01 milestone committed and pushed by bubbles.implement 2026-12-23 (explicit-path staging only). The repo-default policy value itself is unchanged."
     },
     "lockdown": {
       "mode": "off",

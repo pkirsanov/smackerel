@@ -55,6 +55,13 @@ type ParsedToken struct {
 	// failed parse-time validation (defense-in-depth — see
 	// `getScopeClaim`). NEVER set to a wildcard sentinel.
 	Scopes []string
+
+	// Audience is the parsed PASETO `aud` claim (spec 109 F-109-004).
+	// EMPTY when the claim is absent — which is the case for every token
+	// the legacy issuance path has ever minted. Verifiers that guard an
+	// audience-bound surface MUST compare it for positive equality; an
+	// empty Audience satisfies every negative filter.
+	Audience Audience
 }
 
 // ErrUnknownKeyID is returned when the footer kid does not match either
@@ -271,6 +278,13 @@ func VerifyAndParse(wireToken string, opts VerifyOptions) (ParsedToken, error) {
 		scopes = nil
 	}
 
+	// Spec 109 F-109-004 — read the optional `aud` claim. Absent is the
+	// legacy shape and yields the empty Audience; it is never defaulted.
+	var audience Audience
+	if aud, audErr := token.GetAudience(); audErr == nil {
+		audience = Audience(aud)
+	}
+
 	return ParsedToken{
 		UserID:    subject,
 		TokenID:   jti,
@@ -278,5 +292,6 @@ func VerifyAndParse(wireToken string, opts VerifyOptions) (ParsedToken, error) {
 		IssuedAt:  iat,
 		ExpiresAt: exp,
 		Scopes:    scopes,
+		Audience:  audience,
 	}, nil
 }

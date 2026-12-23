@@ -1894,6 +1894,36 @@ else
   AUTH_SIGNING_ACTIVE_PRIVATE_KEY="$(yaml_get auth.signing.active_private_key 2>/dev/null)" || AUTH_SIGNING_ACTIVE_PRIVATE_KEY=""
 fi
 AUTH_SIGNING_ACTIVE_KEY_ID="$(yaml_get auth.signing.active_key_id 2>/dev/null)" || AUTH_SIGNING_ACTIVE_KEY_ID=""
+# Spec 109 SCOPE-01 — the disposable TEST stack needs a signing identity so the
+# live e2e lane can mint an MCP-audience credential the core will accept. Same
+# pattern as the disposable test auth token / cursor secret: generated at config
+# generation time for TARGET_ENV=test ONLY, reused across regenerations, never
+# committed, never emitted for dev or any production-class target. The shared
+# yaml key stays empty, so no real deployment can pick this value up.
+if [[ "$TARGET_ENV" == "test" && -z "$AUTH_SIGNING_ACTIVE_PRIVATE_KEY" ]]; then
+  _mcp_existing_env="$SMACKEREL_GENERATED_DIR/test.env"
+  _mcp_existing_key=""
+  if [[ -f "$_mcp_existing_env" ]]; then
+    _mcp_existing_key="$(awk -F= '/^AUTH_SIGNING_ACTIVE_PRIVATE_KEY=/ { sub(/^AUTH_SIGNING_ACTIVE_PRIVATE_KEY=/, ""); print; exit }' "$_mcp_existing_env" 2>/dev/null || true)"
+  fi
+  if [[ -n "$_mcp_existing_key" ]]; then
+    AUTH_SIGNING_ACTIVE_PRIVATE_KEY="$_mcp_existing_key"
+  else
+    _mcp_priv_der="$(mktemp)"
+    openssl genpkey -algorithm ed25519 -outform DER -out "$_mcp_priv_der" 2>/dev/null
+    _mcp_seed="$(tail -c 32 "$_mcp_priv_der" | od -An -tx1 | tr -d ' \n')"
+    _mcp_pub="$(openssl pkey -inform DER -in "$_mcp_priv_der" -pubout -outform DER 2>/dev/null | tail -c 32 | od -An -tx1 | tr -d ' \n')"
+    rm -f "$_mcp_priv_der"
+    if [[ ${#_mcp_seed} -ne 64 || ${#_mcp_pub} -ne 64 ]]; then
+      echo "config generate: could not derive a disposable ed25519 test signing key (openssl ed25519 support required)" >&2
+      exit 1
+    fi
+    AUTH_SIGNING_ACTIVE_PRIVATE_KEY="${_mcp_seed}${_mcp_pub}"
+  fi
+  if [[ -z "$AUTH_SIGNING_ACTIVE_KEY_ID" ]]; then
+    AUTH_SIGNING_ACTIVE_KEY_ID="test-disposable-signing-key"
+  fi
+fi
 AUTH_SIGNING_PRIOR_PUBLIC_KEY="$(yaml_get auth.signing.prior_public_key 2>/dev/null)" || AUTH_SIGNING_PRIOR_PUBLIC_KEY=""
 AUTH_SIGNING_PRIOR_KEY_ID="$(yaml_get auth.signing.prior_key_id 2>/dev/null)" || AUTH_SIGNING_PRIOR_KEY_ID=""
 AUTH_TOKEN_TTL_HOURS="$(required_value auth.token_ttl_hours)"
@@ -1935,6 +1965,16 @@ fi
 # an empty resolution can never reach a generated env file. cmd/core resolves
 # the emitted value once at startup (resolveCorpusGrantEnforcement).
 SMACKEREL_AUTH_CORPUS_GRANT_ENFORCEMENT="$(required_value auth.corpus_grant_enforcement)"
+
+# Spec 109 SCOPE-01 — MCP knowledge server. REQUIRED, no default: every key below
+# is read with required_value (aborts `config generate` when absent) and emitted
+# with the fail-loud ${VAR:?...} form, so an empty resolution can never reach a
+# generated env file. mcp.knowledge_server is the mcpKnowledgeServer flag; the
+# per-train bundles that set it are Scope 07, so until then it is false except
+# in the disposable test environment.
+SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
+SMACKEREL_MCP_AUDIENCE="$(required_value mcp.audience)"
+SMACKEREL_MCP_MAX_REQUEST_BYTES="$(required_value mcp.max_request_bytes)"
 
 # Agent (spec 037 — LLM Scenario Agent & Tool Registry). SST zero-defaults:
 # every value is REQUIRED. Missing keys → config generate exits non-zero.
@@ -2875,6 +2915,9 @@ AUTH_TELEMETRY_METRIC_PREFIX=${AUTH_TELEMETRY_METRIC_PREFIX}
 AUTH_BOOTSTRAP_TOKEN=${AUTH_BOOTSTRAP_TOKEN}
 WEB_REGISTRATION_INVITE_TOKEN=${WEB_REGISTRATION_INVITE_TOKEN}
 SMACKEREL_AUTH_CORPUS_GRANT_ENFORCEMENT=${SMACKEREL_AUTH_CORPUS_GRANT_ENFORCEMENT:?auth.corpus_grant_enforcement resolved empty — spec 108 R-108-FL5 forbids emitting an empty enforcement stage}
+SMACKEREL_MCP_KNOWLEDGE_SERVER=${SMACKEREL_MCP_KNOWLEDGE_SERVER:?mcp.knowledge_server resolved empty — spec 109 forbids a fallback for the mcpKnowledgeServer flag}
+SMACKEREL_MCP_AUDIENCE=${SMACKEREL_MCP_AUDIENCE:?mcp.audience resolved empty — spec 109 forbids a default MCP audience}
+SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?mcp.max_request_bytes resolved empty — spec 109 forbids a default request bound}
 EXPENSES_ENABLED=${EXPENSES_ENABLED}
 EXPENSES_DEFAULT_CURRENCY=${EXPENSES_DEFAULT_CURRENCY}
 EXPENSES_EXPORT_MAX_ROWS=${EXPENSES_EXPORT_MAX_ROWS}
