@@ -428,3 +428,27 @@ Run: 9m34s, 153 packages `ok`, **every `internal/mcp/**`, `internal/auth`, `cmd/
 | `internal/scopesdriftguard` `TestScopesPathRefDrift_NonIncreasing` | 406 broken refs vs ceiling 270, driven by specs 116 and others | No (not spec 109) |
 
 `R-DIR-08` did not appear among the failures in this run.
+
+
+### SCOPE-01 closing runs through `./smackerel.sh` (bubbles.test, 2026-12-24)
+
+**Phase:** test · **Claim Source:** executed
+
+Host prerequisites applied outside the repo tree: a `flock` shim (python `fcntl.flock`, real advisory locking, on PATH from the session scratchpad) because macOS has no `flock`; gitignored `.smackerel.local.env` (`SMACKEREL_OLLAMA_URL=http://ollama.invalid:11434`, `SMACKEREL_HARDWARE_TIER=cpu`); `SMACKEREL_CONFIG_VALIDATE_BIN=config/generated/config-validate.bin` because the host has no `go`.
+
+```
+./smackerel.sh lint            -> "Web validation passed", exit=0, 11m06s, 162 output lines, no warning/error lines
+./smackerel.sh format --check  -> "78 files already formatted", exit=0, 12m42s
+./smackerel.sh check           -> exit=1
+   ERROR: model envelope validation failed (spec 045 FR-045-002): missing model memory profile(s):
+   OLLAMA_VISION_MODEL="muse-glimmer:30b" has no entry in services.ml.model_memory_profiles
+   ERROR: config-generate-time validation failed for env=dev
+./smackerel.sh test integration -> exit=124 (attempt 1, 15m14s), then aborted
+./smackerel.sh --env test build -> failed 3 times at `pip install -r requirements.txt` in the smackerel-ml image
+   (ReadTimeoutError files.pythonhosted.org; "No matching distribution found for fastapi==0.133.0";
+   one attempt ran 55 min at 20-35 kB/s and then hit ReadTimeoutError)
+```
+
+Result: lint and format --check are clean (exit 0). `check` is blocked by the known unrelated R-DIR-08 `muse-glimmer` model-profile failure (same cause as the unit-suite failures above; not spec 109). `test integration` and `test e2e` could NOT run: both build the full disposable stack including the smackerel-ml image, whose pip stage cannot complete on this host's network (about 20-35 kB/s with read timeouts; the Go core image builds fine). No test verdict exists for TP-01-06/07/08 through the real entrypoint, and the broader e2e regression suite was not run. No test stack was left running (project-scoped teardown ran; exited build containers removed; the three `smk109-*` containers predate this run and were not started by it).
+
+DoD status: "Broader E2E regression suite passes" stays `[ ]` (not-run, network blocker). "Build Quality Gate" stays `[ ]` (lint and format clean, but `check` fails on unrelated R-DIR-08). Re-run on a host with working PyPI access or a pre-built smackerel-ml image: `./smackerel.sh test integration` and `./smackerel.sh test e2e`.
