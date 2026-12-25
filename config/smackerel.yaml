@@ -2193,7 +2193,7 @@ services:
       kv_mib_per_1k_ctx: 102 # measured: 31 GB resident @ 32768 ctx, num_parallel 4 => KV 13312 MiB / 4 seq / 32.768k ≈ 102 MiB/1k/seq (R-102-D refinable)
       num_ctx: 32768
     - model: "muse-glimmer:30b"
-      weights_mib: 15544 # host /api/ps 2026-10-19: size_vram 15749 MiB @ 4096ctx minus KV 205 MiB = 15544 MiB resident weights (ollama list file = 17316 MiB; size_vram is the resident truth)
+      weights_mib: 15544 # host /api/ps 2026-10-26/27/28: size_vram 15749 MiB @ 4096ctx minus KV 205 MiB = 15544 MiB resident weights (ollama list file = 17316 MiB; size_vram is the resident truth)
       kv_mib_per_1k_ctx: 50 # measured: /api/ps 15749->15953 MiB across 4096->8192 ctx = 204 MiB / 4.096k / 1 seq ~ 50 MiB/1k/seq (R-102-D refinable)
       num_ctx: 4096 # host-enforced context (OLLAMA_CONTEXT_LENGTH=4096); steady-state /api/ps confirms
 
