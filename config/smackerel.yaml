@@ -2192,6 +2192,10 @@ services:
       weights_mib: 18432 # 18 GiB q4 weights (host `ollama list` 2026-06-21); 30.5B MoE (3B active). Approved min-set generalist / reasoning / fast.
       kv_mib_per_1k_ctx: 102 # measured: 31 GB resident @ 32768 ctx, num_parallel 4 => KV 13312 MiB / 4 seq / 32.768k ≈ 102 MiB/1k/seq (R-102-D refinable)
       num_ctx: 32768
+    - model: "muse-glimmer:30b"
+      weights_mib: 15544 # host /api/ps 2026-10-19: size_vram 15749 MiB @ 4096ctx minus KV 205 MiB = 15544 MiB resident weights (ollama list file = 17316 MiB; size_vram is the resident truth)
+      kv_mib_per_1k_ctx: 50 # measured: /api/ps 15749->15953 MiB across 4096->8192 ctx = 204 MiB / 4.096k / 1 seq ~ 50 MiB/1k/seq (R-102-D refinable)
+      num_ctx: 4096 # host-enforced context (OLLAMA_CONTEXT_LENGTH=4096); steady-state /api/ps confirms
 
 # Spec 045 FR-045-001 — deploy resource envelopes (CPU + memory) per service.
 # Every value is required (fail-loud SST). The deploy adapter consumes these
@@ -2225,15 +2229,16 @@ deploy_resources:
   # model to fit ALONE, so the envelope must cover the LARGEST configured
   # model. Arithmetic (resident = weights + kv_per_1k × num_ctx/1000 ×
   # num_parallel, num_parallel = 4):
-  #   gemma3:4b         3584 +  48× 8192×4/1000 =  5157 MiB  ← largest
-  #   deepseek-ocr:3b   2304 +  32× 4096×4/1000 =  2828 MiB
-  # 5157 MiB ≤ 8192 MiB ("8G"), so every commodity model fits. Operator-class
+  #   muse-glimmer:30b  15544 + 50× 4096×4/1000 = 16363 MiB  ← largest
+  #   gemma3:4b          3584 + 48× 8192×4/1000 =  5157 MiB
+  #   deepseek-ocr:3b    2304 +  32× 4096×4/1000 =  2828 MiB
+  # 16363 MiB ≤ 20480 MiB ("20G"), so every commodity model fits. Operator-class
   # models (qwen3:30b-a3b 31801 MiB, gemma4:26b 24772 MiB) do NOT fit here by
   # design — they arrive with the adapter-injected 48G envelope.
   # See docs/Operations.md "Model Envelope Sizing".
   ollama:
     cpus: "4.0"
-    memory: "8G"
+    memory: "20G"
   # Spec 049 FR-049-005(c) — Prometheus runs hardened with explicit CPU
   # and memory envelopes. Profile-gated (monitoring); when the operator
   # enables `--profile monitoring`, the deploy adapter MUST emit
