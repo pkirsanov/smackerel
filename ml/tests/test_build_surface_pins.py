@@ -28,7 +28,7 @@ _PYPROJECT = os.path.join(_HERE, "..", "pyproject.toml")
 # well as the bare requirements.txt form. The anchored ``==`` is what
 # distinguishes an exact pin from a floated ``>=`` range.
 _EXACT_PIN = re.compile(r'^\s*["\']?gkeepapi==\d', re.MULTILINE)
-_TRANSFORMERS_FIXED_VERSION = "5.5.0"
+_TRANSFORMERS_FIXED_VERSION = "5.10.0"
 
 
 def _read(path: str) -> str:
@@ -122,9 +122,9 @@ def test_transformers_vulnerable_5_3_0_pin_is_rejected():
     assert not _transformers_pin_is_fixed("sentence-transformers==5.6.0\n")
 
 
-def test_transformers_patched_5_5_0_and_live_lock_pass():
+def test_transformers_patched_5_10_0_and_live_lock_pass():
     """The patched fixture and live production lock carry one exact fixed pin."""
-    assert _transformers_pin_is_fixed("transformers==5.5.0\n")
+    assert _transformers_pin_is_fixed("transformers==5.10.0\n")
     live_lock = _read(_REQUIREMENTS)
     assert _transformers_pin_is_fixed(live_lock)
     assert _exact_requirement_versions(live_lock, "sentence-transformers") == ["5.6.0"]
