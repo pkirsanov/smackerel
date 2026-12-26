@@ -29,6 +29,10 @@
 //   - Paths containing NNNN / NNN placeholder tokens (template references)
 //   - Paths inside fenced code blocks marked with the
 //     `bubbles:scopesdriftguard-skip` HTML comment marker
+//   - Whole specs marked `planningOnly: true` in their state.json
+//     (R-DIR-08, 2026-12-26: requirements-authoring packets such as
+//     specs 114-118 whose scopes.md cite test files that do not exist
+//     yet; the ratchet measures drift in started specs only)
 //
 // Discovery method matches the original 2026-06-05 scan: backtick-wrapped
 // paths that begin with internal/, cmd/, tests/, ml/, web/, deploy/,
@@ -36,6 +40,7 @@
 package scopesdriftguard
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -167,6 +172,15 @@ import (
 //     tests/e2e/calendar_briefs_e2e_test.go references in the
 //     implementation plan, change boundary, and test plan tables.
 //
+// 2026-12-26 (R-DIR-08): tightened to 229 after excluding planning-only
+// specs from the scan. Specs marked `planningOnly: true` in their
+// state.json (requirements-authoring packets such as specs 114-118,
+// plus 063, 079, 111) cite test files that do not exist yet by design;
+// counting them measured authoring intent, not drift. The exclusion keys
+// off the state.json planningOnly flag, so a spec that starts
+// implementation (flag cleared) re-enters the scan automatically.
+// 406 -> 229 broken refs (177 excluded).
+//
 // Lowering protocol:
 //  1. Pick a spec (or set of specs) to clean.
 //  2. Update each stale pointer to its current location, OR remove
@@ -174,7 +188,7 @@ import (
 //  3. Re-run this test; it will report the new actual count.
 //  4. Lower this constant to match (or below) the new actual count.
 //  5. Commit both changes together so the ratchet stays tight.
-const maxAllowedBrokenPaths = 270
+const maxAllowedBrokenPaths = 229
 
 var pathRegex = regexp.MustCompile("`((?:internal|cmd|tests|ml|web|deploy|config|scripts)/[\\w/.-]+\\.(go|py|md|yaml|yml|json|js|ts|tsx|dart|sh|sql|toml))`")
 
@@ -205,6 +219,12 @@ func scanBrokenPaths(repoRoot string) ([]brokenRef, error) {
 		// Only NNN-* spec dirs (skip _ops, _spec-review-report.md, etc.)
 		name := e.Name()
 		if len(name) < 4 || name[0] < '0' || name[0] > '9' {
+			continue
+		}
+		// Skip planning-only specs (R-DIR-08): their scopes.md cite test
+		// files that do not exist yet because the spec has not been
+		// implemented. Counting them would penalize planning, not drift.
+		if isPlanningOnlySpec(filepath.Join(specsDir, name)) {
 			continue
 		}
 		scopesPath := filepath.Join(specsDir, name, "scopes.md")
@@ -249,6 +269,33 @@ func isExcluded(path string) bool {
 		return true
 	}
 	return false
+}
+
+// isPlanningOnlySpec reports whether the spec directory is marked
+// planningOnly in its state.json. Planning-only specs are requirements
+// authoring packets: no source file changed, no test run, nothing
+// certified (see the planningOnlyJustification field in specs/114-118
+// state.json). Their scopes.md legitimately cite test files that do not
+// exist yet because the spec has not been implemented, so the drift
+// guard excludes them — the ratchet measures drift in started specs
+// only. This is the R-DIR-08 resolution path "plan decides to exclude
+// not-started specs from the guard" (.specify/memory/open-work.md,
+// 2026-12-26).
+//
+// Safe default: any spec without a readable state.json, or without an
+// explicit planningOnly:true, is counted (not skipped).
+func isPlanningOnlySpec(specDir string) bool {
+	data, err := os.ReadFile(filepath.Join(specDir, "state.json"))
+	if err != nil {
+		return false
+	}
+	var state struct {
+		PlanningOnly bool `json:"planningOnly"`
+	}
+	if err := json.Unmarshal(data, &state); err != nil {
+		return false
+	}
+	return state.PlanningOnly
 }
 
 // TestScopesPathRefDrift_NonIncreasing is the ratchet. Fails if the
