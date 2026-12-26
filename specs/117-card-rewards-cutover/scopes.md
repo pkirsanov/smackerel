@@ -406,7 +406,7 @@ Scenario: SCN-117-012 — Deletion waits for acceptance
 **Status:** Blocked
 **Depends On:** SCOPE-03, SCOPE-04; spec 116 SCOPE-03, SCOPE-09 `[PLAT:116]`; spec 115 SCOPE-09
 **Blocked by:** `[AUTH]` the decision route needs per-user session authentication and the mutation guard (spec 116 SCOPE-09, BUG-070-001 `blocked`). Interim use of the shared-token session is not approved and not planned.
-**Owner decisions pending (default used, not blocking a start):** OD-117-2 (which card actions auto-approve by owner policy; `offer.record_activation` is never auto-approved), OD-117-4 (can a surface collect text; if not, data-entry journeys are first-party forms), OD-117-8 (PROPOSED: per wallet card and quarter offers for rotating-category activation after parity; not part of this scope). F-117-ACTIV-01 is **resolved** (owner decision 3, 2026-12-16): v1 approval records an owner attestation (`activation_recorded`) and does not act at the issuer.
+**Owner decisions pending (default used, not blocking a start):** OD-117-2 (which card actions auto-approve by owner policy; `offer.record_activation` is never auto-approved), OD-117-4 (can a surface collect text; if not, data-entry journeys are first-party forms; Ozhiva spec 032, `specs/032-input-controls`, plans input controls, planning only, after v1, and the v1 default stays first-party shell forms), OD-117-8 (PROPOSED: per wallet card and quarter offers for rotating-category activation after parity; not part of this scope). F-117-ACTIV-01 is **resolved** (owner decision 3, 2026-12-16): v1 approval records an owner attestation (`activation_recorded`) and does not act at the issuer.
 **Requirements:** R-117-07, R-117-08, R-117-16, R-117-17
 **Scenarios:** SCN-117-008, SCN-117-009, SCN-117-010, SCN-117-017
 **Surfaces:** app action `offer.record_activation` and function `apply_record_activation` (renamed 2026-12-17 from `activate-offer` and `apply_activate_offer`), shell first-party control, confirmation page and queue (spec 116), wallet row labels from spec.md "UI Wireframes"
@@ -731,7 +731,7 @@ Scenario: SCN-117-019 Deletion of the bespoke connector waits for spec 118
 | OD-117-1 | Who builds `calendar.write` execution | Spec 116 scope 04 (neutral package plus executor), decided in plan | Owner confirms class |
 | OD-117-2 | Which card actions auto-approve by policy | Activation queued; other `self` edits by policy | Owner |
 | OD-117-3 | Freeze old writes at acceptance | Yes, recorded in the acceptance record | Owner |
-| OD-117-4 | Can a surface collect free text | First-party forms if the release has no input operation | Owner after reading the release inventory |
+| OD-117-4 | Can a surface collect free text | First-party forms if the release has no input operation; v1 default stays first-party shell forms. Ozhiva spec 032 (`specs/032-input-controls`) plans input controls: planning only, after v1 | Owner after reading the release inventory |
 | OD-117-5 | "Gmail-promo" wording | **Resolved 2026-12-16 (owner decision 2):** email promos come through spec 118 `mail` sources; PR-04's "scraping only" default is superseded (scope 08) | closed |
 | OD-117-8 | Per wallet card and quarter activation offers for rotating categories | PROPOSED after parity; not in any scope yet | Owner |
 | F-117-ACTIV-LT-01 | Long-term issuer-side activation needs owner-held inputs | Not v1; recorded in design D-117-10 | Owner, later spec |
