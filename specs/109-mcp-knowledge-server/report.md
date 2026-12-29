@@ -452,3 +452,26 @@ Host prerequisites applied outside the repo tree: a `flock` shim (python `fcntl.
 Result: lint and format --check are clean (exit 0). `check` is blocked by the known unrelated R-DIR-08 `muse-glimmer` model-profile failure (same cause as the unit-suite failures above; not spec 109). `test integration` and `test e2e` could NOT run: both build the full disposable stack including the smackerel-ml image, whose pip stage cannot complete on this host's network (about 20-35 kB/s with read timeouts; the Go core image builds fine). No test verdict exists for TP-01-06/07/08 through the real entrypoint, and the broader e2e regression suite was not run. No test stack was left running (project-scoped teardown ran; exited build containers removed; the three `smk109-*` containers predate this run and were not started by it).
 
 DoD status: "Broader E2E regression suite passes" stays `[ ]` (not-run, network blocker). "Build Quality Gate" stays `[ ]` (lint and format clean, but `check` fails on unrelated R-DIR-08). Re-run on a host with working PyPI access or a pre-built smackerel-ml image: `./smackerel.sh test integration` and `./smackerel.sh test e2e`.
+
+
+### Build Quality Gate CLOSED — full re-run 2026-12-29 (DoD 14)
+
+**Phase:** implement · **Claim Source:** executed
+
+R-DIR-08 (`muse-glimmer:30b` model-memory-profile envelope failure) was fixed in commits `0c2d9321`..`6063625c` (measured profile, corrected `/api/ps` capture-date citations, scopes-drift-guard ratchet 270->229, register row closed). The PyPI network blocker that killed the Python lint stage on 2026-12-24 is also resolved (packages now download at ~20 MB/s). All three Build Quality Gate stages were re-run fresh on 2026-12-29 with `SMACKEREL_CONFIG_VALIDATE_BIN=$HOME/.smk109-tools/config-validate.bin`:
+
+```
+./smackerel.sh check           -> exit=0, 11.5s
+   config-validate: config/generated/dev.env.tmp.* OK
+   Config is in sync with SST; env_file drift guard: OK
+   scenario-lint: scenarios registered: 17, rejected: 0; OK
+./smackerel.sh lint            -> exit=0, 27.5s
+   go-lint (go vet ./...) rc=0 (silent on success; ~2.7s with warm Docker volume caches)
+   python-lint: ruff 0.15.22 "All checks passed!"
+   web-validate: manifests OK, JS syntax OK, extension versions match (1.0.0)
+./smackerel.sh format --check  -> exit=0, 25.2s, "78 files already formatted"
+```
+
+"No TODO/stub/default/fallback introduced" clause verified: `grep -rniE 'TODO|FIXME|stub|fallback|default' internal/mcp/` returns 25 matches, all legitimate domain vocabulary — Go `default:` switch syntax, the closed-seven `DegradedFallback` refusal token, the `strategy_fallback` trace token, and comments that emphasize the fail-loud "there is no default" design (e.g. `capability.go`: "the shape of the fabricated stubs F-109-005 forbids"). No shortcut introduced.
+
+DoD status: "Build Quality Gate" moves to `[x]` (13/14). "Broader E2E regression suite passes" stays `[ ]` — `./smackerel.sh test e2e` still cannot run because the disposable stack build requires the smackerel-ml image, whose pip stage is the remaining network-sensitive step; this is unrelated to spec 109 code and is tracked as the sole open SCOPE-01 item.
