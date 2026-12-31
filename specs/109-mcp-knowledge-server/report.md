@@ -475,3 +475,18 @@ R-DIR-08 (`muse-glimmer:30b` model-memory-profile envelope failure) was fixed in
 "No TODO/stub/default/fallback introduced" clause verified: `grep -rniE 'TODO|FIXME|stub|fallback|default' internal/mcp/` returns 25 matches, all legitimate domain vocabulary — Go `default:` switch syntax, the closed-seven `DegradedFallback` refusal token, the `strategy_fallback` trace token, and comments that emphasize the fail-loud "there is no default" design (e.g. `capability.go`: "the shape of the fabricated stubs F-109-005 forbids"). No shortcut introduced.
 
 DoD status: "Build Quality Gate" moves to `[x]` (13/14). "Broader E2E regression suite passes" stays `[ ]` — `./smackerel.sh test e2e` still cannot run because the disposable stack build requires the smackerel-ml image, whose pip stage is the remaining network-sensitive step; this is unrelated to spec 109 code and is tracked as the sole open SCOPE-01 item.
+
+### 2026-12-31 retry: `./smackerel.sh test integration` (BLOCKED, environmental, not a spec 109 defect)
+
+Host prerequisites now present (flock, Go 1.27.5, docker compose). Six consecutive runs of `./smackerel.sh test integration` (logs in session scratchpad `integ-attempt1..6.log`) each stopped before any test ran, in the disposable-stack image build, on network failures; each retry advanced the layer cache:
+
+```
+attempt 1,2: go: github.com/klauspost/compress@v1.18.0 zip read from proxy.golang.org: connection reset by peer / stalled at 7227 of 39187545 bytes (storage.googleapis.com)
+             -> config-generate-time validation failed (host go); resolved by fetching the module via an alternate GOPROXY (verified by go.sum, `go mod verify`: all modules verified)
+attempt 3,6: ml image `pip install -r requirements.txt` -> files.pythonhosted.org ReadTimeoutError (exit 2 / 1)
+attempt 4:   WARNING dl-cdn.alpinelinux.org temporary error ... ERROR: Not continuing due to stale/unavailable repositories (exit 99)
+attempt 5/6 (final): pip ReadTimeoutError: HTTPSConnectionPool(host='files.pythonhosted.org', port=443): Read timed out.  EXIT=2
+probe from inside Docker: pypi.org 11.3s, dl-cdn.alpinelinux.org 15.0s (slow/flaky egress)
+```
+
+No test executed, so no spec 109 attribution is possible and TP-01-06/07/08 real-entrypoint evidence is NOT produced. "Broader E2E regression suite passes" stays `[ ]`. Unblock requirement: reliable egress from the Docker VM to files.pythonhosted.org / dl-cdn.alpinelinux.org (or a pre-built smackerel-ml image / pip wheel cache), then run `./smackerel.sh test integration` and `./smackerel.sh test e2e`. Leftover exited build containers were removed; no stack was left running.
