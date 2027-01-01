@@ -10,7 +10,7 @@
     "mcpKnowledgeServer"
   ],
   "createdAt": "2026-07-29T00:00:00Z",
-  "lastUpdatedAt": "2026-12-14T00:00:00Z",
+  "lastUpdatedAt": "2027-01-01T18:10:00Z",
   "planningOnly": false,
   "planningOnlyJustification": "CLEARED 2026-12-14 on the transition into delivery. Historical record: this packet was authored under workflow mode product-to-planning (statusCeiling specs_hardened) with Gate G073 Source Code Edit Lockout ACTIVE: zero source files were modified and zero tests were executed during authoring. The two delivery conditions recorded here were both satisfied before the transition: (1) the spec.md section 18 operator review gate closed RATIFIED on 2026-07-29 ('Operator Decision Record - RATIFIED (review gate CLOSED)'); (2) the operator directed Package A step 3 (implement 109 read-only) on 2026-12-14. This transition releases the G073 lockout and moves the packet to full-delivery / in_progress. It is a state edit plus the spec.md workflow-mode header correction only: no implementation code was written by this transition and no tests were executed. certification.* is deliberately untouched and remains owned by bubbles.validate. Scope 06 remains blocked on BUG-019-003, unchanged.",
   "linkedImplementationSpec": null,
@@ -28,7 +28,7 @@
       "plan"
     ],
     "completedScopes": [],
-    "totalScopes": 7,
+    "totalScopes": 9,
     "scopeLayout": "single-file",
     "blockedReason": null,
     "loopCount": 0,
@@ -75,44 +75,68 @@
     }
   },
   "certification": {
-    "status": "specs_hardened",
+    "status": "in_progress",
     "certifiedBy": null,
     "certifiedAt": null,
     "ceilingReached": "specs_hardened",
     "evidenceComplete": false,
-    "evidenceNote": "Planning-only packet. No MCP server exists (spec.md section 1), therefore no execution evidence is claimed and none is fabricated. Certification to a terminal implementation status requires bubbles.validate after the seven planned scopes execute; Scope 06 cannot execute until BUG-019-003 is fixed.",
+    "evidenceNote": "bubbles.validate 2027-01-01: NO scope is certified Done. Re-verified live: go test -count=1 over internal/mcp/..., internal/mcpdomain, internal/docs/..., cmd/core and internal/config MCP tests all pass on the Air; remote-run test integration shows 16 TestMCP* PASS and only two pre-existing non-MCP failures (TestSelfHostedDoesNotHardcodeModels, TestSynthesisBackfill_RepublishesStuckPendingArtifacts). Implementation and recorded evidence for Scopes 01-05, 07, 09 are consistent with the code. Certification is refused mechanically: state-transition-guard (target done, delivery-completion-v1) exit 1 with 66 failures; scenario states are not receipt-derived (scenario-manifest.json has no requiredTestType/linkedTests/evidenceRefs), scopes.md carries non-canonical scope statuses, Test Plan table parse error, no Code Diff Evidence section, no RED-to-GREEN ordering marker, and the phase records for implement/test/regression/validate/audit do not exist. Scope 06 is Blocked on BUG-019-003; Scope 08 has 3 open DoD items.",
     "gatesEvaluated": [],
     "certifiedCompletedPhases": [],
-    "certifiedCompletedPhasesNote": "EMPTY by design, not by omission (Gate G022). This packet was authored by an analyst -> ux -> design -> plan chain, but no phase completed as a separately-provenanced, independently-certified specialist dispatch with its own recorded evidence. Under the anti-fabrication contract a phase may only be listed here when its provenance can be shown; listing analyze/ux/design/plan without that provenance would be an invented claim. Under-claiming is correct; over-claiming would be fabrication. What actually ran is recorded factually in executionHistory, and the planning chain itself is independently verified by Gate G091 (analyst -> ux -> design -> plan), which passes.",
+    "certifiedCompletedPhasesNote": "EMPTY by design (Gate G022): no phase has an independently-provenanced certified record for this delivery window. validate has not passed, so it is not recorded.",
     "scopeProgress": [
       {
-        "scope": 1,
-        "status": "not_started"
+        "scope": "SCOPE-01",
+        "status": "in_progress",
+        "dod": "14/14 ticked",
+        "verdict": "implemented-verified-not-certifiable"
       },
       {
-        "scope": 2,
-        "status": "not_started"
+        "scope": "SCOPE-02",
+        "status": "in_progress",
+        "dod": "13/13 ticked",
+        "verdict": "implemented-verified-not-certifiable"
       },
       {
-        "scope": 3,
-        "status": "not_started"
+        "scope": "SCOPE-03",
+        "status": "in_progress",
+        "dod": "18/18 ticked",
+        "verdict": "implemented-verified-not-certifiable"
       },
       {
-        "scope": 4,
-        "status": "not_started"
+        "scope": "SCOPE-04",
+        "status": "in_progress",
+        "dod": "10/10 ticked",
+        "verdict": "implemented-verified-not-certifiable"
       },
       {
-        "scope": 5,
-        "status": "not_started"
+        "scope": "SCOPE-05",
+        "status": "in_progress",
+        "dod": "11/11 ticked; TP-05-03/05 evidence re-read against reworded DoD, tests assert the new wording",
+        "verdict": "implemented-verified-not-certifiable"
       },
       {
-        "scope": 6,
+        "scope": "SCOPE-06",
         "status": "blocked",
-        "blockedReason": "Gated on BUG-019-003: artifacts.source_ref is never persisted by the connector front door, so no stable external reference per artifact exists. spec.md section 9's external-reference honesty rule forbids synthesizing one, so hospitality-read is planned as honestly unavailable and SERVING hospitality.get_guest_context waits on the fix."
+        "blockedReason": "Gated on BUG-019-003: artifacts.source_ref is never persisted, so no stable external reference exists; spec.md section 9 forbids synthesizing one."
       },
       {
-        "scope": 7,
-        "status": "not_started"
+        "scope": "SCOPE-07",
+        "status": "in_progress",
+        "dod": "24/24 ticked; OF-1..OF-5 runbook transferred to Scope 08",
+        "verdict": "implemented-verified-not-certifiable"
+      },
+      {
+        "scope": "SCOPE-08",
+        "status": "in_progress",
+        "dod": "20 of 23 ticked; 3 open: ./smackerel.sh mcp wrapper not executed, Shared Infrastructure canaries-unchanged clause false as written, docs/Operations.md runbook not fully executed",
+        "verdict": "open"
+      },
+      {
+        "scope": "SCOPE-09",
+        "status": "in_progress",
+        "dod": "8/8 ticked",
+        "verdict": "implemented-verified-not-certifiable"
       }
     ],
     "lockdownState": {
@@ -210,7 +234,8 @@
         "status": "open",
         "blocking": false
       }
-    ]
+    ],
+    "completedScopes": []
   },
   "policySnapshot": {
     "source": ".specify/memory/bubbles.config.json",
@@ -274,7 +299,7 @@
     {
       "id": "SCOPE-01",
       "name": "MCP Foundation - Credential, Authorizer, Projection, Refusal, Audit, Transport",
-      "status": "Not Started",
+      "status": "In Progress",
       "dependsOn": [],
       "foundation": true,
       "testPlanRows": 7,
@@ -289,7 +314,7 @@
     {
       "id": "SCOPE-02",
       "name": "context Toolset + Readiness-Filtered Deterministic Discovery",
-      "status": "Not Started",
+      "status": "In Progress",
       "dependsOn": [
         "SCOPE-01"
       ],
@@ -303,7 +328,7 @@
     {
       "id": "SCOPE-03",
       "name": "memory-read Over The Spec-095 Executor + Projection Enforcement",
-      "status": "Not Started",
+      "status": "In Progress",
       "dependsOn": [
         "SCOPE-01",
         "SCOPE-02"
@@ -321,7 +346,7 @@
     {
       "id": "SCOPE-04",
       "name": "person-context Toolset",
-      "status": "Not Started",
+      "status": "In Progress",
       "dependsOn": [
         "SCOPE-01",
         "SCOPE-02"
@@ -336,7 +361,7 @@
     {
       "id": "SCOPE-05",
       "name": "graph-read Toolset + Scope-Minimized Step-Up Challenge",
-      "status": "Not Started",
+      "status": "In Progress",
       "dependsOn": [
         "SCOPE-01",
         "SCOPE-02",
@@ -370,19 +395,49 @@
     {
       "id": "SCOPE-07",
       "name": "Documentation, Release Packet, Configuration, And Flag Bundles",
-      "status": "Not Started",
+      "status": "In Progress",
       "dependsOn": [
         "SCOPE-03",
         "SCOPE-04",
         "SCOPE-05"
       ],
       "foundation": false,
-      "testPlanRows": 5,
+      "testPlanRows": 6,
       "scenarios": [
         "SCN-109-004",
         "SCN-109-P01",
         "SCN-109-P02",
         "SCN-109-P03"
+      ]
+    },
+    {
+      "id": "SCOPE-08",
+      "name": "Operator Client, Credential, And Grant Surface",
+      "status": "In Progress",
+      "dependsOn": [
+        "SCOPE-01",
+        "SCOPE-02",
+        "SCOPE-03",
+        "SCOPE-05"
+      ],
+      "foundation": false,
+      "testPlanRows": 10,
+      "scenarios": [
+        "SCN-109-P06",
+        "SCN-109-P07",
+        "SCN-109-P08",
+        "SCN-109-P09"
+      ]
+    },
+    {
+      "id": "SCOPE-09",
+      "name": "Flag-Projection Parity Guard (no production change)",
+      "status": "In Progress",
+      "dependsOn": [],
+      "foundation": false,
+      "testPlanRows": 3,
+      "scenarios": [
+        "SCN-109-P10"
       ]
     }
   ],
@@ -644,6 +699,24 @@
         "state.json"
       ],
       "summary": "Closed D-08-1..D-08-6, added D-08-7 (source allow-list) and decided OPD-109-FLAG-PROJECTION in design.md section 10 (registry migration 069, per-request registry resolution superseding claims-borne grants, credential binding outside auth_users, CLI-only operator surface, typed-back client-id confirmation, authorizer-backed effective view, operator ledger encoding, first-party audience allow-list finding F-109-D3-REVERSE, flag projection target (a) with shipped interim (b)+parity guard and owner decision OD-109-OWNER-1). Reconciled design section 5 and section 2. No certification.* written, no code, no scope status change."
+    },
+    {
+      "agent": "bubbles.validate",
+      "mode": "full-delivery",
+      "phasesExecuted": [
+        "validate"
+      ],
+      "startedAt": "2027-01-01T18:10:00Z",
+      "finishedAt": "2027-01-01T18:10:00Z",
+      "durationUnmeasured": true,
+      "durationUnmeasuredReason": "Single validation session; no clock span captured.",
+      "statusBefore": "in_progress",
+      "statusAfter": "in_progress",
+      "outcome": "route_required",
+      "artifactsWritten": [
+        "state.json"
+      ],
+      "summary": "Reconciled top-level status with certification.status (in_progress), scopes[] to nine entries, totalScopes 9 and string-ID scopeProgress. No scope certified Done: guard exit 1 (66 failures), scenario states not receipt-derived. Routed findings to bubbles.plan, bubbles.design, bubbles.test, bubbles.implement, bubbles.docs."
     }
   ]
 }
