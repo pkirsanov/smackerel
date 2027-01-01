@@ -270,15 +270,62 @@
         { "id": "TP-03-10", "category": "integration", "command": "./smackerel.sh test integration" }
       ],
       "note": "Closes F-109-RESOURCES. D4a deletes resource SUBSCRIPTIONS only, so Resources as a read primitive were neither specified nor excluded. resource_link plus the five URI templates are in scope and reinforce D2; an enumerable resources/list is permanently excluded as a corpus-enumeration oracle."
+    },
+    {
+      "id": "SCN-109-P06",
+      "title": "Register, credential and revoke a client with next-request effect",
+      "origin": "plan-derived",
+      "tracesRequirement": "spec.md section 9A.3 OF-1, OF-5; D3; F-109-004",
+      "plannedIn": "SCOPE-08",
+      "status": "planned",
+      "blockedOn": "design D-08-1..D-08-6 (bubbles.design)",
+      "traces": ["spec.md#9A.3", "design.md#4"],
+      "expectedTests": [
+        { "id": "TP-08-01", "category": "unit", "command": "./smackerel.sh test unit" },
+        { "id": "TP-08-02", "category": "unit", "command": "./smackerel.sh test unit" },
+        { "id": "TP-08-03", "category": "integration", "command": "./smackerel.sh test integration" },
+        { "id": "TP-08-06", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
+        { "id": "TP-08-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+      ]
+    },
+    {
+      "id": "SCN-109-P07",
+      "title": "Grant and revoke a toolset and the corpus data scope with an effective view",
+      "origin": "plan-derived",
+      "tracesRequirement": "spec.md section 9A.3 OF-2; F-109-OF2-AMEND",
+      "plannedIn": "SCOPE-08",
+      "status": "planned",
+      "blockedOn": "design D-08-1..D-08-6 (bubbles.design)",
+      "traces": ["spec.md#9A.3", "design.md#4"],
+      "expectedTests": [
+        { "id": "TP-08-04", "category": "unit", "command": "./smackerel.sh test unit" },
+        { "id": "TP-08-06", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
+        { "id": "TP-08-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+      ]
+    },
+    {
+      "id": "SCN-109-P08",
+      "title": "remote-inference needs explicit per-client confirmation and is audited",
+      "origin": "plan-derived",
+      "tracesRequirement": "spec.md section 9A.3 OF-3; D1; R-109-UX8; R-109-UX9",
+      "plannedIn": "SCOPE-08",
+      "status": "planned",
+      "blockedOn": "design D-08-1..D-08-6 (bubbles.design)",
+      "traces": ["spec.md#9A.3", "design.md#4"],
+      "expectedTests": [
+        { "id": "TP-08-05", "category": "integration", "command": "./smackerel.sh test integration" },
+        { "id": "TP-08-06", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
+        { "id": "TP-08-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+      ]
     }
   ],
   "coverage": {
     "specScenarioCount": 16,
-    "planDerivedScenarioCount": 5,
-    "plannedScenarioCount": 19,
+    "planDerivedScenarioCount": 8,
+    "plannedScenarioCount": 22,
     "deferredScenarioCount": 2,
-    "totalTestPlanRows": 46,
-    "totalTestDodItems": 60,
+    "totalTestPlanRows": 53,
+    "totalTestDodItems": 69,
     "parity": true
   }
 }

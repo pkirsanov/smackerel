@@ -18,6 +18,8 @@
 6. **Scope 06 — `hospitality-read` toolset. BLOCKED.** Registered with `Readiness.Available=false`; specified and testable as *honestly unavailable*, deliverable only after BUG-019-003 persists `artifacts.source_ref`.
 7. **Scope 07 — Documentation, Release, and Configuration.** Every `spec.md` §15 row, the `next` train targeting of §17, both feature-flag bundles, the release packet and its `features.md`, the capability ledger surface, and the `docs/Product-Principles.md` alignment note including the §16 honest-discrepancy items.
 
+8. **Scope 08 — Operator client, credential and grant surface. BLOCKED ON DESIGN.** The MCP client registry, the operator command that mints an MCP-audience credential, and the operator grant/revoke surface for toolsets, the `corpus` data scope and `remote-inference` (OF-1..OF-5). It owns the `docs/Operations.md` runbook transferred from Scope 07. Depends on Scopes 01, 02, 03, 05 and on `bubbles.design` deciding D-08-1..D-08-6; no code starts before that.
+
 ### New Types & Signatures
 
 ```go
@@ -75,6 +77,7 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 | Scope 04 | An opt-in toolset with **no** data scope authorizes correctly, isolating the §4 corpus term from the toolset term. |
 | Scope 05 | The gate-4 step-up challenge names exactly `mcp:egress-remote-inference` and no toolset or data-scope name (TP-05-03); a `context`-only client calling `graph.*` gets Case A method-not-found with no challenge, byte-identical to a nonexistent name (SCN-109-016, TP-05-06). A second opt-in toolset now exists, so a catalog leak would be observable. |
 | Scope 06 | Grant is recorded, tools are omitted, invocation is method-not-found, operator surface reports `capability-unavailable` with the BUG-019-003 reason, and **no** `external_ref` is emitted. Proves "never present-but-fake". |
+| Scope 08 | A client revoked after `initialize` is rejected on its **next** request with no reconnect (TP-08-03); the operator effective-toolset view equals the client's own `tools/list` because it calls the same authorizer (TP-08-04); a `remote-inference` grant exists only after explicit per-`client_id` confirmation and writes its own ledger row (TP-08-05). |
 | Scope 07 | Flag-bundle parity: `mcpKnowledgeServer` default-ON in exactly one train (`next`) and default-OFF in every other; SST key has no fallback default. |
 
 ### Planning Notes — Findings Carried Forward (routed, not resolved here)
@@ -160,13 +163,14 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 | 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | Implemented, 10/10 DoD (awaiting validate/audit) |
 | 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 6 (2 unit, 2 integration, 2 e2e-api) | Implemented, 11/11 DoD (awaiting validate/audit) |
 | 06 | `hospitality-read` Toolset (**BLOCKED**) | `internal/mcp/capability`, hospitality projection | 01, 02 | 4 (2 unit, 1 integration, 1 e2e-api) | **Blocked** |
-| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | In Progress (23/24 DoD; open: operator runbook) |
+| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | Implemented, 23/23 DoD (awaiting validate/audit); OF-1..OF-5 runbook transferred to 08 |
+| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz}`, `internal/db/migrations`, `docs/Operations.md` | 01, 02, 03, 05 (+ **design decision**) | 7 (3 unit, 2 integration, 2 e2e-api) | **Blocked on design** (no code until `bubbles.design` decides D-08-1..D-08-6) |
 
-Total Test Plan rows: **46** — each with a matching DoD item. Plus **14 standing regression DoD
+Total Test Plan rows: **53** — each with a matching DoD item. Plus **14 standing regression DoD
 items** (two per scope: scenario-specific regression coverage and the broader regression suite),
-for **60 test DoD items** in total. Every scope carries a persistent scenario-specific
+for **69 test DoD items** in total (Scope 08 adds 7 rows plus its 2 standing regression items). Every scope carries a persistent scenario-specific
 **Regression E2E** row (`TP-01-08`, `TP-02-06`, `TP-03-09`, `TP-04-05`, `TP-05-05`, `TP-06-04`,
-`TP-07-06`) so each behavior this feature introduces stays protected after the scope closes.
+`TP-07-06`, `TP-08-07`) so each behavior this feature introduces stays protected after the scope closes.
 
 Canonical commands: `./smackerel.sh test unit` · `./smackerel.sh test integration` · `./smackerel.sh test e2e`
 
@@ -2213,7 +2217,7 @@ And each list is byte-identical across repeated calls with the same credential
 | TP-05-03 | integration | `internal/mcp` against the ephemeral test stack | A client holding `graph-read` that declares remote inference without the egress grant, calling `graph.get_neighbors`, receives an `isError=true` result with the envelope and a `WWW-Authenticate` naming exactly `mcp:egress-remote-inference`; a byte scan of header plus body finds none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` (SCN-109-010). Implemented as `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (`tests/integration/mcp_graph_toolset_test.go`) | `./smackerel.sh test integration` |
 | TP-05-04 | e2e-api | `/mcp` on the ephemeral stack | A granted client's full session `initialize` → `tools/list` → `tools/call` on both graph tools: D5 row order, real graph-service output carrying `lifecycle_state`, byte-level scan with no `content_raw` and no leak, exactly one `authorized` ledger row per call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_GraphReadFullSession_TP_05_04` (`tests/e2e/mcp/mcp_graph_e2e_test.go`) | `./smackerel.sh test e2e` |
 | TP-05-05 | e2e-api | `/mcp` on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-003, SCN-109-010 and SCN-109-016 against the live stack: `graph-read` stays opt-in (neither `context` alone nor any other toolset plus the corpus data scope exposes `graph.*`); a gate-4 challenge still names exactly `mcp:egress-remote-inference` and no registered scope name appears anywhere in the response bytes; gate-2/gate-3 denials still carry no challenge and no envelope and are byte-identical to a nonexistent name. Fails if the challenge is ever broadened into a scope catalogue, emitted on every denial, or made to imply a `graph-read` grant — each turns the challenge into a scope-enumeration oracle; also proves the broader e2e suite shows no green→red drift from this scope. Implemented as `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` | `./smackerel.sh test e2e` |
-| TP-05-06 | integration | `internal/mcp` against the ephemeral test stack | **SCN-109-016 (Case A).** A `context`-only client calling `graph.get_neighbors` gets method-not-found (`-32601`) with no `WWW-Authenticate` and no envelope, bytes identical to a nonexistent tool name, and the `mcp_audit_ledger` row has `outcome=unauthorized-toolset` **and** a non-null `denial_reason` of the same closed token. Covered today by the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (bytes, header, outcome) and by `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02` / `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`; **no existing test asserts the `denial_reason` column** (the ledger helpers select `outcome` only), so that assertion is owed by `bubbles.implement`/`bubbles.test` | `./smackerel.sh test integration` |
+| TP-05-06 | integration | `internal/mcp` against the ephemeral test stack | **SCN-109-016 (Case A).** A `context`-only client calling `graph.get_neighbors` gets method-not-found (`-32601`) with no `WWW-Authenticate` and no envelope, bytes identical to a nonexistent tool name, and the `mcp_audit_ledger` row has `outcome=unauthorized-toolset` **and** a non-null `denial_reason` of the same closed token. Covered today by the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (bytes, header, outcome) and by `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02` / `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`; the `denial_reason` assertion now exists in `tests/integration/mcp_graph_toolset_test.go` (the `denialReasons` helper selects the `denial_reason` column and the gate-2 block asserts two non-null `unauthorized-toolset` values, TP-05-06) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -2350,7 +2354,7 @@ And each list is byte-identical across repeated calls with the same credential
     --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 / NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 / MemoryReadRegression_TP_03_09
     --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 / PersonContextRegression_TP_04_05
     ```
-- [x] `TP-05-06` integration test passes — SCN-109-016 Case A: method-not-found, no challenge, no envelope, bytes identical to a nonexistent name, ledger `outcome=unauthorized-toolset` with `denial_reason` asserted (the `denial_reason` assertion is not yet in any test)
+- [x] `TP-05-06` integration test passes — SCN-109-016 Case A: method-not-found, no challenge, no envelope, bytes identical to a nonexistent name, ledger `outcome=unauthorized-toolset` with `denial_reason` asserted (asserted in `tests/integration/mcp_graph_toolset_test.go`)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L996-L1019 (raw output lines; nothing added)
     ```text
     # DoD item this excerpt supports (Scope 05): TP-05-06 integration test passes — SCN-109-016 Case A: method-not-found, no challenge, no envel
@@ -2518,7 +2522,7 @@ And no fabricated external reference is emitted
 
 ## Scope 07: Documentation, Release Packet, Configuration, And Flag Bundles
 
-**Status:** In Progress (23/24 DoD; open: the `docs/Operations.md` OF-1..OF-5 runbook, because the operator surface it documents does not exist)
+**Status:** Implemented, 23/23 DoD (awaiting validate/audit). The OF-1..OF-5 runbook DoD item was **transferred to Scope 08** by the plan packet of 2027-01-01: the operator surface it documents does not exist (verified in code, see Scope 08 *Verified Gap*), so it cannot be written truthfully here. The transfer is not a deferral out of the plan: Scope 08 owns it, and `spec.md` §15's `docs/Operations.md` row stays unsatisfied until Scope 08 is Done.
 **Depends On:** Scope 03, Scope 04, Scope 05 (all transitively on the Scope 01 capability foundation)
 **Sources:** `spec.md` §15 (documentation / configuration / flag contract), §16 (principle alignment), §17 (release train)
 **Surfaces:** `docs/`, `docs/releases/`, `config/`
@@ -2672,7 +2676,7 @@ And no document claims a capability the running server does not serve
 | TP-07-02 | unit | `cmd/core` config-resolution test | `mcp.knowledge_server` resolves fail-loud: absent or malformed aborts startup with the named error. Adversarial: a `${VAR:-…}` or `os.Getenv`-with-default implementation silently boots and fails this test (SCN-109-P02) | `./smackerel.sh test unit` |
 | TP-07-03 | unit | `internal/docs` documentation-contract test | Every `spec.md` §15 target file exists and carries its required section anchor — `docs/smackerel.md` §17.1/§17.2/§21/§22, `docs/API.md` `/mcp` + "MCP toolset availability", `docs/Operations.md` MCP runbook, `docs/Architecture.md`, `docs/INVESTOR_OVERVIEW.md`, `docs/Product-Principles.md` alignment note, and the `next` release packet's `features.md`. **Also** (ratified §18 item 7, delivered 2026-07-29): `docs/Product-Principles.md` carries a `## Principle 11 — Local-First Data Ownership` heading with a `**Status**: Ratified` stamp, **and** `.github/instructions/product-principles.instructions.md` carries a matching `### Principle 11 — Local-First Data Ownership` enforcement block. Adversarial: adding the principle to the principles document but **not** to the BLOCKING companion enforcement file fails this test — an unenforced principle is the gap, not the fix (SCN-109-P01) | `./smackerel.sh test unit` |
 | TP-07-04 | integration | doc/registry consistency check on the ephemeral stack | The toolsets documented as **delivered** equal the toolsets the running server actually serves, by two-way set equality; `hospitality-read` and `memory-write` appear as specified-not-delivered with their reasons and appear in **neither** served set. Adversarial: a docs-only assertion passes while the server serves a different set (SCN-109-004) | `./smackerel.sh test integration` |
-| TP-07-05 | e2e-api | `/mcp` on the ephemeral stack with the `next` bundle | With `config/feature-flags.next.yaml` applied, `/mcp` is mounted and `initialize` succeeds; with the `mvp` bundle applied, `/mcp` is not served. | `./smackerel.sh test e2e` |
+| TP-07-05 | e2e-api | `/mcp` on the ephemeral stack with the `next` bundle | **Test-side projection only (see OPD-109-FLAG-PROJECTION):** the test feeds each bundle's value to the resolver; production `config generate` does not read the bundles. With `config/feature-flags.next.yaml` applied, `/mcp` is mounted and `initialize` succeeds; with the `mvp` bundle applied, `/mcp` is not served. | `./smackerel.sh test e2e` |
 | TP-07-06 | e2e-api | `/mcp` regression suite on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-004, SCN-109-P01, SCN-109-P02 and SCN-109-P03 against the live stack: the documented-delivered toolset set still equals the served set by two-way equality, `hospitality-read` and `memory-write` still appear in neither served set, and the flag still gates `/mcp` per train with no default. Fails if documentation drifts ahead of what the server actually serves — the exact dishonesty this feature exists to prevent; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
@@ -2792,8 +2796,8 @@ And no document claims a capability the running server does not serve
     remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=07b28f1efca7b61c4d97e97cf205d0904a618bec live=smackerel-home-lab
     --- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
     ```
-- [ ] `docs/Operations.md` carries the OF-1…OF-5 runbook **including the `corpus` data-scope grant/revoke step** (F-109-OF2-AMEND) and the mandatory explicit per-`client_id` `remote-inference` confirmation; no flow requires hand-editing a config file
-  - **Uncertainty Declaration** — **Phase:** implement · **Claim Source:** not-run. Left unchecked on purpose. `docs/Operations.md` now carries an "MCP Knowledge Server Operations (Spec 109)" section (ledger reading with real SQL, the five metrics, the flag and the credential model, and the remote-inference policy), but OF-1, OF-2, OF-3 and OF-5 cannot be written as runnable steps: no MCP client registry exists, `smackerel-core auth enroll|rotate` (`cmd/core/cmd_auth.go`, `issueAndPersistWithScopes`) passes no `Audience`, so no operator command can mint an MCP-audience credential, and no operator command grants or revokes a toolset, the `corpus` data scope or `remote-inference` (grants exist only as `scope` claims inside a credential, `internal/mcp/authz/authz.go` `buildCredential`). Documenting a command that does not exist would be fabrication, and a flow that needs hand-built tokens breaks the scope's own "no hand-editing" condition. The gap is recorded in `docs/Operations.md` and `report.md`; the missing operator surface is a planning and implementation item for `bubbles.plan`.
+- [x] `docs/Operations.md` carries the MCP section for what exists today: ledger reading with real SQL, the five §11 metrics, the flag and credential model, and the remote-inference policy; it states the missing operator surface honestly rather than documenting a command that does not exist (the OF-1…OF-5 step-by-step runbook, the `corpus` data-scope grant/revoke step and the `remote-inference` confirmation are **transferred to Scope 08 DoD**)
+  - **Evidence** — **Phase:** plan · **Claim Source:** interpreted · re-scoped from the implement run's Uncertainty Declaration; see Scope 08 *Verified Gap*. The `docs/Operations.md` section is evidenced by `internal/docs` `TestMCPDocs_EverySection15AnchorPresent_TP_07_03` above.
 - [x] `docs/Architecture.md` places the MCP capability layer: `/mcp` on `smackerel-core`, direct domain-service consumption, no HTTP hop, no assistant `TransportAdapter`
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
     ```text
@@ -3310,3 +3314,136 @@ And no document claims a capability the running server does not serve
     Generated /Users/philippekirsanov/Projects/smackerel/config/generated/prometheus.yml
     Generated /Users/philippekirsanov/Projects/smackerel/internal/experience/catalog.gen.json
     ```
+
+---
+
+## Scope 08: Operator Client, Credential, And Grant Surface — **BLOCKED ON DESIGN**
+
+**Status:** [!] Blocked — not started. Blocker: `design.md` does not define the MCP client registry's persistence, the per-request grant/revocation lookup, or the operator command surface (see *Design Dependency*). No implementation begins until `bubbles.design` closes D-08-1..D-08-6.
+**Depends On:** Scope 01, Scope 02, Scope 03, Scope 05 (the authorizer, the three grant kinds, the ledger, `memory-read` and `graph-read` must exist for the surface to grant them). Scope 06 is not a dependency: `hospitality-read` is granted through the same surface and reports `capability-unavailable`.
+**Sources:** `spec.md` §8.1 (`MCPClient`, `Grant`, lifecycle `registered → credentialed → granted → active → revoked`), §9A.3 OF-1..OF-5, F-109-OF2-AMEND, §2 Failure Condition (no flow may need a hand-edited config file), §15 (`docs/Operations.md` row); `design.md` §4 (corpus data scope, "revocation is a single MCP registry row … effective on the client's next request"), §5 (gate order), §11 (ledger records grant and revocation decisions).
+**Surfaces:** `cmd/core` (operator command), `internal/mcp` (registry + authorizer lookup), `internal/db/migrations`, `docs/Operations.md`.
+**Resolves:** the Scope 07 Uncertainty Declaration (OF-1..OF-5 runbook); carries the `docs/Operations.md` runbook DoD item transferred from Scope 07.
+
+### Verified Gap (from code, 2027-01-01)
+
+| Claim | Evidence |
+|---|---|
+| No operator command can mint an MCP-audience credential | `cmd/core/cmd_auth.go:189-204` `issueAndPersistWithScopes` builds `auth.IssueAndPersistOptions` with no `Audience` field; `enroll`/`rotate` (cmd_auth.go:54-56) both go through it. `internal/auth/issue.go:53-60,123-124` supports `IssueOptions.Audience` and omits `aud` when empty, so every token `auth enroll|rotate` produces is a legacy token that `/mcp` must reject. |
+| No MCP client registry exists | No `mcp_clients`/`MCPClient`/registry type or table in any `*.go` or `*.sql` file; the only MCP migration is `internal/db/migrations/068_mcp_audit_ledger.sql`. `internal/mcp/` has `audit authz capability projection refusal transport mcptest` and no `registry`. |
+| Nothing grants or revokes a toolset, `corpus` or `remote-inference` | `internal/mcp/authz/authz.go:159-176` `buildCredential` derives every grant only from `scope` claims inside the presented token (`ScopeEgressRemoteGrant`, `ScopeLocalityRemote`, source/data-scope/toolset prefixes). A grant is therefore frozen into the token at issue time. |
+| OF-5 step 2 / design §4 "effective on the next request" is not implemented | `Verifier.Verify` (authz.go:146-163) calls `auth.VerifyAndParse` and a positive audience check only; neither `authz.go`, `transport.go` nor `cmd/core/wiring_mcp.go` consults `BearerStore` or any revocation or grant record. A revoked or re-granted client keeps its token-borne grants until the token expires. |
+| `authz.go:346` already points operators at a section that cannot be followed | The `capability-unavailable`/egress reference `docs/Operations.md — "Grant or revoke remote-inference"` names a runbook section that no command supports. |
+
+The grant-in-token model is also a **design conflict**, not only a missing command: `design.md` §4 rejects reusing spec 108 partly because grants are per client and revocable as "a single MCP registry row", which a claims-only credential cannot express.
+
+### Design Dependency — what `bubbles.design` must decide (not invented here)
+
+`design.md` names the registry (§4, §11) but defines no schema, no lookup, and no operator surface. The plan below is shaped so each decision changes only the marked row.
+
+| ID | Decision owed by `bubbles.design` | Why the plan cannot pick it |
+|---|---|---|
+| D-08-1 | **Registry persistence**: tables and columns for `MCPClient` (id, display name, `inference_locality`, state) and `Grant` (kind, value, state, timestamps), migration number after 068. | Design §11 defines only the audit ledger. |
+| D-08-2 | **Grant source of truth at request time**: does the authorizer read grants and revocation from the registry on every request keyed by credential client id, with the credential carrying identity only? Or do claims stay authoritative and revocation is a token-deny list? | Design §4 and spec OF-5 require next-request revocation and per-client grants, which claims-only (today's code) cannot deliver. Whichever is chosen changes `buildCredential` and gate 2. |
+| D-08-3 | **Credential binding**: how a credential is bound to one `MCPClient` id (the `sub`/`ClientID` claim, a registry token id), how it is shown exactly once, and how re-issue creates a **new** client id (OF-5 step 4). | Spec OF-1 states outcomes, not the binding. |
+| D-08-4 | **Operator surface**: an `smackerel-core` subcommand group (mirroring `auth`), an admin API, or both; command names, flags, and output shape. Must be runnable without hand-editing config. | Design is silent; product behavior must not be invented by the plan. |
+| D-08-5 | **`remote-inference` confirmation mechanics** (R-109-UX8): what counts as an explicit per-`client_id` confirmation in a non-interactive CLI, and that abandonment leaves state unchanged. | Spec fixes the outcome only. |
+| D-08-6 | **Effective-view computation**: confirm the operator list calls the authorizer's `GrantedStatuses`/four-term intersection (spec OF-2 step 6 mandates the same authorizer) and what it prints for inert grants (`memory-read` without `corpus`, `hospitality-read`). | Spec mandates the invariant; the API shape is a design matter. |
+
+### Use Cases (Gherkin)
+
+Plan-derived (`SCN-109-P06…P08`); `spec.md` §7 authors no operator-surface scenario. Each traces to OF rows in `spec.md` §9A.3.
+
+**SCN-109-P06 — An operator can register a client, mint its MCP credential, and revoke it with next-request effect (traces: OF-1, OF-5, D3, F-109-004)**
+
+```gherkin
+Given an operator with no MCP client registered
+When the operator registers a client with a display name, a declared inference locality and requested toolsets
+And the operator issues that client's credential through the operator command
+Then the credential is displayed exactly once and carries the configured MCP audience
+And the client's first initialize succeeds and writes an authorized audit row
+And a legacy first-party bearer presented to /mcp is still rejected as not issued for the MCP audience
+When the operator revokes the client after its connection is initialized
+Then the client's very next request is rejected with no reconnect
+And a revocation row is written, and re-issuing creates a new client id that inherits no grants
+```
+
+**SCN-109-P07 — Grant and revoke a toolset and the corpus data scope, and see the effective result (traces: OF-2, F-109-OF2-AMEND, R-109-UX12)**
+
+```gherkin
+Given a registered client holding only the context toolset
+When the operator grants memory-read without the corpus data scope
+Then the operator surface reports memory-read as granted but inert for want of the corpus data scope and names the remediation
+And the client's tools/list still omits memory tools and its invocation is method-not-found with no envelope
+When the operator grants the corpus data scope
+Then the client's next tools/list includes the memory tools
+And the operator's effective-toolset list equals the client's own tools/list
+When the operator revokes the corpus data scope
+Then the memory tools disappear on the client's next request while every other granted toolset is intact
+```
+
+**SCN-109-P08 — remote-inference is granted only by explicit per-client confirmation and is audited (traces: OF-3, D1, R-109-UX8, R-109-UX9)**
+
+```gherkin
+Given a client that declares remote inference locality
+When the operator initiates a remote-inference grant and abandons the confirmation
+Then no grant exists and state is unchanged
+When the operator confirms the exact client id
+Then a ledger row records the grant with that client id, egress class remote-inference and outcome authorized
+And the client's next invocation returns a projection and writes one remote-egress audit row
+When the operator revokes the grant
+Then a revocation row is written and the client's next request is denied with unauthorized-egress-class
+```
+
+### Implementation Plan
+
+Shaped by D-08-1..D-08-6; rows marked **[D-08-n]** change with that decision.
+
+- **Registry [D-08-1]:** migration `069_*` creating the client and grant tables; `internal/mcp/registry` with the `MCPClient` state machine (`registered → credentialed → granted → active → revoked`) and the three grant kinds (`toolset`, `data-scope`, `egress-class`) reusing `authz.GrantKind`. No second grant vocabulary.
+- **Authorizer lookup [D-08-2]:** gate 1 still verifies audience and signature by positive equality; gate 2 then resolves the client's current grants and revocation from the registry per request. `buildCredential` must stop being the grant source (or be reduced to identity), otherwise OF-5 step 2 and design §4 stay unmet.
+- **Issuance [D-08-3]:** the operator command calls `auth.IssueAndPersistToken` with `Audience` set from the resolved `mcp.audience` (never a default, never empty), bound to the client id; the wire token is printed once and never stored in clear. `auth enroll|rotate` are not changed to emit MCP tokens.
+- **Operator surface [D-08-4/5/6]:** register, issue, grant, revoke, list-effective, revoke-credential commands; the effective list calls the authorizer (`GrantedStatuses`), not a second implementation; every grant and revocation writes a ledger row through `internal/mcp/audit` (design §11, R-109-UX9).
+- **Docs:** `docs/Operations.md` OF-1..OF-5 runbook, including the `corpus` grant/revoke step and the `remote-inference` confirmation, written only after the commands exist and from their real output.
+- **Consumer Impact Sweep:** `authz.go:346` reference text, `docs/Operations.md` anchors asserted by `internal/docs/mcp_docs_contract_test.go`, the `internal/mcp/mcptest` fixtures that currently mint claim-borne grants, and every Scope 01-05 test that builds a credential from scope claims. Each must be migrated to the registry path or explicitly retained as an identity-only fixture; zero stale references to claim-borne grants remain.
+- **Shared Infrastructure Impact Sweep:** `internal/mcp/mcptest` fixture and `authz.buildCredential` are protected, high-fan-out surfaces (Scopes 01-05 all depend on them). Canary: the existing Scope 01-05 Case A byte-identity, gate-order and step-up tests must pass unchanged before any broad rerun; rollback is reverting the lookup change behind the unchanged fixture API.
+- **Change Boundary:** allowed: `cmd/core` (new operator command file only), `internal/mcp/registry`, `internal/mcp/authz`, `internal/mcp/mcptest`, one new migration, `docs/Operations.md`. Excluded and must stay untouched: `cmd/core/cmd_auth.go` issuance behavior, the spec-060/108 corpus-grant path, `internal/agent`, projection types, refusal vocabulary, and specs 114-118.
+
+### Test Plan
+
+| ID | Category | Location | What it proves | Command |
+|---|---|---|---|---|
+| TP-08-01 | unit | `internal/mcp/registry` lifecycle test | The `MCPClient` state machine admits only the spec §8.1 transitions; re-issue after revocation yields a **new** client id and carries no grants (SCN-109-P06). Adversarial: a re-issue that reuses the id or copies grants passes a shallow "client exists" check and fails this one. | `./smackerel.sh test unit` |
+| TP-08-02 | unit | `cmd/core` operator-command test | The issuance command sets `aud` to the resolved `mcp.audience`, refuses an empty audience, and a legacy `auth enroll` token is still rejected at gate 1 (SCN-109-P06, F-109-004). Adversarial: a command that silently falls back to a default audience, or reuses `auth enroll`'s no-audience path, is caught. | `./smackerel.sh test unit` |
+| TP-08-03 | integration | `internal/mcp` against the ephemeral test stack | A client `initialize`d on a live connection, then revoked, is rejected on its next request with no reconnect, and a revocation row exists; an already-issued token cannot regain a grant revoked in the registry (SCN-109-P06, OF-5 steps 1-2). Adversarial: a claims-only authorizer (today's code) passes every other test and fails this one. | `./smackerel.sh test integration` |
+| TP-08-04 | unit | `internal/mcp/authz` + operator-view test | Toolset grant, data-scope grant and revoke produce exactly the OF-2 observables, including `memory-read` without `corpus` reported inert while the client sees Case A byte-identical to a nonexistent name; the operator effective list equals the client's `tools/list` for every grant combination because it calls the authorizer (SCN-109-P07). Adversarial: an operator view computed from toolset grants alone breaks on the `memory-read`-without-`corpus` row. | `./smackerel.sh test unit` |
+| TP-08-05 | integration | `internal/mcp` against the ephemeral test stack | `remote-inference`: an abandoned confirmation and a wrong `client_id` leave state unchanged; a confirmed grant writes one `authorized`/`remote-inference` ledger row; a later invocation writes one remote-egress row and `smackerel_mcp_remote_egress_total` equals the ledger row count; revocation writes a row and the next request yields `unauthorized-egress-class` (SCN-109-P08). | `./smackerel.sh test integration` |
+| TP-08-06 | e2e-api | live stack via the operator command and `/mcp` | End-to-end OF-1..OF-5 using only the operator commands and the ledger: register, issue (shown once), `initialize`, legacy bearer rejected, grant `memory-read` then `corpus`, grant and confirm `remote-inference`, read the ledger filtered by `egress_class`, revoke and observe next-request denial. No hand-edited config and no hand-built token anywhere in the test. | `./smackerel.sh test e2e` |
+| TP-08-07 | e2e-api | `/mcp` regression suite on the live stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-P06, SCN-109-P07, SCN-109-P08 plus SCN-109-002, SCN-109-005 and SCN-109-006 under registry-backed grants: legacy bearer still rejected, gate-4 denial still precedes dispatch, Case A still byte-identical, and the broader e2e suite shows no green-to-red drift. | `./smackerel.sh test e2e` |
+
+### Definition of Done
+
+- [ ] **Design gate:** `bubbles.design` has recorded a decision for each of D-08-1..D-08-6 in `design.md`, and this scope's marked rows are reconciled to them before any code is written
+- [ ] MCP client registry exists with the spec §8.1 lifecycle and the three grant kinds, created by migration `069_*` (D-08-1)
+- [ ] Authorizer resolves grants and revocation from the registry per request; `buildCredential` is no longer the grant source (D-08-2)
+- [ ] Operator command mints an MCP-audience credential bound to one client id, shown exactly once; legacy `auth enroll|rotate` behavior unchanged (D-08-3/4)
+- [ ] Operator grant/revoke surface covers toolsets, the `corpus` data scope and `remote-inference` with the per-`client_id` confirmation; every grant and revocation writes a ledger row (D-08-4/5)
+- [ ] Operator effective-toolset view calls the authorizer and equals the client's `tools/list` for every grant combination (D-08-6)
+- [ ] `TP-08-01` through `TP-08-05` pass (unit and integration), each with inline raw-output evidence
+- [ ] `TP-08-06` e2e-api test passes with no hand-edited config or hand-built token
+- [ ] `TP-08-07` regression e2e-api test passes — operator surface and next-request revocation permanently protected
+- [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — (`TP-08-07`, `./smackerel.sh test e2e`)
+- [ ] Broader E2E regression suite passes (`./smackerel.sh test e2e`), including the unchanged Scope 01-05 canaries
+- [ ] Consumer Impact Sweep complete: zero stale first-party references to claim-borne grants; `authz.go` runbook reference resolves to a real command
+- [ ] Change Boundary respected: zero excluded file families changed
+- [ ] `docs/Operations.md` carries the OF-1…OF-5 runbook **including the `corpus` data-scope grant/revoke step** (F-109-OF2-AMEND) and the mandatory explicit per-`client_id` `remote-inference` confirmation; every command shown was executed and its real output captured; no flow requires hand-editing a config file (**transferred from Scope 07**)
+- [ ] Build Quality Gate: `./smackerel.sh check`, `lint`, `format --check`, `config generate` clean; no TODO, stub, default or fallback introduced
+
+---
+
+## Open Planning Decisions (routed, not resolved here)
+
+**OPD-109-FLAG-PROJECTION — release-train flag bundles do not drive SST `mcp.knowledge_server`.**
+Verified: `scripts/commands/config.sh:1976` reads `mcp.knowledge_server` from `config/smackerel.yaml` (`knowledge_server: false`, with only the `environments.test` override `mcp_knowledge_server: true`); nothing reads `config/feature-flags.<train>.yaml`. The bundles are intent records, consistent with the spec 108 `corpusGrantEnforcement` precedent (`auth.corpus_grant_enforcement`, also SST-only). Consequence: a `next`-train deployment runs with `/mcp` unmounted unless its environment overrides the key, although the bundle says default-ON. `TP-07-05` (`cmd/core/wiring_mcp_flag_bundle_test.go`) passes because the **test** reads the bundle and feeds it to the resolver; production never does. `design.md` §2/§15 states only "no fallback default" and defines no bundle-to-SST projection, so the plan does not invent one.
+- **Owed by `bubbles.design`:** decide whether the bundle is (a) authoritative and projected into the SST key at `config generate` time per train, or (b) intent-only with SST the single runtime switch and a parity guard.
+- **Owed by `bubbles.devops`:** the train-aware `config generate` / deploy-bundle step if (a) is chosen (`bubbles-config-bundle-per-train`).
+- **Planned item, conditional:** if (a), add a Scope 09 (flag projection, with a test that a `next` bundle render sets `SMACKEREL_MCP_KNOWLEDGE_SERVER=true` and `mvp` sets `false`); if (b), add a parity test only. Until then the `TP-07-05` row is clarified as test-side projection and Scope 07's SCN-109-P02 stays as verified.
