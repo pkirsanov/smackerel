@@ -150,6 +150,7 @@ run_go_tooling() {
     "${SMACKEREL_TOOLING_GIT_MOUNT_ARGS[@]}" \
     -v smackerel-gomod-cache:/go/pkg/mod \
     -v smackerel-gobuild-cache:/root/.cache/go-build \
+    -e SMACKEREL_PREFLIGHT_OVERRIDE \
     -w /workspace \
     "$SMACKEREL_GO_TOOLING_IMAGE" bash "$script_path" "$@"
 }

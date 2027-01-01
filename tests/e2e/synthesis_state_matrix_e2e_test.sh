@@ -105,7 +105,13 @@ seed_output() {
                         source_set_digest="source-set-stale"
                         kind="full"
                         terminal_event="persisted"
-                        lifecycle_state="stale"
+                        # Staleness is age-based, not lifecycle-based: production
+                        # only ever writes 'current' or 'superseded' to
+                        # synthesis_outputs.lifecycle_state, and the read model's
+                        # verified_output CTE filters on lifecycle_state='current'.
+                        # A 400-day-old output exceeds the 8-day weekly freshness
+                        # budget, so the read model reports it as stale.
+                        lifecycle_state="current"
                         insight_count=1
                         omitted_class=""
                         # Keep this deliberately generic until Scope 8 introduces a
@@ -156,7 +162,7 @@ INSERT INTO synthesis_runs
      source_set_digest, state, created_at, updated_at, lifecycle_state, attempt_count,
      lease_holder, lease_expires_at)
 VALUES
-    (:'run_id', :'logical_key', 'daily', :'actor',
+    (:'run_id', :'logical_key', 'weekly', :'actor',
      date_trunc('day', CURRENT_TIMESTAMP - make_interval(days => (:'window_age_days')::integer)) - INTERVAL '2 days',
      date_trunc('day', CURRENT_TIMESTAMP - make_interval(days => (:'window_age_days')::integer)) - INTERVAL '1 day',
      'matrix-policy-v1', :'source_set_digest', 'succeeded',
@@ -171,7 +177,7 @@ VALUES
     (:'output_id', :'run_id', (:'insight_count')::integer,
      (:'insight_count')::integer,
      CURRENT_TIMESTAMP - make_interval(mins => (:'age_minutes')::integer),
-     :'kind', 7, :'actor', 'daily',
+     :'kind', 7, :'actor', 'weekly',
      date_trunc('day', CURRENT_TIMESTAMP - make_interval(days => (:'window_age_days')::integer)) - INTERVAL '2 days',
      date_trunc('day', CURRENT_TIMESTAMP - make_interval(days => (:'window_age_days')::integer)) - INTERVAL '1 day',
      :'lifecycle_state', NULL);
@@ -251,13 +257,13 @@ SELECT concat(
         'runs=', (
                 SELECT COUNT(*) FROM synthesis_runs r
                 WHERE r.id = :'run_id' AND r.logical_key = :'logical_key'
-                    AND r.principal = :'actor' AND r.cadence = 'daily'
+                    AND r.principal = :'actor' AND r.cadence = 'weekly'
                     AND r.state = 'succeeded'
         ),
         ',outputs=', (
                 SELECT COUNT(*) FROM synthesis_outputs o
                 WHERE o.id = :'output_id' AND o.run_id = :'run_id'
-                    AND o.principal = :'actor' AND o.cadence = 'daily'
+                    AND o.principal = :'actor' AND o.cadence = 'weekly'
                     AND o.output_kind = 'quiet' AND o.insight_count = 0
                     AND o.citation_count = 0 AND o.lifecycle_state = 'current'
         ),
@@ -338,7 +344,7 @@ INSERT INTO synthesis_runs
      source_set_digest, state, created_at, updated_at, lifecycle_state, attempt_count,
      lease_holder, lease_expires_at)
 VALUES
-    (:'run_id', :'logical_key', 'daily', :'actor',
+    (:'run_id', :'logical_key', 'weekly', :'actor',
      date_trunc('day', CURRENT_TIMESTAMP) - INTERVAL '2 days',
      date_trunc('day', CURRENT_TIMESTAMP) - INTERVAL '1 day',
      'matrix-policy-v1', :'source_set_digest', 'failed',

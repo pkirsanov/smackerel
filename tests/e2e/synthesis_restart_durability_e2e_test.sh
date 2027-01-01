@@ -724,7 +724,7 @@ assert_failure_not_surfaced_in_read_apis() {
     local history_count
     local detail_code
 
-    request_authenticated_get "/api/synthesis/latest"
+    request_authenticated_get "/api/synthesis/latest?cadence=daily"
     if [[ "$HTTP_STATUS" != "200" ]]; then
         e2e_fail "T004-C15 stage=$stage latest status=$HTTP_STATUS want=200"
     fi
@@ -734,8 +734,11 @@ assert_failure_not_surfaced_in_read_apis() {
     if ! latest_has_output="$(jq -r 'has("output")' <<<"$HTTP_BODY")"; then
         e2e_fail "T004-C15 stage=$stage latest shape=invalid"
     fi
-    if [[ "$latest_state" != "never-run" || "$latest_has_output" != "false" ]]; then
+    if [[ "$latest_has_output" != "false" ]]; then
         e2e_fail "T004-C15 stage=$stage latest surfaced committed-unverified output"
+    fi
+    if [[ "$latest_state" != "read-degraded" ]]; then
+        e2e_fail "T004-C15 stage=$stage latest state=$latest_state want=read-degraded"
     fi
 
     request_authenticated_get "/api/synthesis/runs?limit=25"
@@ -991,7 +994,7 @@ fi
 echo "PASS: T004-02-RESTART — window identity $BEFORE_ID survived a real process restart"
 
 # T004-06-RECOVERY: the read path must recover what happened from storage.
-LATEST="$(curl -fsS --max-time 30 "$CORE_URL/api/synthesis/latest" \
+LATEST="$(curl -fsS --max-time 30 "$CORE_URL/api/synthesis/latest?cadence=daily" \
   -H "Authorization: Bearer $AUTH_TOKEN")"
 LATEST_STATE="$(jq -r '.state // ""' <<<"$LATEST")"
 LATEST_ID="$(jq -r '.output.outputId // ""' <<<"$LATEST")"

@@ -73,7 +73,7 @@ func TestSynthesisAPI_LatestReportsAnExplicitState(t *testing.T) {
 	cfg := loadE2EConfig(t)
 	waitForHealth(t, cfg, 60*time.Second)
 
-	status, body := synthesisGet(t, cfg, "/api/synthesis/latest", true)
+	status, body := synthesisGet(t, cfg, "/api/synthesis/latest?cadence=daily", true)
 	if status != http.StatusOK {
 		t.Fatalf("GET latest returned %d, want 200; body=%s", status, string(body))
 	}
@@ -762,7 +762,7 @@ func TestSynthesisAPI_RecoveryFollowsPersistedReadBack(t *testing.T) {
 	}
 
 	// And /latest must now agree, from the same durable read model.
-	latestStatus, latestBody := synthesisGet(t, cfg, "/api/synthesis/latest", true)
+	latestStatus, latestBody := synthesisGet(t, cfg, "/api/synthesis/latest?cadence=daily", true)
 	if latestStatus != http.StatusOK {
 		t.Fatalf("latest returned %d; body=%s", latestStatus, string(latestBody))
 	}
@@ -897,7 +897,7 @@ func TestSynthesisAPI_QuietWindowReadsAsRunNotBroken(t *testing.T) {
 		t.Fatalf("retry produced no output id (outcome %q); a completed trigger must name its output", result.outcome)
 	}
 
-	status, body := synthesisGet(t, cfg, "/api/synthesis/latest", true)
+	status, body := synthesisGet(t, cfg, "/api/synthesis/latest?cadence=daily", true)
 	if status != http.StatusOK {
 		t.Fatalf("GET latest returned %d, want 200; body=%s", status, string(body))
 	}
@@ -983,7 +983,7 @@ func TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess(t *test
 		}
 	}
 
-	latestStatus, latestBody := synthesisGet(t, cfg, "/api/synthesis/latest", true)
+	latestStatus, latestBody := synthesisGet(t, cfg, "/api/synthesis/latest?cadence=daily", true)
 	if latestStatus != http.StatusOK {
 		t.Fatalf("latest after terminal-event failure returned %d, want 200; body=%s", latestStatus, string(latestBody))
 	}
@@ -991,7 +991,10 @@ func TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess(t *test
 	if err := json.Unmarshal(latestBody, &latest); err != nil {
 		t.Fatalf("decode latest after terminal-event failure: %v; body=%s", err, string(latestBody))
 	}
-	if latest.State != "never-run" || latest.Output != nil {
+	// The attempt_started event is committed before the terminal-event write
+	// fails, so the honest read is "running" (an attempt is in flight that
+	// never completed) -- NOT never-run, and critically NOT any success state.
+	if latest.State != "running" || latest.Output != nil {
 		t.Fatalf("terminal-event failure surfaced an output state=%q output=%+v; body=%s", latest.State, latest.Output, string(latestBody))
 	}
 
