@@ -53,7 +53,10 @@ audience → toolset∩scope∩data-scope → readiness → egress (§5). Projec
 type property, not a review property (§7). The write plane consumes `confirm.Machine` as a
 domain service, never as a transport (§8). Audit gets its own table, not `agent_traces` (§9).
 
-**Open Questions.** None blocking. UX-F-002 (`docs/smackerel.md` §17.1 missing from the §15
+**Open Questions.** None blocking. OQ-SC05-1 (owner `bubbles.analyst`, decision path
+operator): does the MCP authorization specification require an HTTP 403 `insufficient_scope`
+rather than the 200 tool-error-plus-header carriage chosen in §5? Not verifiable from this
+repo; current carriage stands until decided. UX-F-002 (`docs/smackerel.md` §17.1 missing from the §15
 table) and UX-F-004/UX-F-005 (editorial) remain **OPEN**; none of them changes a structure
 below. The `spec.md` §18 operator gate **closed on 2026-07-29** on the seven product
 decisions only and did **not** decide these three, so they are re-routed to `bubbles.analyst`
@@ -380,7 +383,7 @@ at `/mcp` is a conformance blocker in scope for this feature (§10, F-109-004).
 | 1 | Audience + signature | HTTP rejection + `WWW-Authenticate` | challenge; no tool executes (SCN-109-002) |
 | 2 | Toolset ∩ credential scope ∩ data scope (§4) | `unauthorized-toolset` | tool absent from list; method-not-found on invoke; **no envelope** |
 | 3 | Readiness | `capability-unavailable` | identical to gate 2 (Case B ≡ Case A for the client) |
-| 4 | Egress class | `unauthorized-egress-class` | §9A.2 envelope, scope-minimized |
+| 4 | Egress class | `unauthorized-egress-class` | HTTP 200 tool result `isError=true` with §9A.2 envelope, plus one-scope `WWW-Authenticate` header (`mcp:egress-remote-inference`) |
 | 5 | Dispatch to handler | `execution-failed` / `degraded-fallback` | §12 mapping |
 
 **Why egress is gate 4 and not gate 2.** Gate 4 is the only gate that produces a
@@ -425,9 +428,49 @@ func List(cred Credential, now time.Time) []Descriptor   // pure in (manifest, c
   calls *at a given readiness state*; overclaiming absolute immutability would be false, so
   the test (§9 T2) pins readiness explicitly rather than asserting it can never move.
 
-**Scope minimization.** A gate-4 denial returns `WWW-Authenticate` naming **only** the
-missing scope (`scope="graph-read"`). The catalog is never published in any response
-(§10, R-109-UX14, SCN-109-010). Gates 2 and 3 return no challenge at all.
+**Scope minimization (F-109-SC05-A resolution).** A gate-4 denial returns
+`WWW-Authenticate` naming **only** the one missing scope. The catalog is never published in
+any response (§10, R-109-UX14, SCN-109-010). Gates 2 and 3 return no challenge at all.
+
+- **Governing invariant.** Existence non-disclosure (R-109-UX12) outranks step-up
+  convenience. A toolset is either visible to the credential (gate 2 passed) or it is
+  indistinguishable from a nonexistent name. A challenge naming `graph-read` sent to a
+  `context`-only client would confirm that `graph-read` exists, that `graph.*` tools exist,
+  and that granting it would unlock them — the exact oracle Case A forbids.
+- **A `context`-only client calling a `graph-read` tool is Case A, not Case C.** It fails
+  gate 2 and receives method-not-found with no challenge, no envelope, and bytes identical
+  to a nonexistent name. A toolset grant is therefore **never** discoverable by challenge;
+  it is obtained from the operator out of band, and the operator learns the reason from the
+  ledger `denial_reason` column (§4, §9.1). SCN-109-010 as originally worded (a
+  `context`-only client receiving a `graph-read` challenge) contradicts this and is
+  superseded; see "Superseded Design Decisions" below.
+- **The only Case C in the current catalog** is a client that holds the toolset (gate 2
+  passed) and is `remote-inference` without the egress grant (gate 4). The single scope
+  named is `scope="mcp:egress-remote-inference"` (`authz.ScopeEgressRemoteGrant`), rendered
+  by `authz.StepUpChallenge` only for an `EgressDenied` decision. It is legitimately
+  disclosable because the client already sees the tool and already declared its own
+  locality. The scope is absent from every other response, and `graph-read`, `memory-read`,
+  `person-context`, `corpus` and `hospitality-read` appear nowhere in the challenge or the
+  body.
+- **Carriage.** The gate-4 denial is a tool-execution error: HTTP 200, JSON-RPC result with
+  `isError=true` carrying the §9A.2 four-field envelope, plus a `WWW-Authenticate:
+  Bearer realm="smackerel-mcp", error="insufficient_scope", scope="..."` response header.
+  This follows the design's own split in §12 and SCN-109-009: protocol failures are
+  JSON-RPC errors, and a refusal of an existing, visible tool is a tool result with
+  `isError=true`. Gate 1 remains the only HTTP-level rejection (401/403 + challenge, table
+  above). Whether the MCP authorization specification instead requires an HTTP 403
+  `insufficient_scope` for a scope-deficient tool call is **not stated anywhere in this
+  repository**, so this design does not assert it either way; it is recorded as an open
+  question below, and the 200-plus-header carriage is this design's choice, not a claim of
+  spec conformance. Changing to 403 would drop the envelope body from a 403-only client
+  path and require amending §9A.2 and §12, so it is not done without an operator decision.
+
+### Superseded Design Decisions
+
+- **Superseded (F-109-SC05-A):** the reading that Case C is exercised by a `context`-only
+  client denied on `graph-read` (SCN-109-010 wording; scopes.md Scope 05 TP-05-03 wording).
+  Replaced by the Scope minimization rules above. Reason: it contradicts gate order (gate 2
+  precedes gate 4) and R-109-UX12/R-109-UX14.
 
 ---
 
