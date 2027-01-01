@@ -40,6 +40,8 @@ var mcpSSTKeys = []mcpSSTKey{
 	{"mcp.knowledge_server", "SMACKEREL_MCP_KNOWLEDGE_SERVER", "env_override_value mcp_knowledge_server mcp.knowledge_server", "!!bool"},
 	{"mcp.audience", "SMACKEREL_MCP_AUDIENCE", "required_value mcp.audience", "!!str"},
 	{"mcp.max_request_bytes", "SMACKEREL_MCP_MAX_REQUEST_BYTES", "required_value mcp.max_request_bytes", "!!int"},
+	{"mcp.tool_timeout_seconds", "SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS", "required_value mcp.tool_timeout_seconds", "!!int"},
+	{"mcp.active_topics_limit", "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT", "required_value mcp.active_topics_limit", "!!int"},
 }
 
 type mcpSSTDoc struct {
@@ -47,6 +49,8 @@ type mcpSSTDoc struct {
 		KnowledgeServer yaml.Node `yaml:"knowledge_server"`
 		Audience        yaml.Node `yaml:"audience"`
 		MaxRequestBytes yaml.Node `yaml:"max_request_bytes"`
+		ToolTimeout     yaml.Node `yaml:"tool_timeout_seconds"`
+		ActiveTopics    yaml.Node `yaml:"active_topics_limit"`
 	} `yaml:"mcp"`
 }
 
@@ -56,9 +60,11 @@ func assertMCPSSTHasNoDefault(sstYAML, resolution string) error {
 		return fmt.Errorf("contract violation: config/smackerel.yaml is not valid YAML: %w", err)
 	}
 	nodes := map[string]yaml.Node{
-		"mcp.knowledge_server":  doc.MCP.KnowledgeServer,
-		"mcp.audience":          doc.MCP.Audience,
-		"mcp.max_request_bytes": doc.MCP.MaxRequestBytes,
+		"mcp.knowledge_server":     doc.MCP.KnowledgeServer,
+		"mcp.audience":             doc.MCP.Audience,
+		"mcp.max_request_bytes":    doc.MCP.MaxRequestBytes,
+		"mcp.tool_timeout_seconds": doc.MCP.ToolTimeout,
+		"mcp.active_topics_limit":  doc.MCP.ActiveTopics,
 	}
 	for _, k := range mcpSSTKeys {
 		n := nodes[k.yamlPath]
@@ -96,14 +102,20 @@ const mcpSSTBaselineYAML = `mcp:
   knowledge_server: false
   audience: "smackerel-mcp"
   max_request_bytes: 1048576
+  tool_timeout_seconds: 10
+  active_topics_limit: 20
 `
 
 const mcpSSTBaselineResolution = `SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
 SMACKEREL_MCP_AUDIENCE="$(required_value mcp.audience)"
 SMACKEREL_MCP_MAX_REQUEST_BYTES="$(required_value mcp.max_request_bytes)"
+SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS="$(required_value mcp.tool_timeout_seconds)"
+SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT="$(required_value mcp.active_topics_limit)"
 SMACKEREL_MCP_KNOWLEDGE_SERVER=${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}
 SMACKEREL_MCP_AUDIENCE=${SMACKEREL_MCP_AUDIENCE:?resolved empty}
 SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}
+SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS=${SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS:?resolved empty}
+SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=${SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT:?resolved empty}
 `
 
 func TestMCPSST_LiveFiles(t *testing.T) {

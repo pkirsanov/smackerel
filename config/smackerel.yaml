@@ -1177,6 +1177,11 @@ mcp:
   audience: "smackerel-mcp"
   # Upper bound on one /mcp request body, enforced with http.MaxBytesReader.
   max_request_bytes: 1048576
+  # Spec 109 SCOPE-02. Per-tool dispatch deadline in seconds; every Descriptor
+  # carries it as its own Timeout (there is no global default in code).
+  tool_timeout_seconds: 10
+  # Spec 109 SCOPE-02. Upper bound on rows returned by smackerel_active_topics.
+  active_topics_limit: 20
 
 # Spec 061 SCOPE-06c (Round 71d) — Hardware-tier × model-role matrix.
 # Switch key: SMACKEREL_HARDWARE_TIER={cpu,accel}. REQUIRED at
