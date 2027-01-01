@@ -118,7 +118,7 @@ claimed.
 | Capability | Owning spec | `status` | Mode | Flip condition → `required` |
 |---|---|---|---|---|
 | **Production Autonomous Supervisor** | [`079-prod-autonomous-supervisor`](../../../specs/079-prod-autonomous-supervisor/) | `specs_hardened` | `spec-scope-hardening` | a `full-delivery` run reaches `done` with `validate` in certified phases |
-| **MCP Knowledge Server** — MCP tool surface projecting the corpus to authorized external clients | [`109-mcp-knowledge-server`](../../../specs/109-mcp-knowledge-server/) | `specs_hardened` | `product-to-planning` | same |
+| **MCP Knowledge Server** — MCP tool surface projecting the corpus to authorized external clients | [`109-mcp-knowledge-server`](../../../specs/109-mcp-knowledge-server/) | `in_progress` | `full-delivery` | same |
 | **Corpus Portability & Artifact Sensitivity** — export / import / delete with artifact sensitivity classification (Product Principle 11's unconditional-exit requirement) | [`111-corpus-portability-sensitivity`](../../../specs/111-corpus-portability-sensitivity/) | `in_progress` | `product-to-planning` | same |
 | **Capability Registry** — one runtime registry projected to the assistant, navigation, slash commands, and the MCP tool surface | [`112-capability-registry`](../../../specs/_archive/112-capability-registry/) | `not_started` | `product-to-planning` | same |
 
@@ -137,7 +137,8 @@ This subsection records what the running server actually serves. It does not cha
 | Off | `assistant`, `operations`; `external` is permanently off |
 | Egress opt-in | `remote-inference` is a per-client grant, never a train flag. Local inference is the default. Smackerel cannot verify a client's declared locality; the declaration is administrative and auditable, not cryptographic. |
 | Capability ledger placement | No separate ledger file exists; the toolset inventory lives in `docs/API.md` under "MCP toolset availability" |
-| Not yet built | An operator surface to register clients, issue MCP-audience credentials and grant or revoke toolsets, the `corpus` scope and `remote-inference` (see `docs/Operations.md`) |
+| Operator surface | The client registry (migration 069) and the `smackerel-core mcp` command register clients, issue MCP-audience credentials and grant or revoke toolsets, the `corpus` scope and `remote-inference`; the `./smackerel.sh mcp` passthrough to it is written but has not been executed end to end (it needs docker and a running stack). `mcp.credential_ttl_hours` (`8760`) is a proposed value, not owner-confirmed. See `docs/Operations.md`. |
+| Not delivered | Projecting the release-train bundle into the SST (OD-109-OWNER-1): the flag bundles record intent only and do not drive `mcp.knowledge_server` |
 
 
 > `not_started` is not a row in the Census rule 3 table in [`../README.md`](../README.md).
@@ -208,7 +209,8 @@ same change, not silently dropped.
 | `next` item | Owning artifact | Dispatch state |
 |---|---|---|
 | `080`, `081`, `082`, `084`, `087`, `088`, `095` | their spec directories | delivered, validate-certified, G101-enforced |
-| `079`, `108`, `109` | their spec directories | planning packets authored; awaiting a `full-delivery` dispatch |
+| `079`, `108` | their spec directories | planning packets authored; awaiting a `full-delivery` dispatch |
+| `109` | its spec directory | `full-delivery` in progress, not validate-certified; Scopes 01-05, 07-09 carry execution evidence, Scope 06 is blocked on BUG-019-003 |
 | `096` | its spec directory | in-repo complete; awaiting the `bubbles.devops` self-hosted handoff |
 | retrieval quality / corpus portability / capability registry | **no spec directory yet** | authoring in flight; slot reserved above, number deliberately unassigned |
 

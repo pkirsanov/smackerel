@@ -93,6 +93,7 @@ The MCP knowledge server is a read-only capability layer **mounted at `/mcp` on 
 | Authorization | Its own authorizer (`internal/mcp/authz`): audience check, then toolset, data-scope and egress gates, all per request. It does not reuse the first-party bearer middleware. |
 | Output | A closed Projection type (`internal/mcp/projection`); raw content has no field to travel in. |
 | Audit | Its own append-only `mcp_audit_ledger`, written by `internal/mcp/audit`, plus the `smackerel_mcp_*` metric family. |
+| Operator registry | Client identity, grants and source allow-lists live in `mcp_clients`, `mcp_client_grants` and `mcp_client_sources` (migration 069), read per request by `internal/mcp/registry` (gate 1b); the `smackerel-core mcp` command (`cmd/core/cmd_mcp.go`, engine `internal/mcp/registry/opcli`) is the only writer. `./smackerel.sh mcp` forwards to it inside the core container; that passthrough has not been executed end to end. |
 | Tool registry | An explicit manifest in `internal/mcp/capability`, never derived from the general agent registry. |
 
 **Spec 095 exposure.** MCP is spec 095's **first live consumer**: `smackerel_recall` is served by the spec-095 `routing.Executor`. F-095-E2E-LIVE is discharged for the MCP path only, and no document claims spec 095 is generally proven live.

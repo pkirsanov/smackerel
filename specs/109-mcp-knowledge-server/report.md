@@ -15,8 +15,8 @@ that exists, a decision that was recorded, or a finding that was routed.
 The delivered plan is **seven scopes** in dependency order, carrying **43 Test Plan rows** — each
 with a matching DoD item — plus **14 standing regression DoD items** (two per scope), for **57 test
 DoD items** in total. Sixteen of the eighteen tracked scenarios are planned; two
-(`SCN-109-013`, `SCN-109-014`) are deliberately deferred with the `memory-write` toolset, which
-decision D5 sets off. One scope (**Scope 06 — `hospitality-read`**) is recorded **Blocked** on
+(`SCN-109-013`, `SCN-109-014`) are specified but not delivered, because they belong to the `memory-write` toolset, which
+decision D5 sets off (later). One scope (**Scope 06 — `hospitality-read`**) is recorded **Blocked** on
 BUG-019-003 rather than planned as deliverable.
 
 ---
@@ -27,8 +27,8 @@ BUG-019-003 rather than planned as deliverable.
 |---|---|---|---|
 | 1 | `bubbles.analyst` | `spec.md` (1133 lines) | Problem statement, the §2 Outcome Contract, decisions of record D1–D5, actors, JTBD J1–J4, use cases UC-109-001…008, fifteen §7 Gherkin scenarios (SCN-109-001…015), the §8 capability/toolset model, the §9 Projection Contract, §10 authorization, §11 audit/observability, §12 failure semantics, §13 non-goals, blocking findings F-109-001…006, §15 documentation/config requirements, §16 principle alignment, §17 release train, §18 operator review gate. |
 | 2 | `bubbles.ux` | `spec.md` §9A (Non-UI UX Contract) | The seven-token closed status vocabulary (§9A.1) and the banned-word list; the fixed four-field refusal envelope (§9A.2) and the R-109-UX2…UX7 shape rules; operator flows OF-1…OF-5 (§9A.3); the agent-facing discovery Cases A/B/C (§9A.4); the honest-degradation surface R-109-UX15…UX18 (§9A.5); the failure-honesty mapping R-109-UX19…UX23 (§9A.6); and five routed findings UX-F-001…UX-F-005 (§9A.7). Ships **no screens** — the surface is workflow behavior, status language, refusal shape, and exception handling. |
-| 3 | `bubbles.design` | `design.md` (635 lines) | Architecture placement (`/mcp` on the existing `smackerel-core` listener, sibling integration capability); the six-package `internal/mcp/` layout with an explicit non-inheritance rule against `internal/agent` and `internal/assistant/openknowledge`; the `Descriptor` schema and why four orthogonal hints cannot come from a three-value `SideEffectClass`; **the §4 resolution of UX-F-001** (MCP owns its corpus grant as a third `Grant` kind) with four independent reasons and the recorded rejected alternative; the fixed five-gate order and why egress is gate 4; the spec-095 `Executor` seam and its three-part F-109-002 mitigation; the structural projection enforcement (a type that cannot express raw content); the deferred-but-designed write plane over `confirm.Machine`; and the twelve-test adversarial design T1…T12 plus the Complexity Tracking table. |
-| 4 | `bubbles.plan` | `scopes.md`, `report.md`, `uservalidation.md`, `state.json`, `scenario-manifest.json` | Seven dependency-ordered scopes with Execution Outline, phase order, new types and signatures, validation checkpoints, per-scope Gherkin traced to §7 SCN IDs, implementation plans, Test Plan tables, and tiered DoD. Scope 06 recorded Blocked with an explicit `blockedReason`. Findings recorded as open with named owners and each planned into a named scope with a blocking DoD item — none silently resolved, none deferred to an unnamed session. |
+| 3 | `bubbles.design` | `design.md` (635 lines) | Architecture placement (`/mcp` on the existing `smackerel-core` listener, sibling integration capability); the six-package `internal/mcp/` layout with an explicit non-inheritance rule against `internal/agent` and `internal/assistant/openknowledge`; the `Descriptor` schema and why four orthogonal hints cannot come from a three-value `SideEffectClass`; **the §4 resolution of UX-F-001** (MCP owns its corpus grant as a third `Grant` kind) with four independent reasons and the recorded rejected alternative; the fixed five-gate order and why egress is gate 4; the spec-095 `Executor` seam and its three-part F-109-002 mitigation; the structural projection enforcement (a type that cannot express raw content); the designed-but-undelivered write plane over `confirm.Machine`; and the twelve-test adversarial design T1…T12 plus the Complexity Tracking table. |
+| 4 | `bubbles.plan` | `scopes.md`, `report.md`, `uservalidation.md`, `state.json`, `scenario-manifest.json` | Seven dependency-ordered scopes with Execution Outline, phase order, new types and signatures, validation checkpoints, per-scope Gherkin traced to §7 SCN IDs, implementation plans, Test Plan tables, and tiered DoD. Scope 06 recorded Blocked with an explicit `blockedReason`. Findings recorded as open with named owners and each planned into a named scope with a blocking DoD item — none silently resolved, none left without a named owner. |
 
 ---
 
@@ -206,14 +206,14 @@ what actually happened — the owner picked them up and closed them.
 
 ---
 
-## Deferred, Deliberately
+## Specified, Not Delivered (Decision D5)
 
 `SCN-109-013` and `SCN-109-014` (write-plane propose / confirm / expire) belong to the
 `memory-write` toolset, which decision **D5** sets **off (later)**. `design.md` §8 settles the
 `confirm.Machine` mapping now — `transport="mcp"` as a single-flight keying discriminator, never an
-assistant `TransportAdapter` registration — so the deferral does not become a redesign. **No scope in
+assistant `TransportAdapter` registration — so delivering it later does not become a redesign. **No scope in
 this packet delivers it**; planning it would ship an off-by-decision toolset. Recorded in
-`scenario-manifest.json` with `plannedIn: null` and status `deferred`.
+`scenario-manifest.json` with `plannedIn: null` and status `specified-not-delivered`.
 
 ---
 
@@ -224,7 +224,7 @@ this packet delivers it**; planning it would ship an off-by-decision toolset. Re
 Delivered: `scopes.md` (7 scopes, dependency-ordered, 43 Test Plan rows each with a matching DoD
 item, plus 14 standing regression DoD items — 57 test DoD items in total),
 `report.md`, `uservalidation.md`, `state.json` (v3), and `scenario-manifest.json` (18 scenario
-contract entries — 16 planned, 2 deferred).
+contract entries — 16 planned, 2 specified-not-delivered).
 
 Not claimed: any implementation, any test result, any execution evidence, and any status above
 `specs_hardened`. No source file was created or modified under the G073 lockout; no other spec
@@ -238,7 +238,7 @@ named owners at planning close; **all four — plus a fifth found in re-review (
 `docs/Product-Principles.md` row) — were RESOLVED on 2026-07-29** by their recorded owner
 `bubbles.analyst`. See *"Resolved 2026-07-29"* above for each disposition; the original
 OPEN rows are retained rather than deleted. UX-F-001 was resolved by `design.md` §4 and
-UX-F-003 is resolved. None was ever silently resolved, and none was deferred: each was
+UX-F-003 is resolved. None was ever silently resolved, and none was left unowned: each was
 also resolved inline in the plan by a named scope and a blocking DoD item (see
 `state.json` `reworkQueueNote`, which is why `reworkQueue` is empty rather than queued).
 The six inherited spec findings **F-109-001…006 remain as recorded** — they are delivery
@@ -251,7 +251,7 @@ operator delegation** under the instruction *"pick the best option for long term
 
 - **D4 was amended.** Item 3 was accepted only *with a carve-out*: MCP prompts, MCP Apps, and
   subscriptions/`notifications/tools/list_changed` are permanently deleted, but OAuth 2.1 + DCR +
-  RFC 9728 are **out of scope with a named re-open trigger** ("re-opens if and only if a client
+  RFC 9728 are **excluded from this spec, with a named re-open trigger** ("re-opens if and only if a client
   outside the operator's control must connect to `/mcp`"), because calling them permanently deleted
   would have been overclaiming. `spec.md` D4 and §13 were updated to match.
 - **The gate did not decide everything it was carrying.** UX-F-002, UX-F-004, and UX-F-005 had been
@@ -823,7 +823,7 @@ Spec 109 tests, main logs:
 
 Attribution: every failure on main also fails on the baseline without spec 109 (TestSelfHostedDoesNotHardcodeModels fails on both but for different reasons; neither touches mcp code). The two baseline-only integration failures (TestAgentProviderDefaultModelTestOverride, TestDriveConfigGenerateAndRuntimeValidationStayInSync: missing generated dev.env) pass on main. None is a spec 109 defect. TestSelfHostedDoesNotHardcodeModels (main: OLLAMA_MEMORY_LIMIT 20G vs 8G) and TestSynthesisBackfill (NATS 10100) are filed as open-work R-021 and R-022; the synthesis e2e failures (400 invalid_cadence) and /digest belong to the BUG-004-004 line and the nested-runner failure to BUG-031-009.
 
-DoD disposition: TP-01-06/07/08 already closed; TP-02-04/05/06, TP-03-03..10, the SQL-predicate test and the scenario-specific E2E items of SCOPE-02 and SCOPE-03 are closed by the named passing tests above. "Broader E2E regression suite passes" stays [ ] in SCOPE-01, 02 and 03: the item requires `./smackerel.sh test e2e` to exit 0 and it exits non-zero on main because of the pre-existing failures above (no previously passing test regressed: main e2e 509 pass vs baseline 499, same four failing tests plus two lane-level FAILs).
+DoD disposition: TP-01-06/07/08 already closed; TP-02-04/05/06, TP-03-03..10, the SQL-predicate test and the scenario-specific E2E items of SCOPE-02 and SCOPE-03 are closed by the named passing tests above. "Broader E2E regression suite passes" stays [ ] in SCOPE-01, 02 and 03: the item requires `./smackerel.sh test e2e` to exit 0 and it exits non-zero on main because of the failures already present on main above (no previously passing test regressed: main e2e 509 pass vs baseline 499, same four failing tests plus two lane-level FAILs).
 
 ## SCOPE-04 `person-context` toolset: implement-phase evidence (2026-12-16 session wf109-20261216, bubbles.implement)
 
@@ -931,11 +931,11 @@ this run e2e failures:        the same six (lane-level FAIL lines included)
   stopped-postgres test, immediately followed by "PASS: SCN-002-BUG-002-001 (stopped postgres rejected, exit=1)"
 this run integration failures: TestSelfHostedDoesNotHardcodeModels, TestSynthesisBackfill_RepublishesStuckPendingArtifacts (R-021, R-022; identical to main)
 ```
-No new failure is attributable to SCOPE-04: the failing set is unchanged and two more tests pass than on main. "Broader E2E regression suite passes" stays `[ ]` in SCOPE-04 as in SCOPE-01..03, because `./smackerel.sh test e2e` still exits non-zero on the pre-existing failures.
+No new failure is attributable to SCOPE-04: the failing set is unchanged and two more tests pass than on main. "Broader E2E regression suite passes" stays `[ ]` in SCOPE-04 as in SCOPE-01..03, because `./smackerel.sh test e2e` still exits non-zero on the failures already present on main.
 
 ### Open items (route, not fixed here)
 
-- Broader E2E DoD item (above) stays open on the same pre-existing failures (R-021, R-022, BUG-004-004, BUG-031-009).
+- Broader E2E DoD item (above) stays open on the same failures already present on main (R-021, R-022, BUG-004-004, BUG-031-009).
 - `scopes.md` Test Plan rows TP-04-04 and TP-04-05 are fused into one malformed table row (planning-owned, `bubbles.plan`); the tests were implemented against the DoD text and the separate TP-04-04 / TP-04-05 intents.
 - `state.json` scope list entries for SCOPE-02..04 still read "Not Started"; per-scope status reconciliation belongs to the owner of the state model (`bubbles.validate` / workflow), not this agent.
 
@@ -1133,7 +1133,7 @@ preflight OK: project=smackerel-test ports: 45001 45002 47001 47002 47003 47004 
 --- PASS: TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03 (0.01s)
 pass=2099 fail=2 skip=21   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
 live stack unchanged and healthy
-remote-run exit of CLI: 1   (lane exit from the two pre-existing failures above)
+remote-run exit of CLI: 1   (lane exit from the two failures already present on main above)
 ```
 The change: `tests/integration/mcp_graph_toolset_test.go` gained `denialReasons()` (selects `denial_reason` into `*string`, so NULL is visible) and, in the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03`, asserts both ledger rows carry a NON-NULL `denial_reason` equal to `unauthorized-toolset`. `internal/mcp/transport/transport.go:296-297` sets `DenialReason: dec.Token` on the `authz.MethodNotFound` path (read from source; unit assertions at `transport_test.go:327`, `person_test.go:56`, `memory_test.go:114`). No RED run: the behaviour pre-existed, so the gap was test coverage; the assertion fails on NULL or on a different token by construction. Both failures above are the pre-existing baseline failures recorded earlier in this report.
 
