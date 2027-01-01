@@ -2548,3 +2548,147 @@ $ git diff --stat=140 5d656638^..HEAD -- . ':(exclude)specs'
  tests/unit/web/bug_077_002_login_session_reuse_test.sh                |  11 +-
  126 files changed, 17776 insertions(+), 44 deletions(-)
 ```
+
+## bubbles.audit final audit (2027-01-02, HEAD a87aa8c4, Scopes 01-05, 07, 08, 09; 06 Blocked)
+
+**Phase:** audit. **Agent:** bubbles.audit. **Mode:** read-only on code and on state.json; this section is the only artifact written. **Profile:** `delivery-completion-v1` (resolver output below). **Certification:** none issued, none forged. `state.json` certification.* is unchanged and remains owned by bubbles.validate.
+
+**Verdict: REWORK_REQUIRED.** No fabrication and no evidence-integrity violation was found. The code is materially sound on the security spine (audience allow-list both directions, per-request registry gate, closed projections, read-only tools, append-only ledger, SST). The delivery cannot ship because Scope 08 has four open DoD items, one HIGH data-egress finding (F-109-AUD-02) needs an owner decision, and certification preconditions fail mechanically (guard exit 1, 21 failures).
+
+### Audit Evidence
+
+Repository binding: the dispatch echo (sessionId wf109-20261216, decisionId rb:wf109-20261216:1, controlRevision 1) was accepted as stated. `repository-binding.sh validate-packet` could not be executed because no session-control file was supplied to this invocation (`preflight` refuses without `--session-control-file`). Recorded as F-109-AUD-17.
+
+```
+$ bash .github/bubbles/scripts/transition-contract-resolver.sh specs/109-mcp-knowledge-server
+{"schemaVersion":"transition-contract/v1","workflowMode":"full-delivery","auditProfile":"delivery-completion-v1","statusCeiling":"done","targetStatus":"done","currentStatus":"in_progress","contractDigest":"sha256:e330ef85136370a1fa7e9edb5813cb5879a6554afcff98ba373ac48442c7ca93","targetRevision":"sha256:d5b7dbb50c38d45a91f78f43bd32b2701582b14d3a2273678daac77039ac17ca"}
+$ bash .github/bubbles/scripts/state-transition-guard.sh specs/109-mcp-knowledge-server --target-status done --expect-workflow-mode full-delivery --expect-contract-digest sha256:e330ef85...
+TRANSITION BLOCKED: 21 failure(s), 5 warning(s)
+failedGateIds: [G057,G022,G082,G128,G090,G095]
+failedChecks: [Check-4-scenario-states,Check-5-all-done]
+blockingCode: DELIVERY_COMPLETION_FAILED
+exitStatus: 1   verdict: FAIL
+  (scenario states not receipt-derived; 8 scopes In Progress; 12 specialist phases absent from phase records incl. audit and validate; G082/G128 invalid cap authority; G090 retro convergence; G095 discovered-issue disposition; zero-duration executionHistory entries)
+$ bash .github/bubbles/scripts/artifact-lint.sh specs/109-mcp-knowledge-server
+Artifact lint PASSED.
+```
+
+Independent test verification (host, Air, `go test -count=1`):
+
+```
+ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
+ok  internal/mcp/refusal  internal/mcp/registry  internal/mcp/registry/opcli  internal/mcp/transport
+ok  internal/mcpdomain  internal/auth  internal/auth/revocation  internal/auth/webcreds  internal/auth/webinvite
+ok  internal/docs  internal/docs/mcpdocs  internal/config (31.8s)  cmd/core  internal/api
+go vet ./internal/mcp/... ./internal/mcpdomain/... ./cmd/core/   (no output)
+$ ./smackerel.sh remote-run check            -> CLI exit 0 ("scenario-lint: OK"), live stack unchanged and healthy
+$ ./smackerel.sh remote-run lint             -> CLI exit 0 ("Web validation passed"), live stack unchanged and healthy
+$ ./smackerel.sh remote-run format --check   -> "78 files already formatted", live stack unchanged and healthy
+```
+
+Matches report.md and state.json (unit, check, lint, format all green). Integration and e2e were NOT re-executed by this audit (shared host, heavy); their recorded outputs were not contradicted by anything observed and are spot-check item 1 below. Skip-marker scan over `internal/mcp`, `internal/mcpdomain`, `tests/integration/mcp_*`, `tests/e2e/mcp`, `cmd/core/*mcp*`, `internal/docs`: 0 matches. TODO/FIXME/HACK scan over production MCP code: 0 matches. Hardcoded port/URL/model-name scan over production MCP code: 0 matches.
+
+Mutation spot-check (test honesty). Each mutation was applied through `go test -overlay` (no file in the repo was modified; `git status` clean afterwards):
+
+| Mutation | Result |
+|---|---|
+| authz.go: skip positive audience equality | killed (`TestVerify_LegacyNoAudBearerRejected_TP_01_02`, `TestLegacyBearerRejectedAtMCP_NoToolRuns`) |
+| first_party_audience.go: return true for every audience | killed (`TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08`, `TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08`, `TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08`) |
+| transport.go: registry outage answered 401 instead of 503 | killed (`TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09`) |
+| authz.go: ignore required data scope at gate 2 | killed (4 tests) |
+| authz.go: gate 4 always allows | killed (`TestAuthorize_GateOrder`, `TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02`) |
+| transport.go: ignore audit write failure | killed (`TestAuditFailureWithholdsTheResponse`, `TestInitialize_WritesOneAuthorizedRow_TP_08_06`) |
+| transport.go: write the attacker-supplied tool name to the ledger | killed (`TestMethodNotFound_ByteIdenticalAcrossCases`) |
+| transport.go: step-up challenge text replaced | killed (`TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02`) |
+| transport.go: remove `http.MaxBytesReader` | **SURVIVED** (F-109-AUD-06) |
+| authz.go: drop the resolver-returned-different-client check | **SURVIVED** (F-109-AUD-14) |
+
+### Checklist results
+
+| Area | Result |
+|---|---|
+| Read-only server, no write tools | PASS. Every descriptor is `ReadOnly:true`; SELECT-only SQL in `internal/mcpdomain`; the manifest is explicit and hand-maintained; `internal/mcp/importedge_test.go` pins the package tree. |
+| Existence non-disclosure | PASS with notes. Gates 2, 3 and a name in no manifest return identical JSON-RPC -32601 bytes with no challenge; a name outside the D5 inventory is never written to the ledger (tool NULL); the step-up challenge is emitted at gate 4 only. No timing oracle reachable without a validly signed token (registry is consulted only after signature and audience pass). See F-109-AUD-03 for the aggregate-count exposure, which is a scope question, not a denial-path oracle. |
+| Audience-bound credential, both directions | PASS. `/mcp` requires `aud == mcp.audience` by positive equality; `FirstPartyAudienceAllowed` (closed set: empty, api-bearer, browser-session) is applied at the only two first-party `VerifyAndParse` sites (`internal/api/router.go:1059-1065`, `internal/api/web_login.go:224-229`); the `RequestAuthenticator` path already requires its own audience. `NewVerifier` refuses an empty audience and a nil resolver. |
+| Per-request registry gate 1b, outage behaviour | PASS. No cache anywhere on the request path; `ErrRegistryUnavailable` maps to HTTP 503 with no challenge; unknown, revoked and wrong-jti are byte-identical to a bad signature. |
+| Step-up scope minimization | PASS. Exactly one scope (`mcp:egress-remote-inference`), gate 4 only. |
+| Closed projections, no raw content, no PII | PASS at the type level (`projection.Artifact`, `Person`, `Graph*` carry no map/any/raw fields; SELECT lists exclude content_raw, embedding, contact columns). The matching path is a separate matter: F-109-AUD-02. |
+| Append-only audit ledger | PASS at the application and trigger level (writer exposes INSERT only; UPDATE, DELETE, TRUNCATE rejected by trigger; closed-vocabulary CHECKs; no DB defaults). Privilege-level enforcement absent: F-109-AUD-10. |
+| SST / no defaults (mcp.* and config.sh) | PASS. All eight `mcp.*` keys are `required_value` in `scripts/commands/config.sh`, emitted with `${VAR:?}`, and `resolveMCPSettings` refuses absent, empty or malformed values; no code default found. `mcp.credential_ttl_hours=8760` is recorded as a PROPOSAL, not an owner-approved value (carried in state.json; owner decision still open). |
+| Show-once token handling | PASS. The wire token goes to stdout only after `Credentialize` commits; it is never passed to slog; the registry stores jti plus a keyed hash; `structuredLogger` logs path, status and request id only. |
+| SQL injection / parameterization | PASS. Every query in `internal/mcpdomain` and `internal/mcp/registry` is parameterized; the only string concatenation is the fixed `FOR UPDATE` suffix; LIKE input goes through `stringutil.EscapeLikePattern` with `ESCAPE '\'`. |
+| Goroutine and context hygiene | PASS. No goroutines spawned; the tool timeout is applied per call. The timeout is cooperative (a handler that ignores ctx blocks the request), noted in F-109-AUD-07. |
+| Repository conventions | PASS. Commands via `./smackerel.sh` only; `./smackerel.sh mcp` passthrough exists (execution of it is an open DoD item, F-109-AUD-01). |
+
+### Findings
+
+| ID | Severity | Location | Finding | Owner |
+|---|---|---|---|---|
+| F-109-AUD-01 | blocking | `scopes.md` Scope 08 lines 2339, 2621, 2623, 2641 | Scope 08 is not complete: 4 DoD items open (the `mcp client\|grant\|source` command and `./smackerel.sh mcp` passthrough never executed live, only `bash -n`; rollback path for the registry/allow-list change not verified, report.md "Scope 08 rollback verification (NOT exercised, item left open)"; Shared Infrastructure sweep clause false as written; `docs/Operations.md` OF-1..OF-5 commands not all executed with captured output). The open `-` entries also cover OF-1..OF-5 that Scope 07 transferred to Scope 08. | bubbles.implement (execute and capture), bubbles.devops (passthrough live run, rollback statement) |
+| F-109-AUD-02 | high | `internal/mcpdomain/corpus.go:42-58` (`recallIDsSQL`) | `content_raw` participates in the match predicate (`content_raw ILIKE '%'\|\|$2\|\|'%'`, tsvector over `content_raw`) and in ORDER BY. A client holding `memory-read` + `corpus` can therefore recover raw content it is never allowed to receive, by substring probing: each `smackerel_recall` call returns a boolean-like signal (which artifacts match) for an arbitrary substring of content_raw. Spec D2 states that raw content never leaves (absolute). Neither spec.md nor design.md discusses this channel. The closed projection type protects the bytes, not the oracle. Bandwidth is bounded by `recall_limit` and call rate, which is unlimited (F-109-AUD-07), so a prompt-injected agent client is the realistic adversary. | bubbles.design (decide: restrict matching to title/summary/entities, or ratify and document the residual channel), then bubbles.implement and bubbles.test (adversarial regression: a substring present only in content_raw must not match) |
+| F-109-AUD-03 | medium | `internal/mcp/capability/context.go` (`smackerel_daily_brief`, `smackerel_active_topics`); `internal/mcpdomain/person.go:personSQL`; `internal/mcpdomain/graph.go:topicSQL` | Derived and aggregate tools declare no corpus data scope and ignore the client's source allow-list. The daily brief is an LLM-synthesized digest of all sources, `active_topics` and `capture_count_30d` count across all sources, and `person_context.artifact_count` counts every artifact linked to the person. A client restricted to source S (or with no `corpus` grant) still learns derived facts about other sources. The spec's F-109-006 argument (post-filtering leaks existence through counts) is applied to artifacts but not to these aggregates. `docs/API.md` does not claim the allow-list covers them, so this is a scope gap, not a false claim. | bubbles.design / bubbles.analyst (ratify or require the scope), then bubbles.implement |
+| F-109-AUD-04 | medium | `internal/mcp/capability/*.go` handlers; `internal/mcp/transport/transport.go:391-421` (`failedCall`) | The cause of a failed domain call is discarded. Every handler maps a source error to `OutcomeError{tool-error}` and drops `err`; `failedCall` logs nothing and the ledger has no cause column (`grep slog internal/mcp/capability` is empty). The client envelope and the operator remediation both say "read the MCP audit ledger", which contains only `execution-failed`. A production failure (DB down, planner timeout) is undiagnosable except by the metric label. G048-adjacent. | bubbles.implement (log the wrapped error server-side with client id, tool and trace token; never on the wire) |
+| F-109-AUD-05 | medium | `internal/mcp/transport/transport.go:414`; `docs/Operations.md:5930` | The execution-failure envelope sends `reference: docs/Operations.md — "Read the MCP audit ledger"`, but no such heading exists (the section is "Reading the audit ledger (OF-4)"). R-109-UX5 requires a resolvable reference; `internal/docs` contract tests pass because they do not resolve this string. The egress reference ("Grant or revoke remote-inference") does resolve. | bubbles.implement (fix the string) and bubbles.test (resolve every wire reference against the doc headings) |
+| F-109-AUD-06 | medium | `internal/mcp/transport/transport.go:131`; tests | The request size bound is unproven. Removing `http.MaxBytesReader` leaves every unit, integration and e2e test green (`MaxRequestBytes: 1 << 16` is only a constructor argument in the tests; no test sends an oversize body). `docs/API.md:502` states the body is capped. Also, an oversize body yields HTTP 200 with JSON-RPC -32600, not 413, which the docs do not say. | bubbles.test (oversize-body test, asserts no handler runs and the documented response), bubbles.docs (state the response shape) |
+| F-109-AUD-07 | medium | `internal/mcpdomain/corpus.go:recallIDsSQL`; `internal/mcp/capability/memory.go` recall schema | DoS bounds are thin. `query` has `minLength:1` and no maximum, so it can be up to `mcp.max_request_bytes` (1 MiB). The query runs `title % $1`, three `ILIKE` over `content_raw` and a `to_tsvector` over title, summary and content_raw, repeated in the ORDER BY, with no index support; `LIMIT` cannot short-circuit an ORDER BY. There is no per-client rate limit. The only bound is the 10 s cooperative timeout. On a large corpus one authenticated client can hold database CPU continuously. | bubbles.design (add an SST `mcp.recall_query_max_chars` and a per-client request budget), bubbles.implement |
+| F-109-AUD-08 | medium | `state.json` `execution.scope07Progress`, `execution.scope08Progress`, `certification.scopeProgress`; `scopes.md` | Progress claims disagree with the scope file and with each other. scopes.md has Scope 08 at 21 ticked and 4 open; `execution.scope08Progress` says 19/22 with 3 open; `certification.scopeProgress` says "20 of 23 ticked; 3 open". The rollback-path item (line 2621) is missing from both open lists. `execution.scope07Progress` says 23/24 with OF-1..OF-5 open, `certification.scopeProgress` says 24/24, scopes.md has 24 ticked. Nothing here overstates certification (`certification.status` is `in_progress`, `certifiedCompletedPhases` is empty, no scope is Done), but a reader of state.json is told fewer open items than exist. | bubbles.implement (execution.*), bubbles.validate (certification.scopeProgress) |
+| F-109-AUD-09 | low | `design.md:757, 764` | Two "facts" in the premises table are stale against the code: "Grants are claims-borne today: `buildCredential` reads `mcp:*` scope claims" (the registry replaced it) and "`transport.initialize` ... writes no ledger row. `transport.go:135`" (initialize now writes an authorized row at `transport.go:208`; the cited line no longer matches). | bubbles.design |
+| F-109-AUD-10 | low | `internal/db/migrations/068_mcp_audit_ledger.sql`, `069_mcp_client_registry.sql` | Append-only and history-keeping are enforced by triggers only. The application role owns the tables, so it (or a compromised core) can `ALTER TABLE ... DISABLE TRIGGER` or `DROP TRIGGER`. `TRUNCATE` is not blocked on the three registry tables (only on the ledger), and `mcp_client_grants.revoked_at` can be UPDATEd back to NULL by direct SQL. `mcp_audit_ledger` has no client_id index, which the operator query needs. | bubbles.design / bubbles.devops (separate ledger-writer role with INSERT only, or document the residual risk) |
+| F-109-AUD-11 | low | `internal/mcp/transport/transport.go:114-129`; design.md:895 | Gate-1 denials (unknown, revoked, wrong-audience, bad signature) write no ledger row and no metric, only a `slog.Warn`. A revoked client that keeps probing is invisible to the ledger and to Prometheus. Documented as intended; flagged because OF-5 step 4 tells the operator to verify a revoked client is refused, and the refusal itself has no durable record. | bubbles.design (accept, or add a counter by reason) |
+| F-109-AUD-12 | low | `internal/mcpdomain/corpus.go:Records`, `parseEntities` | Silent decode failures (G048): an unparseable topics JSON (`if err == nil`) and unparseable entities JSON are dropped without a log line, so a corrupted extraction row renders as an artifact with no entities or topics. The comment calls this intended; G048 requires a log or propagation. | bubbles.implement |
+| F-109-AUD-13 | low | `internal/mcpdomain/person.go:personSQL` | A name lookup matching several people (`lower(p.name) = lower($2)`) silently returns the lowest id (`ORDER BY p.id LIMIT 1`) with no ambiguity signal, so the client may act on the wrong person (R-109-UX20: the server must say when it does not know). | bubbles.design / bubbles.implement |
+| F-109-AUD-14 | low | `internal/mcp/authz/authz.go:223` | The defence-in-depth check `rc.ClientID != parsed.UserID` is not covered by any test (mutation survived). The fake resolver in the unit lane cannot return a different client. | bubbles.test |
+| F-109-AUD-15 | low | `internal/mcp/transport/transport.go:105` | Streamable HTTP conformance gaps: no `Origin` header validation (the MCP transport guidance asks servers to validate it against DNS rebinding; the mandatory bearer mitigates it), and a JSON-RPC batch array is answered with -32700. Neither affects the security spine. | bubbles.design (record as accepted or add an allow-list from SST) |
+| F-109-AUD-16 | low | `cmd/core/wiring_mcp.go:186`, `cmd/core/cmd_mcp.go:56` | The issuer `"smackerel"` is a string literal in two more places. It matches the repo-wide convention (6 existing sites in `cmd/core` and `internal/api`), so it is not an MCP regression, but it is not an SST key. | bubbles.implement (only if the repo convention is changed) |
+| F-109-AUD-17 | low (process) | invocation binding | `repository-binding.sh validate-packet` could not be run: no session-control file was provided to this audit. The binding was taken from the dispatch echo; no local action depended on it beyond reading and running repo commands. | orchestrator (provide the control file to re-run) |
+
+Anti-fabrication checks: evidence blocks inspected in the Scope 01-05, 07, 08, 09 sections and the two bubbles.test sections show real command output with exit codes and test names; no unfilled placeholder, no batch-ticked DoD, no duplicated evidence block found by `artifact-lint.sh`. The `Claim Source: interpreted` blocks were not individually re-derived in this pass (spot-check item 3).
+
+### Per-scope disposition
+
+| Scope | Disposition | Reason |
+|---|---|---|
+| 01 Foundation | SHIP_WITH_NOTES | Security spine verified by reading and by 10 mutations; F-109-AUD-06 (size bound untested), F-109-AUD-11, F-109-AUD-14, F-109-AUD-15 open as notes. |
+| 02 context toolset | SHIP_WITH_NOTES | F-109-AUD-03 (brief and topics ignore scope and allow-list), F-109-AUD-04. |
+| 03 memory-read | BLOCKED | F-109-AUD-02 (HIGH) needs an owner decision before this scope can be called conformant to D2; also F-109-AUD-07. |
+| 04 person-context | SHIP_WITH_NOTES | F-109-AUD-03 (artifact_count), F-109-AUD-13. |
+| 05 graph-read | SHIP_WITH_NOTES | F-109-AUD-03 (capture_count_30d); SQL predicate placement verified. |
+| 06 hospitality-read | BLOCKED | BUG-019-003 unchanged; honestly documented as not delivered in docs/API.md. |
+| 07 docs, config, flags | SHIP_WITH_NOTES | F-109-AUD-05 (dangling reference), F-109-AUD-08, F-109-AUD-09; OF runbook transferred to Scope 08. |
+| 08 operator surface | BLOCKED | F-109-AUD-01: 4 open DoD items; F-109-AUD-08 understates them. |
+| 09 flag-projection parity | SHIP | 8/8 ticked, no production change, tests executed. |
+
+### Spot-Check Recommendations
+
+1. Re-run `./smackerel.sh remote-run test integration` and `remote-run test e2e` from a clean checkout of HEAD and compare the `TestMCP*` count with the 16 PASS reported; this audit did not re-execute them, so the integration and e2e claims rest on recorded output only.
+2. Probe F-109-AUD-02 by hand: store an artifact whose `content_raw` contains a unique token that appears in no title, summary or entity, call `smackerel_recall` with that token as the query from a `memory-read` + `corpus` client, and confirm whether the artifact is returned.
+3. Read the `Claim Source: interpreted` evidence blocks in the Scope 01-05 sections of this report against their raw output; this audit did not re-derive each interpretation.
+4. Run a revoked-client request against a live stack and confirm the HTTP 401 body and `WWW-Authenticate` value are byte-identical to a bad-signature request (the unit test proves it against a fake registry; the live proof is in the e2e lane only).
+5. Confirm with the owner that `mcp.credential_ttl_hours=8760` is an approved value; it is recorded as a PROPOSAL in `config/smackerel.yaml` and `state.json`.
+6. Check that `./smackerel.sh mcp client register|issue|grant|revoke` works end to end against the running stack (Scope 08 DoD item still open); only `bash -n` has been run on the wrapper.
+
+## RESULT-ENVELOPE
+
+```json
+{
+  "agent": "bubbles.audit",
+  "roleClass": "certification",
+  "outcome": "route_required",
+  "featureDir": "specs/109-mcp-knowledge-server",
+  "scopeIds": ["SCOPE-01","SCOPE-02","SCOPE-03","SCOPE-04","SCOPE-05","SCOPE-07","SCOPE-08","SCOPE-09"],
+  "artifactsCreated": [],
+  "artifactsUpdated": ["specs/109-mcp-knowledge-server/report.md"],
+  "evidenceRefs": ["report.md#bubbles-audit-final-audit-2027-01-02-head-a87aa8c4-scopes-01-05-07-08-09-06-blocked"],
+  "nextRequiredOwner": "bubbles.implement",
+  "blockedReason": null,
+  "auditVerdict": "REWORK_REQUIRED"
+}
+```
+
+## ROUTE-REQUIRED
+
+- F-109-AUD-01, -04, -05, -08 (execution.*), -12, -16: bubbles.implement
+- F-109-AUD-02, -03, -07, -09, -10, -11, -13, -15: bubbles.design (decision), then bubbles.implement and bubbles.test
+- F-109-AUD-06, -14: bubbles.test
+- F-109-AUD-08 (certification.scopeProgress): bubbles.validate
+- F-109-AUD-17: orchestrator
