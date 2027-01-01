@@ -24,14 +24,15 @@ func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 		mcpMaxRequestBytesEnvVar:   "1048576",
 		mcpToolTimeoutEnvVar:       "7",
 		mcpActiveTopicsLimitEnvVar: "13",
+		mcpRecallLimitEnvVar:       "9",
 	}
 	s, err := resolveMCPSettings(good)
 	if err != nil || !s.Enabled || s.Audience != "smackerel-mcp-test" || s.MaxRequestBytes != 1048576 ||
-		s.ToolTimeout != 7*time.Second || s.ActiveTopicsLimit != 13 {
+		s.ToolTimeout != 7*time.Second || s.ActiveTopicsLimit != 13 || s.RecallLimit != 9 {
 		t.Fatalf("good env: %+v err=%v", s, err)
 	}
 	off := map[string]string{mcpKnowledgeServerEnvVar: "false", mcpAudienceEnvVar: "a", mcpMaxRequestBytesEnvVar: "10",
-		mcpToolTimeoutEnvVar: "1", mcpActiveTopicsLimitEnvVar: "1"}
+		mcpToolTimeoutEnvVar: "1", mcpActiveTopicsLimitEnvVar: "1", mcpRecallLimitEnvVar: "1"}
 	if s, err := resolveMCPSettings(off); err != nil || s.Enabled {
 		t.Fatalf("explicit false must resolve to disabled: %+v %v", s, err)
 	}
@@ -70,6 +71,9 @@ func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 		"limit absent":     {clone(mcpActiveTopicsLimitEnvVar, nil), mcpActiveTopicsLimitEnvVar},
 		"limit empty":      {clone("", map[string]string{mcpActiveTopicsLimitEnvVar: ""}), mcpActiveTopicsLimitEnvVar},
 		"limit negative":   {clone("", map[string]string{mcpActiveTopicsLimitEnvVar: "-1"}), mcpActiveTopicsLimitEnvVar},
+		"recall absent":    {clone(mcpRecallLimitEnvVar, nil), mcpRecallLimitEnvVar},
+		"recall zero":      {clone("", map[string]string{mcpRecallLimitEnvVar: "0"}), mcpRecallLimitEnvVar},
+		"recall not num":   {clone("", map[string]string{mcpRecallLimitEnvVar: "many"}), mcpRecallLimitEnvVar},
 		"everything empty": {map[string]string{}, mcpKnowledgeServerEnvVar},
 	}
 	for name, c := range cases {
@@ -98,7 +102,7 @@ func TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP(t *testing.T) {
 
 	// Enabled with no signing key must REFUSE to mount, not mount a verifier
 	// that can never succeed (or worse, one that skips verification).
-	valid := mcpSettings{Enabled: true, Audience: "a", MaxRequestBytes: 10, ToolTimeout: time.Second, ActiveTopicsLimit: 5}
+	valid := mcpSettings{Enabled: true, Audience: "a", MaxRequestBytes: 10, ToolTimeout: time.Second, ActiveTopicsLimit: 5, RecallLimit: 5}
 	err := mountMCP(mux, valid, cfg, nopExec{}, "t", mcpContextSources{})
 	if err == nil || !strings.Contains(err.Error(), "signing") {
 		t.Fatalf("enabled without signing material must refuse: %v", err)

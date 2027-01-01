@@ -19,6 +19,7 @@ import (
 	"github.com/smackerel/smackerel/internal/config"
 	"github.com/smackerel/smackerel/internal/intelligence/surfacing"
 	"github.com/smackerel/smackerel/internal/mcp/audit"
+	"github.com/smackerel/smackerel/internal/mcpdomain"
 	"github.com/smackerel/smackerel/internal/metrics"
 	"github.com/smackerel/smackerel/internal/scheduler"
 	"github.com/smackerel/smackerel/internal/telegram"
@@ -312,6 +313,13 @@ func run() error {
 		}
 		if svc != nil {
 			ctxSources = newMCPContextSources(svc.digestGen, svc.topicLifecycle)
+			if mcpCfg.Enabled && svc.pg != nil && svc.pg.Pool != nil {
+				mem, merr := mcpdomain.NewMemorySource(svc.pg.Pool, cfg.Retrieval.Routing)
+				if merr != nil {
+					return fmt.Errorf("mcp memory-read domain service: %w", merr)
+				}
+				ctxSources.Memory = mem
+			}
 		}
 		if err := mountMCP(router, mcpCfg, cfg, auditDB, version, ctxSources); err != nil {
 			return fmt.Errorf("mcp knowledge server mount: %w", err)

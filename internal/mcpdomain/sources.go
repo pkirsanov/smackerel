@@ -8,11 +8,15 @@ package mcpdomain
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/smackerel/smackerel/internal/config"
 	"github.com/smackerel/smackerel/internal/digest"
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/retrieval/routing"
+	"github.com/smackerel/smackerel/internal/retrieval/routing/strategies/vaguerecall"
 	"github.com/smackerel/smackerel/internal/topics"
 )
 
@@ -22,6 +26,10 @@ import (
 type Sources struct {
 	Briefs capability.BriefSource
 	Topics capability.TopicSource
+	// Memory backs the `memory-read` toolset (spec 109 SCOPE-03): the spec-095
+	// routing.Executor over the corpus store. Nil registers its tools
+	// not-ready.
+	Memory capability.MemorySource
 }
 
 // digestBriefSource adapts the synthesis service (internal/digest) to the
@@ -72,4 +80,27 @@ func NewSources(gen *digest.Generator, lc *topics.Lifecycle) Sources {
 		s.Topics = lifecycleTopicSource{lc}
 	}
 	return s
+}
+
+// NewMemorySource wires the `memory-read` domain service: the spec-095
+// routing.Executor (real router and contract registry from the SST routing
+// config, a vague_recall strategy over the Corpus store) behind the Memory
+// adapter. Only the vague_recall overlay is registered: whole_document would
+// fetch the full preserved body and structured_aggregate reads tables this
+// toolset does not export, so a query routed to either degrades HONESTLY to
+// vague_recall with retrieval_fell_back=true (design §6).
+func NewMemorySource(db Querier, cfg config.RetrievalRoutingConfig) (capability.MemorySource, error) {
+	corpus, err := NewCorpus(db)
+	if err != nil {
+		return nil, err
+	}
+	reg, err := routing.NewContractRegistry(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("mcpdomain: contract registry: %w", err)
+	}
+	exec, err := routing.NewExecutor(routing.NewRouter(cfg, reg), vaguerecall.New(corpus))
+	if err != nil {
+		return nil, fmt.Errorf("mcpdomain: routing executor: %w", err)
+	}
+	return NewMemory(exec, corpus, reg)
 }

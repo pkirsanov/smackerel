@@ -42,6 +42,7 @@ const (
 	// `context` toolset. Neither has a code default.
 	mcpToolTimeoutEnvVar       = "SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS"
 	mcpActiveTopicsLimitEnvVar = "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT"
+	mcpRecallLimitEnvVar       = "SMACKEREL_MCP_RECALL_LIMIT"
 
 	// mcpMountPath is the /mcp mount on the EXISTING smackerel-core listener:
 	// no new port, no new service, no new container.
@@ -57,13 +58,15 @@ type mcpSettings struct {
 	ToolTimeout time.Duration
 	// ActiveTopicsLimit bounds smackerel_active_topics (mcp.active_topics_limit).
 	ActiveTopicsLimit int
+	// RecallLimit bounds smackerel_recall (mcp.recall_limit).
+	RecallLimit int
 }
 
 // mcpEnv snapshots the three keys with os.LookupEnv (not os.Getenv) so an
 // absent key stays distinguishable from an empty one.
 func mcpEnv() map[string]string {
 	env := map[string]string{}
-	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar} {
+	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar} {
 		if v, present := os.LookupEnv(k); present {
 			env[k] = v
 		}
@@ -119,6 +122,12 @@ func resolveMCPSettings(env map[string]string) (mcpSettings, error) {
 		return s, err
 	}
 	s.ActiveTopicsLimit = int(lim)
+
+	rl, err := requiredPositiveInt(env, mcpRecallLimitEnvVar, "mcp.recall_limit", "the recall bound has no default")
+	if err != nil {
+		return s, err
+	}
+	s.RecallLimit = int(rl)
 	return s, nil
 }
 
@@ -175,7 +184,7 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 		return errors.New("mcp: a database handle is required for the audit ledger")
 	}
 	const serverName = "smackerel"
-	manifest, err := capability.ContextManifest(capability.ContextDeps{
+	ctxManifest, err := capability.ContextManifest(capability.ContextDeps{
 		Briefs:            ctxSources.Briefs,
 		Topics:            ctxSources.Topics,
 		ActiveTopicsLimit: settings.ActiveTopicsLimit,
@@ -183,6 +192,16 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 		ServerName:        serverName,
 		ServerVersion:     serverVersion,
 	})
+	if err != nil {
+		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
+	}
+	memManifest, err := capability.MemoryManifest(capability.MemoryDeps{
+		Memory: ctxSources.Memory, RecallLimit: settings.RecallLimit, ToolTimeout: settings.ToolTimeout,
+	})
+	if err != nil {
+		return fmt.Errorf("mcp: memory-read manifest is invalid: %w", err)
+	}
+	manifest, err := capability.Manifest(ctxManifest, memManifest)
 	if err != nil {
 		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
 	}

@@ -230,9 +230,13 @@ func (s *Server) toolsList(w http.ResponseWriter, ctx context.Context, req rpcRe
 	writeRPC(w, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{"tools": tools}})
 }
 
+// toolContent is one transport content entry: a `text` entry carries Text; a
+// `resource_link` entry (spec §9B) carries URI and Name and no body.
 type toolContent struct {
 	Type string `json:"type"`
-	Text string `json:"text"`
+	Text string `json:"text,omitempty"`
+	URI  string `json:"uri,omitempty"`
+	Name string `json:"name,omitempty"`
 }
 
 type toolResult struct {
@@ -282,6 +286,10 @@ func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcReques
 	toolset, tool := ledgerNames(dec, p.Name)
 	switch dec.Disposition {
 	case authz.MethodNotFound:
+		if dec.Operator != "" {
+			// Operator-only granularity: never on the wire (design §4).
+			slog.Info("mcp tool call denied", "client_id", cred.ClientID, "toolset", toolset, "tool", tool, "token", string(dec.Token), "detail", dec.Operator)
+		}
 		// Gates 2 and 3, and a name in no manifest, are the SAME bytes to the
 		// client (Case A ≡ B ≡ nonexistent): no envelope, no challenge, no echo
 		// of the requested name.
@@ -313,6 +321,7 @@ func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcReques
 		ClientID: cred.ClientID, Toolset: d.Toolset, Tool: d.ID, Arguments: p.Arguments, Egress: cred.Locality,
 		Granted:         append([]capability.ToolsetID(nil), cred.Toolsets...),
 		ProtocolVersion: requestProtocolVersion(r),
+		Sources:         cred.SourceFilter(),
 		ToolStatuses: func(c context.Context) []capability.ToolStatus {
 			return authz.GrantedStatuses(c, manifest, cred)
 		},
@@ -343,8 +352,12 @@ func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcReques
 		Outcome: outcome, EgressClass: cred.Locality, TraceToken: res.TraceToken}) {
 		return
 	}
+	content := []toolContent{{Type: "text", Text: string(structured)}}
+	for _, l := range res.Links {
+		content = append(content, toolContent{Type: "resource_link", URI: l.URI, Name: l.Name})
+	}
 	writeToolResult(w, req.ID, toolResult{
-		Content:           []toolContent{{Type: "text", Text: string(structured)}},
+		Content:           content,
 		StructuredContent: structured,
 		IsError:           false,
 	})

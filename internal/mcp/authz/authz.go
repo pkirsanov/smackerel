@@ -15,6 +15,7 @@ import (
 	"github.com/smackerel/smackerel/internal/auth"
 	"github.com/smackerel/smackerel/internal/mcp/capability"
 	"github.com/smackerel/smackerel/internal/mcp/refusal"
+	"github.com/smackerel/smackerel/internal/retrieval/routing"
 )
 
 // Credential-scope vocabulary. Every grant the authorizer reads is a PASETO
@@ -24,6 +25,11 @@ import (
 const (
 	toolsetScopePrefix = "mcp:"
 	dataScopePrefix    = "mcp:data-"
+	// sourceScopePrefix narrows the corpus to named sources (F-109-006). A
+	// credential with no mcp:source-* claim is not source-restricted (its
+	// corpus data scope already grants the whole corpus); a credential with
+	// one or more may read ONLY those sources.
+	sourceScopePrefix = "mcp:source-"
 	// ScopeEgressRemoteGrant is the per-client operator grant for
 	// remote-inference (D1). Absent means not granted.
 	ScopeEgressRemoteGrant = "mcp:egress-remote-inference"
@@ -41,6 +47,52 @@ type Credential struct {
 	DataScopes    []capability.DataScope
 	Locality      capability.EgressClass
 	RemoteGranted bool
+	// AllowedSources is the source allow-list from mcp:source-* claims.
+	AllowedSources []string
+}
+
+// GrantKind is the closed set of grant axes the authorizer evaluates
+// (design §4): a third kind, data-scope, joins toolset and egress-class; it is
+// not a second grant system.
+type GrantKind string
+
+const (
+	GrantToolset     GrantKind = "toolset"
+	GrantEgressClass GrantKind = "egress-class"
+	GrantDataScope   GrantKind = "data-scope"
+)
+
+// GrantKinds is the complete set, in evaluation order.
+var GrantKinds = []GrantKind{GrantToolset, GrantDataScope, GrantEgressClass}
+
+// Grant is one grant the credential carries.
+type Grant struct {
+	Kind  GrantKind
+	Value string
+}
+
+// Grants lists every grant of the credential across all three kinds.
+func (c Credential) Grants() []Grant {
+	var out []Grant
+	for _, t := range c.Toolsets {
+		out = append(out, Grant{GrantToolset, string(t)})
+	}
+	for _, d := range c.DataScopes {
+		out = append(out, Grant{GrantDataScope, string(d)})
+	}
+	if c.RemoteGranted {
+		out = append(out, Grant{GrantEgressClass, string(capability.EgressRemote)})
+	}
+	return out
+}
+
+// SourceFilter is the credential's allowed-source predicate, in the form the
+// retrieval seam carries to SQL.
+func (c Credential) SourceFilter() routing.SourceFilter {
+	if len(c.AllowedSources) == 0 {
+		return routing.SourceFilter{}
+	}
+	return routing.SourceFilter{Restrict: true, Allowed: append([]string(nil), c.AllowedSources...)}
 }
 
 // HasToolset reports whether the credential's scope intersects the toolset.
@@ -123,6 +175,8 @@ func buildCredential(p auth.ParsedToken) Credential {
 			c.RemoteGranted = true
 		case s == ScopeLocalityRemote:
 			c.Locality = capability.EgressRemote
+		case strings.HasPrefix(s, sourceScopePrefix):
+			c.AllowedSources = append(c.AllowedSources, strings.TrimPrefix(s, sourceScopePrefix))
 		case strings.HasPrefix(s, dataScopePrefix):
 			c.DataScopes = append(c.DataScopes, capability.DataScope(strings.TrimPrefix(s, dataScopePrefix)))
 		case strings.HasPrefix(s, toolsetScopePrefix):
@@ -167,6 +221,12 @@ type Decision struct {
 	Disposition Disposition
 	Descriptor  capability.Descriptor
 	Token       refusal.Token
+	// Operator is operator-side granularity that the closed seven-token
+	// vocabulary cannot carry (for example "corpus data scope not granted").
+	// It is for server logs only and is NEVER rendered to the client: a
+	// distinct client-visible corpus denial would be an existence oracle
+	// (design §4).
+	Operator string
 }
 
 // visible implements gates 2 and 3 for one descriptor.
@@ -187,6 +247,22 @@ func visible(ctx context.Context, d capability.Descriptor, c Credential) (bool, 
 		return false, refusal.CapabilityUnavailable
 	}
 	return true, refusal.Authorized
+}
+
+// operatorReason names, for the operator's log only, which axis denied.
+func operatorReason(d capability.Descriptor, c Credential, tok refusal.Token) string {
+	if tok == refusal.CapabilityUnavailable {
+		return "tool not ready"
+	}
+	if !c.HasToolset(d.Toolset) {
+		return "toolset " + string(d.Toolset) + " not granted"
+	}
+	for _, need := range d.RequiredData {
+		if !c.HasData(need) {
+			return string(need) + " data scope not granted"
+		}
+	}
+	return ""
 }
 
 // List is pure in (manifest, credential, readiness): it returns the
@@ -241,7 +317,7 @@ func Authorize(ctx context.Context, manifest []capability.Descriptor, c Credenti
 		}
 		ok, tok := visible(ctx, d, c)
 		if !ok {
-			return Decision{Disposition: MethodNotFound, Descriptor: d, Token: tok}
+			return Decision{Disposition: MethodNotFound, Descriptor: d, Token: tok, Operator: operatorReason(d, c, tok)}
 		}
 		// Gate 4: egress class. effective = the stricter of the client's
 		// declared locality and the tool's own minimum class.

@@ -42,6 +42,7 @@ var mcpSSTKeys = []mcpSSTKey{
 	{"mcp.max_request_bytes", "SMACKEREL_MCP_MAX_REQUEST_BYTES", "required_value mcp.max_request_bytes", "!!int"},
 	{"mcp.tool_timeout_seconds", "SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS", "required_value mcp.tool_timeout_seconds", "!!int"},
 	{"mcp.active_topics_limit", "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT", "required_value mcp.active_topics_limit", "!!int"},
+	{"mcp.recall_limit", "SMACKEREL_MCP_RECALL_LIMIT", "required_value mcp.recall_limit", "!!int"},
 }
 
 type mcpSSTDoc struct {
@@ -51,6 +52,7 @@ type mcpSSTDoc struct {
 		MaxRequestBytes yaml.Node `yaml:"max_request_bytes"`
 		ToolTimeout     yaml.Node `yaml:"tool_timeout_seconds"`
 		ActiveTopics    yaml.Node `yaml:"active_topics_limit"`
+		RecallLimit     yaml.Node `yaml:"recall_limit"`
 	} `yaml:"mcp"`
 }
 
@@ -65,6 +67,7 @@ func assertMCPSSTHasNoDefault(sstYAML, resolution string) error {
 		"mcp.max_request_bytes":    doc.MCP.MaxRequestBytes,
 		"mcp.tool_timeout_seconds": doc.MCP.ToolTimeout,
 		"mcp.active_topics_limit":  doc.MCP.ActiveTopics,
+		"mcp.recall_limit":         doc.MCP.RecallLimit,
 	}
 	for _, k := range mcpSSTKeys {
 		n := nodes[k.yamlPath]
@@ -104,6 +107,7 @@ const mcpSSTBaselineYAML = `mcp:
   max_request_bytes: 1048576
   tool_timeout_seconds: 10
   active_topics_limit: 20
+  recall_limit: 10
 `
 
 const mcpSSTBaselineResolution = `SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
@@ -111,11 +115,13 @@ SMACKEREL_MCP_AUDIENCE="$(required_value mcp.audience)"
 SMACKEREL_MCP_MAX_REQUEST_BYTES="$(required_value mcp.max_request_bytes)"
 SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS="$(required_value mcp.tool_timeout_seconds)"
 SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT="$(required_value mcp.active_topics_limit)"
+SMACKEREL_MCP_RECALL_LIMIT="$(required_value mcp.recall_limit)"
 SMACKEREL_MCP_KNOWLEDGE_SERVER=${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}
 SMACKEREL_MCP_AUDIENCE=${SMACKEREL_MCP_AUDIENCE:?resolved empty}
 SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}
 SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS=${SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS:?resolved empty}
 SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=${SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT:?resolved empty}
+SMACKEREL_MCP_RECALL_LIMIT=${SMACKEREL_MCP_RECALL_LIMIT:?resolved empty}
 `
 
 func TestMCPSST_LiveFiles(t *testing.T) {

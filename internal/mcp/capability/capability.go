@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/smackerel/smackerel/internal/agent"
+	"github.com/smackerel/smackerel/internal/retrieval/routing"
 )
 
 // ToolID is the public wire name of a tool (spec.md D5 Tool Inventory). Clients
@@ -121,6 +122,10 @@ type Invocation struct {
 	// toolset this credential is granted. It is a pure function of
 	// (manifest, credential, readiness) and may be nil outside the transport.
 	ToolStatuses func(context.Context) []ToolStatus
+	// Sources is the allowed-source predicate of THIS request's credential
+	// (F-109-006). The zero value is "no restriction". A handler passes it to
+	// its domain service, which applies it in SQL; it never filters itself.
+	Sources routing.SourceFilter
 }
 
 // ToolStatus is one granted tool and whether the server can currently serve
@@ -138,6 +143,9 @@ type Result struct {
 	TraceToken string
 	// FellBack marks a degraded-fallback (R-109-UX17): success, not an error.
 	FellBack bool
+	// Links are `resource_link` transport entries (spec §9B). They sit beside
+	// Content and never widen the Projection field set.
+	Links []ResourceLink
 }
 
 // OutcomeError is how a handler reports a failed domain call: it carries the
