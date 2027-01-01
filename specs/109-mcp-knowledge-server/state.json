@@ -35,8 +35,9 @@
     "runStartedAt": "2026-12-14T00:00:00Z",
     "statusBefore": "specs_hardened",
     "statusAfter": "in_progress",
-    "currentScope": "SCOPE-01",
-    "scope01Progress": "13/14 DoD checked 2026-12-29; open: broader e2e suite via ./smackerel.sh test e2e (network blocker to PyPI for smackerel-ml image build); Build Quality Gate closed 2026-12-29 (check/lint/format --check all exit 0 after R-DIR-08 fix); TP-01-06/07/08 ran via equivalent golang container on the disposable smk109 stack"
+    "currentScope": "SCOPE-02",
+    "scope01Progress": "13/14 DoD checked 2026-12-29; open: broader e2e suite via ./smackerel.sh test e2e (network blocker to PyPI for smackerel-ml image build); Build Quality Gate closed 2026-12-29 (check/lint/format --check all exit 0 after R-DIR-08 fix); TP-01-06/07/08 ran via equivalent golang container on the disposable smk109 stack",
+    "scope02Progress": "8/12 DoD checked 2026-12-16 (unit + Build Quality Gate); open: TP-02-04, TP-02-05 (./smackerel.sh test integration), TP-02-06 + scenario regression + broader e2e (./smackerel.sh test e2e) - blocked by host pre-flight RAM guard, not run"
   },
   "certification": {
     "status": "specs_hardened",

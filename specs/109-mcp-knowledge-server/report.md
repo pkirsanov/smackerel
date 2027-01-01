@@ -490,3 +490,93 @@ probe from inside Docker: pypi.org 11.3s, dl-cdn.alpinelinux.org 15.0s (slow/fla
 ```
 
 No test executed, so no spec 109 attribution is possible and TP-01-06/07/08 real-entrypoint evidence is NOT produced. "Broader E2E regression suite passes" stays `[ ]`. Unblock requirement: reliable egress from the Docker VM to files.pythonhosted.org / dl-cdn.alpinelinux.org (or a pre-built smackerel-ml image / pip wheel cache), then run `./smackerel.sh test integration` and `./smackerel.sh test e2e`. Leftover exited build containers were removed; no stack was left running.
+
+
+## SCOPE-02 `context` toolset: implement-phase evidence (2026-12-16 session wf109-20261216)
+
+**Phase:** implement  **Claim Source:** executed (except where a line says not-run)
+
+### Triage of the uncommitted working tree inherited from an earlier session
+
+All changes belong to SCOPE-02 (Context Toolset). File to DoD mapping: `internal/mcp/capability/context.go` (three Descriptor rows, D5 wire names, explicit annotations, handlers), `capability.go` (`Invocation.Granted/ProtocolVersion/ToolStatuses`, `ToolStatus`), `manifest.go` deleted (the empty Scope-01 manifest is replaced by `ContextManifest`), `authz/authz.go` (`GrantedStatuses`, pure in manifest+credential+readiness), `transport/transport.go` (per-request `MCP-Protocol-Version`, per-request grants into the Invocation), `internal/mcpdomain/sources.go` (production adapters over `internal/digest` and `internal/topics`), `internal/topics/lifecycle.go` (`ListActive`), `cmd/core/main.go` and `cmd/core/wiring_mcp.go` (wiring), `config/smackerel.yaml` + `scripts/commands/config.sh` + `internal/config/mcp_sst_default_free_contract_test.go` (SST keys `mcp.tool_timeout_seconds`, `mcp.active_topics_limit`, fail-loud, no code default), and the tests named in Test Plan TP-02-01..07.
+
+Judgement on `internal/topics/lifecycle.go`: KEPT. `smackerel_active_topics` must be backed by the lifecycle service (scopes.md Scope 02 Implementation Plan; TP-02-05 "real synthesis/lifecycle output"); no existing method returned hot/active topics ordered by momentum, so `Lifecycle.ListActive(ctx, limit)` is the minimal addition (bound comes from SST, rejects limit <= 0, total order via name tie-break).
+
+Defects found in the inherited tree and fixed this session:
+1. `cmd/core/main.go:309-314` called `mcpContextSources` / `newMCPContextSources`, which were defined nowhere (cmd/core would not compile). Defined in `cmd/core/wiring_mcp.go` as an alias of `mcpdomain.Sources` and a binding of `mcpdomain.NewSources`.
+2. `internal/mcpdomain` was undocumented, which failed `TestDocFreshness_AllInternalPackagesDocumented` in `./smackerel.sh test unit` ("45 packages on disk, 1 undocumented ... mcpdomain"). Added the row to the `docs/Development.md` Go Packages table.
+3. `capability/context.go` comment said the adapter lives in cmd/core; corrected to `internal/mcpdomain`.
+
+### Unit evidence, host `go test -count=1 -v` on the MCP packages (GOPROXY=off)
+
+```
+--- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
+--- PASS: TestValidate_Refusals (0.00s)
+--- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
+--- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
+--- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
+--- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
+--- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
+--- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
+--- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
+--- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
+--- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
+--- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
+--- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
+--- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
+--- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
+--- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
+--- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
+--- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
+--- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
+--- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
+--- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
+--- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
+--- PASS: TestDegradedFallbackIsNotAnError (0.00s)
+--- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
+--- PASS: TestRawContentDetectorMetric (0.00s)
+--- PASS: TestNew_RequiresEveryCollaborator (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
+```
+
+### Official lane: `./smackerel.sh test unit`
+
+First attempts failed on egress (`apt-get ... Temporary failure resolving deb.debian.org`, exit 100). After egress recovered, the run failed on the doc-freshness defect above (`--- FAIL: TestDocFreshness_AllInternalPackagesDocumented`, exit 1). After the doc row was added:
+
+```
+./smackerel.sh test unit -> exit 0
+Go: 156 package lines "ok", 0 FAIL lines
+Python: 720 passed, 1 skipped, 2 deselected in 5.23s
+```
+
+### Build Quality Gate
+
+```
+./smackerel.sh check              -> exit 0 (config in sync with SST incl. the two new keys; env_file drift guard OK; scenario-lint OK, 17 registered, 0 rejected)
+./smackerel.sh lint               -> exit 0 (go vet ./..., ruff, web validation)
+./smackerel.sh format --check     -> exit 0
+gofmt -l <touched files>          -> no output
+go vet -tags e2e ./tests/e2e/mcp  -> clean
+grep -rniE 'TODO|FIXME|stub|fallback|XXX' over the new/changed MCP source: 3 hits, all legitimate vocabulary (refusal.DegradedFallback enum, "no fallback" error text x2)
+```
+
+Note: `go vet ./...` does not compile `//go:build integration` files. `tests/integration/mcp_context_toolset_test.go` is therefore NOT compile-checked by any lane that ran; the host cannot compile it either (`modernc.org/libc@v1.66.3` absent from the module cache, GOPROXY off).
+
+### NOT RUN: integration and e2e-api lanes (TP-02-04, TP-02-05, TP-02-06, broader e2e)
+
+`./smackerel.sh --env test build` exit 0 (image `smackerel-test-smackerel-ml` built after earlier PyPI failures). `./smackerel.sh test integration` then refused at the pre-flight resource guard:
+
+```
+Smackerel pre-flight resource check: BELOW THRESHOLD
+  RAM  available: 3279 MB (required >= 6000 MB)  <-- SHORT      (retry a minute later: 1355 MB)
+  Disk available: 86792136 MB / 84757.9 GB (required >= 15 GB)
+```
+
+The host is shared with other agents' stacks (quantfinance containers running); `SMACKEREL_PREFLIGHT_OVERRIDE=1` was deliberately NOT used. No integration/e2e test executed, so no claim is made for them. Commands to close:
+`./smackerel.sh test integration` (TP-02-04, TP-02-05 in `tests/integration/mcp_context_toolset_test.go`),
+`./smackerel.sh test e2e` (TP-02-06 in `tests/e2e/mcp/mcp_context_e2e_test.go`, plus the broader suite).

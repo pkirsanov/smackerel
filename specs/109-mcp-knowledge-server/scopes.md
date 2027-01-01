@@ -155,7 +155,7 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 | # | Scope | Surfaces | Depends On | Tests | Status |
 |---|---|---|---|---|---|
 | 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | Not Started |
-| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | Not Started |
+| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | In Progress |
 | 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | Not Started |
 | 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | Not Started |
 | 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 5 (2 unit, 1 integration, 2 e2e-api) | Not Started |
@@ -312,7 +312,7 @@ And the client observes changes only by calling a tool
 
 ## Scope 02: `context` Toolset + Readiness-Filtered Deterministic Discovery
 
-**Status:** Not Started
+**Status:** In Progress
 **Depends On:** Scope 01 (the capability foundation)
 **Resolves:** F-109-005 (the general agent registry is not an MCP source of truth)
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, synthesis / lifecycle services
@@ -402,19 +402,19 @@ And the response order equals the Tool Inventory row order
 
 ### Definition of Done
 
-- [ ] All three `context` tools are registered as explicit `Descriptor` rows with all four annotation hints set literally; the manifest is a slice with a total order
-- [ ] Every `Descriptor.ID` is the public wire name from the `spec.md` D5 Tool Inventory; registration refuses a duplicate name, an out-of-charset name (T1), and any name absent from the inventory
-- [ ] `TP-02-01` unit test passes — descriptors resolve to real domain services, annotations explicit
-- [ ] `TP-02-02` unit test passes — byte-identical `tools/list` at a pinned readiness state, adversarial against map iteration
-- [ ] `TP-02-03` unit test passes — all 19 `agent.All()` non-capabilities absent; no passthrough
+- [x] All three `context` tools are registered as explicit `Descriptor` rows with all four annotation hints set literally; the manifest is a slice with a total order
+- [x] Every `Descriptor.ID` is the public wire name from the `spec.md` D5 Tool Inventory; registration refuses a duplicate name, an out-of-charset name (T1), and any name absent from the inventory
+- [x] `TP-02-01` unit test passes — descriptors resolve to real domain services, annotations explicit
+- [x] `TP-02-02` unit test passes — byte-identical `tools/list` at a pinned readiness state, adversarial against map iteration
+- [x] `TP-02-03` unit test passes — all 19 `agent.All()` non-capabilities absent; no passthrough
 - [ ] `TP-02-04` integration test passes — ungranted and nonexistent names byte-identical
 - [ ] `TP-02-05` integration test passes — real service output plus one `authorized` ledger row per call
-- [ ] `TP-02-07` unit test passes — served names equal the D5 inventory by two-way set equality, satisfy T1, and are served in the inventory row order
-- [ ] `List` consults only the per-request credential — grep-verified absence of session/connection/cache reads on the discovery path
+- [x] `TP-02-07` unit test passes — served names equal the D5 inventory by two-way set equality, satisfy T1, and are served in the inventory row order
+- [x] `List` consults only the per-request credential — grep-verified absence of session/connection/cache reads on the discovery path
 - [ ] `TP-02-06` regression e2e-api test passes — deterministic discovery ordering and registry isolation from `agent.All()` are permanently protected
 - [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-02-06`, `./smackerel.sh test e2e`)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-- [ ] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
+- [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 
 ---
 
