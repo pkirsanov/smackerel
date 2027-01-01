@@ -2492,6 +2492,7 @@ OUTPUT:
 | **Audit trail** | Every artifact has `created_at`, `source_id`, `capture_method`, `processing_tier`. Full provenance. |
 | **Source transparency** | Synthesis always cites source artifacts. "Based on [article from Mar 12] and [video from Mar 15]." |
 | **Confidence signals** | When search results have low similarity scores, system says "I'm not sure, but the closest thing I have is..." |
+| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an external agent can read rather than as hedging prose: every Projection carries the spec-095 `StrategySelection` honest-degradation fields `retrieval_reason`, `retrieval_contract_known` and `retrieval_fell_back`. A `degraded-fallback` retrieval is rendered as a successful-but-degraded answer, never as an error and never as confidence (R-109-UX15 to UX18). |
 | **Easy correction** | "That's wrong" or "fix: ..." in any channel → immediate correction |
 | **Visible decisions** | Digests show what was ingested, how topics changed. Never mysterious. |
 | **User control** | Any source can be disabled. Any topic can be archived. Any artifact can be deleted. |
@@ -2626,6 +2627,14 @@ discoverable only after it breaks something:
   are never conflated. Any principal still showing `unknown` must be rotated
   **before** the ENFORCE flip, because an unknown roster makes the flip's blast
   radius uncomputable.
+
+#### MCP boundary (spec 109)
+
+Smackerel serves a read-only Model Context Protocol endpoint at `/mcp` on the `smackerel-core` listener. It is a new externally reachable ingress with its own credential and authorizer, and it changes two assumptions the rest of this section relies on.
+
+- **D2, injection containment.** Everywhere else, "content is data, not instructions" is enforced by Smackerel's own system prompt, which wraps retrieved text before a model sees it. That defense does **not** transfer to an MCP client. A foreign tool-calling agent never inherits Smackerel's system prompt, so any verbatim artifact text returned to it would be read as potential instructions. The server therefore never returns `content_raw`, attachment bytes, embedding vectors or raw third-party prose. Every artifact crosses the boundary as a closed-field Projection (processed title, summary, entities, topics, lifecycle state, provenance fields, a Smackerel-local deep link). There is no escape hatch: the closed type has no field that could carry raw content.
+- **D3, no token passthrough.** MCP owns its credential. `/mcp` accepts only a token issued for the MCP audience (`mcp.audience`, verified by positive equality), so a legacy first-party Smackerel bearer is refused at `/mcp`. Smackerel never forwards a client's credential to a downstream service, and never accepts a token that was issued for something else.
+- **D1, egress class.** Toolsets are local-inference by default. A client that sends projections to a hosted model needs an explicit per-client `remote-inference` grant. The locality a client declares is an **operator declaration**: administrative and auditable, **not cryptographically verified**. No server can verify where a connected client runs its inference. Every MCP invocation appends one row to the `mcp_audit_ledger` table, so the operator can enumerate what left the machine.
 
 ### 17.3 The Privacy Trifecta
 
@@ -2963,6 +2972,9 @@ After a lapse of any duration:
 | Location/travel intelligence | ✅ Maps / 🔜 Trip dossiers | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Multi-channel delivery | ✅ Telegram + Web / 🔜 Slack, Discord | Web/mobile | Web/mobile | Web/ext | Web | Desktop |
 | Spaced repetition | ❌ (future) | ❌ | ❌ | ✅ | ❌ | Plugin |
+| MCP server (read surface for external agents) | ✅ read-only, local-inference default, no raw content | ✅ | not assessed | not assessed | not assessed | not assessed |
+
+**MCP row (spec 109).** Fabric.so already ships MCP (§21.1), so Smackerel's MCP server is a **parity** move. The differentiation is D1 plus D2: local-first by default, and never emitting raw content. The only permitted claim shape is the one Principle 11 fixes: *"Smackerel never sends your knowledge anywhere; a client you explicitly authorize may."* The D1 control is an operator declaration and is **not verified**; no server can verify a connected client's inference locality, and this document does not claim otherwise. The matrix row this actually strengthens is "Local-first / own your data". Shipping MCP without D1 and D2 would have made the §21.4 value proposition false.
 
 ### 21.4 Unique Value Proposition
 
@@ -3049,6 +3061,8 @@ All 17 connectors are implemented under `internal/connector/` in Go:
 | 15 | YouTube | `youtube/` | Video | Watch history, liked videos, transcript fetching |
 | 16 | QF Decisions | `qfdecisions/` | Companion | QF DecisionPacket ingestion as read-only companion (spec 041 — boundary: no financial advice generation) |
 | 17 | Card Rewards | `cardrewards/` | Finance | Rotating bonus-category source-page fetch (read-only; spec 083) feeding strict-schema LLM category extraction — recommendation-only, no financial advice |
+
+**Sibling integration capability: MCP (spec 109).** The MCP knowledge server is **not** a connector and is not counted in the inventory above. Connectors are **ingress**: they bring external data into the corpus (and are the surface that fails to persist `source_ref`, BUG-019-003). MCP is **egress**: it projects the corpus out to an authorized client. It is also **not** an assistant transport (§13 non-goal): it registers no `TransportAdapter` and shares nothing with the Telegram or web assistant paths. It has its own authorizer and its own append-only audit ledger.
 
 ### 22.8 Connector Framework Assessment
 

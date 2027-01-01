@@ -489,6 +489,73 @@ a request on a bypassing session (`shared_token`, `bootstrap`) increments
 refused under ENFORCE either. Client behavior is unchanged until the stage
 flips.
 
+## MCP Knowledge Server (`/mcp`, spec 109)
+
+`smackerel-core` serves a **read-only** Model Context Protocol endpoint at `/mcp` on its existing listener (no new port, no new service). It is mounted only when `mcp.knowledge_server` resolves `true`; when it resolves `false` the path does not exist on the listener. The flag has no fallback default: an absent or malformed value aborts startup.
+
+### Transport
+
+| Aspect | Contract |
+|--------|----------|
+| Transport | Stateless Streamable HTTP. Only `POST` is served; `GET` and `DELETE` answer `405` with `Allow: POST`. There is no server-initiated stream, no session, and no subscription or `tools/list_changed` notification. |
+| JSON-RPC methods | `initialize`, `ping`, `tools/list`, `tools/call`. Any other method returns JSON-RPC `-32601`. A notification (no `id`) is answered `202`. |
+| Request bound | The body is capped at `mcp.max_request_bytes`. Each tool call runs under the per-tool deadline `mcp.tool_timeout_seconds`. |
+| Protocol version | Read per request from the `MCP-Protocol-Version` header. Nothing is remembered between requests. |
+
+### Credential and audience
+
+Every request carries `Authorization: Bearer <credential>`; nothing is read from a cookie, query string, session or connection. The credential must be a signed token issued **for the MCP audience** (`mcp.audience`). The audience is checked by positive equality, so a legacy first-party Smackerel bearer (which carries no `aud`) is refused with `401` and a `WWW-Authenticate: Bearer realm="smackerel-mcp", error="invalid_token"` challenge, and no tool runs. The challenge names no scope and lists no catalog.
+
+Grants are scope claims on the credential itself: `mcp:<toolset>` (toolset grant), `mcp:data-corpus` (corpus data scope), `mcp:source-<id>` (source restriction), `mcp:egress-remote-inference` (the per-client remote-inference grant) and `mcp:locality-remote-inference` (the operator-declared inference locality of the client). The effective tool list is the intersection of the granted toolsets, the credential scopes, the granted data scopes and the allowed egress classes, and it may differ per credential but never per connection.
+
+### Toolset inventory
+
+| Toolset | Tools (wire names) | Gate | State |
+|---------|--------------------|------|-------|
+| `context` | `smackerel_active_topics`, `smackerel_daily_brief`, `smackerel_server_context` | audience-bound credential | delivered |
+| `memory-read` | `smackerel_get_artifact`, `smackerel_recall` | credential + toolset grant + `corpus` data scope | delivered |
+| `person-context` | `smackerel_person_context` | credential + explicit grant | delivered |
+| `graph-read` | `smackerel_graph_neighbors`, `smackerel_graph_topic` | credential + explicit grant | delivered |
+
+Tool names are a stable wire contract and are never renamed. Annotations (`readOnly`, `destructive`, `idempotent`, `openWorld`) are advisory hints; enforcement is server-side.
+
+### Projection Contract
+
+Every artifact is returned as a closed-field Projection. Returned fields: `artifact_id`, `kind`, `title`, `summary`, `entities[]`, `topics[]`, `lifecycle_state`, `created_at`, `observed_at`, `source_kind`, `retrieval_strategy`, `retrieval_reason`, `retrieval_fell_back`, `retrieval_contract_known`, `trace_token`, `deep_link`.
+
+**Never emitted:** `content_raw`, attachment or photo bytes, embedding vectors, raw email headers or bodies and any verbatim third-party prose, and `external_ref` (the stable external source reference is not persisted, BUG-019-003, and is omitted rather than reconstructed). A `resource_link` carries only an opaque `smackerel://` URI and never a name, email address or external identifier; `resources/list` is not served.
+
+### Failure semantics
+
+| Condition | Rendering |
+|-----------|-----------|
+| Outcome OK | tool result, `isError: false` |
+| Provider error, timeout, schema failure, invalid tool return, loop limit | tool result, `isError: true`, cause preserved |
+| Input schema violation | JSON-RPC error `-32602` |
+| Unknown tool, ungranted toolset, missing data scope, unavailable toolset | JSON-RPC `-32601`, byte-identical in every case, no envelope, no challenge |
+| Malformed JSON or request | JSON-RPC `-32700` / `-32600` |
+| Credential rejected | HTTP `401` + `WWW-Authenticate` challenge, no tool executes |
+| Remote-inference client without the grant | tool result `isError: true` carrying the four-line refusal envelope (`Observed`, `Required`, `Remediation`, `Reference`) and `unauthorized-egress-class` |
+
+Every outcome is one of seven tokens: `authorized`, `unauthorized-toolset`, `unauthorized-egress-class`, `capability-unavailable`, `degraded-fallback`, `refused`, `execution-failed`. A degraded-fallback retrieval is a successful answer with `retrieval_fell_back: true`, never an error and never presented as confidence.
+
+### Scope-challenge behavior
+
+Only the egress-class denial (gate 4) carries a step-up challenge. It names exactly one scope, `mcp:egress-remote-inference`, and no toolset or data-scope name. A toolset or data-scope denial returns the same bytes as a nonexistent tool so that a denial cannot be used to learn what exists.
+
+### MCP toolset availability
+
+The toolsets below are **specified but not delivered**. They appear in no `tools/list` and return method-not-found; they are never present-but-fake.
+
+| Toolset | State | Reason |
+|---------|-------|--------|
+| `hospitality-read` (`smackerel_guesthost_context`) | specified, not delivered | Blocked on BUG-019-003: `artifacts.source_ref` is never persisted, so no honest GuestHost context can be projected. |
+| `memory-write` | specified, not delivered | Off by decision D5: proposing a capture needs the confirm-machine and a multi-round-trip flow that this release does not build. It exports no tool name. |
+| `assistant`, `operations` | off | Not part of this release. |
+| `external` | permanently off | Enabling third-party-API tools would make Smackerel an MCP proxy server, a different product. |
+
+Egress honesty: the locality a client declares is an operator declaration. It is administrative and auditable, not cryptographic, and Smackerel cannot verify where a client runs its model. Every invocation is one row in the append-only `mcp_audit_ledger` table.
+
 ## Error Behavior
 
 Notification API handlers use the shared API error envelope:
@@ -584,6 +651,7 @@ extension ingest route above; spec 108 wires the corpus route groups).
 
 | Date | Change |
 |------|--------|
+| 2027-01-01 | Spec 109 — documented the `/mcp` read-only Model Context Protocol endpoint: stateless Streamable HTTP, MCP-audience credential, four delivered toolsets, the closed Projection Contract, failure semantics, the gate-4 scope challenge, and an honest "MCP toolset availability" table (`hospitality-read` and `memory-write` specified, not delivered). |
 | 2026-08-11 | Spec 108 — documented the corpus read surface: **sixteen** gated route groups (Tier A raw retrieval 1–8, Tier B corpus-derived Phase-5 intelligence 9–16) each requiring `corpus:read`, the routes deliberately left ungated and why, the `403 scope_required` denial envelope for `corpus:read` and its zero-leakage guarantee (no counts, no ids, no 403-vs-404 discrimination, wildcard scope not honored), and the stage-conditional `RequireScope` wiring row. The gated surface is **sixteen**, not eight — `spec.md` §18 decision 5 superseded the original eight-group scope; upstream planning prose still saying "eight" is stale. |
 | 2026-06-02 | Spec 072 — added WhatsApp Business webhook endpoints (`GET`/`POST` at the configured `assistant.transports.whatsapp.webhook_path`, default `/v1/assistant/transports/whatsapp/webhook`). GET handles Meta hub-mode verification challenge using `WHATSAPP_WEBHOOK_VERIFY_TOKEN`. POST requires a valid `X-Hub-Signature-256` HMAC over the raw request body keyed by `WHATSAPP_APP_SECRET`; unsigned or tampered bodies are rejected before the assistant facade is invoked. Duplicate Meta deliveries with the same `TransportMessageID` are deduplicated and invoke the facade and capture-as-fallback path exactly once. Responses render as text, interactive buttons (≤3 choices), interactive list (>3 choices), or text fallback per the WhatsApp Cloud API render table; the `template` message family is never emitted from the assistant outbound path. The transport disables independently of Telegram and HTTP via `ASSISTANT_TRANSPORTS_WHATSAPP_ENABLED=false`. |
 | 2026-05-28 | Spec 060 — documented `403 scope_required` response shape (`{"error":"scope_required","required":[<first-missing>]}`), `auth_scope_rejected_total` / `auth_scope_check_bypassed_total` metrics, misconfigured-router `500 middleware_misconfigured` behavior, and the initial `RequireScope` endpoint wiring matrix (spec 058 extension ingest). |

@@ -228,6 +228,8 @@ These recommendations are surfaced from existing repo evidence. They are NOT new
 5. **Source-qualified processing is a quality multiplier.** Design Principle 5 ("Use metadata from source systems") is the primary lever for retrieval quality. Invest in connector metadata fidelity, not just content extraction.
 6. **Surface lifecycle (promote/decay) is the freshness contract.** Design Principle 4 ("Knowledge breathes") prevents the product from becoming a stale dump like Notion/Obsidian. This is the long-term retention lever.
 
+**MCP (spec 109).** Smackerel now ships a read-only Model Context Protocol server, so an assistant the operator already trusts can read the knowledge graph. Local-first is preserved by two decisions: local inference is the default egress class (D1), and raw content is never returned, only processed projections (D2). The honest limit: Smackerel cannot verify where a connected client runs its model. A remote-inference grant is an operator declaration that is administrative and auditable, not cryptographic. The permitted claim is that Smackerel never sends your knowledge anywhere; a client you explicitly authorize may. Delivered toolsets: context, memory-read, person-context, graph-read. Hospitality context is specified but not delivered (BUG-019-003).
+
 ---
 
 ## What's Actually Working Today

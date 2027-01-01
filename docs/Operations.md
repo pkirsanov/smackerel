@@ -5820,3 +5820,54 @@ wiring, not at synthesis.
 The state matrix seeds each durable state directly and asserts what the server
 renders on both pages, which is the only way stale, partial and the two failure
 shapes get exercised — a healthy stack never reaches them on its own.
+
+
+## MCP Knowledge Server Operations (Spec 109)
+
+`/mcp` is a read-only Model Context Protocol endpoint on `smackerel-core`. This section is the operator runbook for what exists today. Where a step the spec calls for has no operator surface yet, it says so instead of describing a command that does not exist.
+
+### Turning it on
+
+`mcp.knowledge_server` in `config/smackerel.yaml` is the runtime switch. It has no fallback default: `./smackerel.sh config generate` aborts when it is absent, and `smackerel-core` refuses to start when the generated value is absent or not `true`/`false`. `mcp.audience`, `mcp.max_request_bytes` and `mcp.tool_timeout_seconds` are required in the same way. Release-train intent is recorded in `config/feature-flags.next.yaml` (`mcpKnowledgeServer: true`, the owning train) and `config/feature-flags.mvp.yaml` (`false`).
+
+Requires `auth.signing.active_private_key` and `active_key_id`. Without them the server refuses to mount `/mcp` rather than mount a verifier nothing could satisfy.
+
+### How a client is authorized
+
+A credential is a signed token whose `aud` equals `mcp.audience` and whose `scope` claim carries the grants: `mcp:<toolset>` (for example `mcp:context`, `mcp:memory-read`), `mcp:data-corpus` (the corpus data scope; `memory-read` is inert without it), `mcp:source-<id>` (restrict to a source), `mcp:egress-remote-inference` (the per-client remote-inference grant) and `mcp:locality-remote-inference` (the client is declared to use a hosted model). Granting or revoking means issuing a credential with a different scope set; the next request is evaluated against the new set, with no reconnect.
+
+**Known gap, recorded honestly.** The credential issuance path exists in code (`auth.IssueToken` accepts an `Audience`), but the `smackerel-core auth enroll|rotate` subcommands do not pass an audience, so they cannot mint an MCP-audience credential. There is also no MCP client registry and no operator command to register a client, issue an MCP credential, grant or revoke a toolset or the `corpus` data scope, or perform the confirmed `remote-inference` grant. OF-1, OF-2, OF-3 and OF-5 of the spec's operator flows therefore have **no runnable runbook step yet**. Until that surface exists, do not enable `remote-inference` for any client; a client with no `mcp:egress-remote-inference` scope is denied at gate 4. This gap is tracked in `specs/109-mcp-knowledge-server/report.md`.
+
+### When remote inference is granted (policy)
+
+The grant is per `client_id`, never a default, never inherited and never a train flag, so no build can enable it globally. The operator must name the specific client and confirm that projections for it will reach a hosted model. Smackerel cannot verify a client's declared locality: the declaration is administrative and auditable, not cryptographic. Revocation is forward-only and does not recall projections already sent.
+
+### Reading the audit ledger (OF-4)
+
+Every `/mcp` invocation appends one row to `mcp_audit_ledger` (append-only). Columns: `ts`, `client_id`, `toolset`, `tool`, `outcome`, `egress_class`, `denial_reason` (NULL unless refused), `trace_token`.
+
+```bash
+# Did any invocation leave the machine? An empty result is a positive answer.
+docker exec -it <postgres-container> psql -U <user> -d <db> -c \
+  "SELECT ts, client_id, toolset, tool FROM mcp_audit_ledger WHERE egress_class = 'remote-inference' ORDER BY ts;"
+
+# Everything one client reached
+docker exec -it <postgres-container> psql -U <user> -d <db> -c \
+  "SELECT ts, toolset, tool, outcome, denial_reason FROM mcp_audit_ledger WHERE client_id = '<client-id>' ORDER BY ts;"
+```
+
+`outcome` and `denial_reason` draw only from seven tokens: `authorized`, `unauthorized-toolset`, `unauthorized-egress-class`, `capability-unavailable`, `degraded-fallback`, `refused`, `execution-failed`. The answer is the row set; no summary or verdict is computed for you. A row's `trace_token` matches the `trace_token` the client received in that projection.
+
+### Metrics
+
+| Metric | Meaning and action |
+|--------|--------------------|
+| `smackerel_mcp_tool_invocations_total{toolset,tool,outcome}` | Volume and outcome mix. |
+| `smackerel_mcp_tool_denied_total{toolset,tool,reason}` | Authorization pressure; a sustained rise means a client is calling tools it was not granted. |
+| `smackerel_mcp_remote_egress_total{client_id,toolset}` | Remote-inference accountability. It must equal the number of `remote-inference` ledger rows; disagreement is an incident. |
+| `smackerel_mcp_execution_error_surfaced_total{outcome}` | Proves failures are surfaced as failures. |
+| `smackerel_mcp_projection_raw_content_blocked_total` | **Must always be 0.** Non-zero means raw content reached the projection boundary: treat as a P0 and stop exposing `/mcp`. |
+
+### Toolsets that are not served
+
+`hospitality-read` (blocked on BUG-019-003) and `memory-write` (off by decision) are specified but not delivered. They appear in no `tools/list`. See [`docs/API.md`](API.md#mcp-knowledge-server-mcp-spec-109).

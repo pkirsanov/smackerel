@@ -122,6 +122,24 @@ claimed.
 | **Corpus Portability & Artifact Sensitivity** — export / import / delete with artifact sensitivity classification (Product Principle 11's unconditional-exit requirement) | [`111-corpus-portability-sensitivity`](../../../specs/111-corpus-portability-sensitivity/) | `in_progress` | `product-to-planning` | same |
 | **Capability Registry** — one runtime registry projected to the assistant, navigation, slash commands, and the MCP tool surface | [`112-capability-registry`](../../../specs/_archive/112-capability-registry/) | `not_started` | `product-to-planning` | same |
 
+### MCP Knowledge Server (spec 109): delivery state
+
+This subsection records what the running server actually serves. It does not change the row's binding class above: `delivery=optional` stays until spec 109 reaches `done` with `validate` certified.
+
+| Item | Value |
+|---|---|
+| Feature flag | `mcpKnowledgeServer` (`config/feature-flags.next.yaml`: `true`; `config/feature-flags.mvp.yaml`: `false`) |
+| Owning train | `next` (default-ON in exactly this train; default-OFF in `mvp`) |
+| Runtime switch | SST key `mcp.knowledge_server` in `config/smackerel.yaml`, no fallback default; the bundle records train intent |
+| Endpoint | `/mcp` on `smackerel-core`, read-only, stateless Streamable HTTP |
+| Served toolsets | `context`, `memory-read`, `person-context`, `graph-read` |
+| Specified, not delivered | `hospitality-read` (blocked on BUG-019-003), `memory-write` (off by decision D5) |
+| Off | `assistant`, `operations`; `external` is permanently off |
+| Egress opt-in | `remote-inference` is a per-client grant, never a train flag. Local inference is the default. Smackerel cannot verify a client's declared locality; the declaration is administrative and auditable, not cryptographic. |
+| Capability ledger placement | No separate ledger file exists; the toolset inventory lives in `docs/API.md` under "MCP toolset availability" |
+| Not yet built | An operator surface to register clients, issue MCP-audience credentials and grant or revoke toolsets, the `corpus` scope and `remote-inference` (see `docs/Operations.md`) |
+
+
 > `not_started` is not a row in the Census rule 3 table in [`../README.md`](../README.md).
 > It is classed `optional` here for the same reason `in_progress` is: `optional`
 > asserts no delivery, so it cannot overstate a spec that has not started. The

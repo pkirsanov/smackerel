@@ -81,6 +81,26 @@ effect.
 
 ---
 
+## MCP Capability Layer (spec 109)
+
+The MCP knowledge server is a read-only capability layer **mounted at `/mcp` on `smackerel-core`**, on the same listener as the rest of the API.
+
+| Aspect | Placement |
+|--------|-----------|
+| Mount | `cmd/core/wiring_mcp.go` mounts `/mcp` on the existing chi router only when `mcp.knowledge_server` is `true`. |
+| Domain access | Tools consume domain services directly through in-process adapters (`internal/mcpdomain`). There is **no internal HTTP hop** back into the REST API. |
+| Assistant | It is **not** an assistant `TransportAdapter`. It shares no code path with the Telegram, web or WhatsApp assistant transports. |
+| Authorization | Its own authorizer (`internal/mcp/authz`): audience check, then toolset, data-scope and egress gates, all per request. It does not reuse the first-party bearer middleware. |
+| Output | A closed Projection type (`internal/mcp/projection`); raw content has no field to travel in. |
+| Audit | Its own append-only `mcp_audit_ledger`, written by `internal/mcp/audit`, plus the `smackerel_mcp_*` metric family. |
+| Tool registry | An explicit manifest in `internal/mcp/capability`, never derived from the general agent registry. |
+
+**Spec 095 exposure.** MCP is spec 095's **first live consumer**: `smackerel_recall` is served by the spec-095 `routing.Executor`. F-095-E2E-LIVE is discharged for the MCP path only, and no document claims spec 095 is generally proven live.
+
+See [`docs/API.md`](API.md#mcp-knowledge-server-mcp-spec-109) for the wire contract and [`docs/smackerel.md`](smackerel.md) §17.2 for the trust boundary.
+
+---
+
 ## Cross-Surface Surfacing Controller (spec 078)
 
 `internal/intelligence/surfacing/` is the single decision point that
