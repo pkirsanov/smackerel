@@ -818,3 +818,119 @@ No new failure is attributable to SCOPE-04: the failing set is unchanged and two
 - Broader E2E DoD item (above) stays open on the same pre-existing failures (R-021, R-022, BUG-004-004, BUG-031-009).
 - `scopes.md` Test Plan rows TP-04-04 and TP-04-05 are fused into one malformed table row (planning-owned, `bubbles.plan`); the tests were implemented against the DoD text and the separate TP-04-04 / TP-04-05 intents.
 - `state.json` scope list entries for SCOPE-02..04 still read "Not Started"; per-scope status reconciliation belongs to the owner of the state model (`bubbles.validate` / workflow), not this agent.
+
+## SCOPE-05 `graph-read` toolset + scope-minimized step-up challenge: implement-phase evidence (2027-01-01 session wf109-20261216, bubbles.implement)
+
+**Phase:** implement. **Claim Source:** executed unless a line says otherwise. Dependency order verified against scopes.md: SCOPE-05 depends on 01, 02 and 04 (all implemented); SCOPE-06 stays Blocked on BUG-019-003 (untouched). Code commit f0c8c90f (`feat(mcp): add the graph-read toolset and scope-minimized step-up challenge`). Unit, check, lint, format ran on the Air via `./smackerel.sh`; integration ran only through `./smackerel.sh remote-run test integration` against snapshot f0c8c90f2756cd23f6d146668badf4609144c6bc (the committed tree). Nothing was cleaned, downed or deployed on the shared host.
+
+### Design decisions recorded
+
+- `smackerel_graph_neighbors` (node_type in artifact|topic|person, node_id) and `smackerel_graph_topic` (topic_id or exact name). Both opt-in (`mcp:graph-read`), empty `RequiredData`, local-inference, `readOnly=true destructive=false idempotent=false openWorld=false`.
+- Output types are closed (`internal/mcp/projection/graph.go`): `lifecycle_state` on every node. Artifacts are exposed as references only (id, kind, lifecycle state): no title, summary, entities or content, because graph-read declares no corpus data scope. The credential's `mcp:source-*` allow-list is applied in SQL (artifact neighbours and a queried artifact node), before ORDER BY and LIMIT.
+- Adapter `internal/mcpdomain/graph.go` is a view over existing `edges`, `topics`, `artifacts`, `people` (no new store or index). Bound is SST `mcp.graph_limit` (25) -> `SMACKEREL_MCP_GRAPH_LIMIT`, fail-loud, no code default; results past it are cut and flagged `truncated`.
+- Step-up challenge: `authz.StepUpChallenge(Decision)` returns a value ONLY for `EgressDenied` (gate 4); transport sets `WWW-Authenticate` only in that branch. Value: `Bearer realm="smackerel-mcp", error="insufficient_scope", scope="mcp:egress-remote-inference"`. The body is unchanged (200 + isError envelope), so existing gate-4 tests and wire shape are preserved.
+
+### Spec contradiction found (route to bubbles.design / bubbles.analyst; not resolved here)
+
+SCN-109-010 and TP-05-03 describe a client "authorized for context" calling a graph-read tool and receiving a challenge naming `graph-read`. That client does not hold the graph-read toolset, so gate 2 denies it, and R-109-UX12 / R-109-UX14 (and design §5) require gate 2 to return method-not-found with NO challenge and byte-identical to a nonexistent name. Both cannot hold. Implemented: the R-109-UX12/14 invariants (a challenge at gate 2 would be an existence oracle), so the only reachable Case C for a graph tool is a gate-4 denial for a client that DOES hold graph-read, and the one missing scope it names is the remote-inference grant, not `graph-read`. The DoD text for TP-05-03 ("challenge names exactly one scope; no other scope name anywhere in the response") is satisfied; the scenario's literal wording (context-only client, scope `graph-read`) is not, and cannot be without breaking Case A. The context-only half of SCN-109-010 is covered as Case A (no challenge, no envelope) by TP-05-02/05-03/05-05.
+
+### Build Quality Gate (DoD 10)
+
+```
+./smackerel.sh check               -> exit 0
+./smackerel.sh lint                -> scenario-lint: OK (17 registered, 0 rejected); Web validation passed; exit 0
+./smackerel.sh format --check      -> "78 files already formatted"; exit 0
+./smackerel.sh test unit           -> unit exit 0; 157 "ok" lines, 0 FAIL lines ("go test ./... finished OK")
+ok  	github.com/smackerel/smackerel/cmd/core	1.306s
+ok  	github.com/smackerel/smackerel/internal/config	25.443s
+ok  	github.com/smackerel/smackerel/internal/mcp	0.243s
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.043s
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.036s
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.031s
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.531s
+ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.014s
+go vet -tags integration ./tests/integration -> clean; go vet -tags e2e ./tests/e2e/mcp -> clean
+```
+No TODO, stub, default or fallback introduced; the new SST key is covered by `TestMCPSST_LiveFiles` and the adversarial mutation test, and `TestResolveMCPSettings_FailLoudNoDefault` gained absent/zero/non-numeric graph cases.
+
+### DoD 3, 1 — TP-05-01 unit (`./smackerel.sh test unit --go --go-run ... -v`)
+
+```
+--- PASS: TestGraphDescriptors_OptInNoDataScopeExplicitHints_TP_05_01 (0.00s)
+--- PASS: TestGraphNeighborsHandler_ServiceBackedAndVariesWithData (0.00s)
+--- PASS: TestGraphTopicHandler_ServiceBackedNotFoundAndErrors (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.015s
+--- PASS: TestGraphTypesAreClosed_TP_05_01 (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.005s
+--- PASS: TestNewGraph_RequiresDatabase (0.00s)
+--- PASS: TestGraphRefusesBadQueriesBeforeAnyDatabaseAccess (0.00s)
+--- PASS: TestGraphSQL_ReadOnlyAndNoContentColumns (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.016s
+--- PASS: TestMCPSST_LiveFiles (0.03s)
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+```
+The descriptor test asserts both D5 wire literals, Toolset graph-read, RequiredScopes `mcp:graph-read`, `len(RequiredData)==0`, the four hints equal to the D5 row (idempotent=false), local-inference, lifecycle_state in the node schema, a closed topic schema with no content_raw/external_ref/title/summary/entities, nil-source readiness unavailable with a reason, and refusal of a missing GraphLimit or ToolTimeout. Projection test: reflection guard over all five graph types (set equality with the closed field sets in both directions, no open kind, no forbidden field). The SQL test proves every statement is SELECT-only, references no content column, and places the `source_id = ANY` predicate before LIMIT. DoD 1 (registered opt-in, explicit annotations, resolved through the knowledge-graph service over existing tables with no new store) is closed by these tests plus TP-05-03 below.
+
+### DoD 2, 4 — TP-05-02 unit, with RED proof by mutation
+
+```
+GREEN (./smackerel.sh test unit):
+--- PASS: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
+--- PASS: TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02 (0.00s)
+--- PASS: TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02 (0.00s)
+--- PASS: TestGraphGrantedReturnsServiceOutput (0.00s)
+RED (adversarial mutation: StepUpChallenge made to fire on every denial; go test ./internal/mcp/authz -run TP_05_02):
+--- FAIL: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
+    graph_authz_test.go:69: gate-2 denial of smackerel_graph_neighbors carries a challenge "Bearer realm=\"smackerel-mcp\", error=\"insufficient_scope\", scope=\"mcp:egress-remote-inference\"": existence oracle
+    graph_authz_test.go:84: gate-3 denial of smackerel_graph_neighbors carries a challenge ...
+    graph_authz_test.go:88: granted smackerel_graph_neighbors: {Disposition:0 ...} challenge="Bearer realm=..."
+    graph_authz_test.go:106: remote client without graph-read got {Disposition:1 ...}: gate 4 ran before gate 2
+FAIL	github.com/smackerel/smackerel/internal/mcp/authz
+mutation reverted (authz.go diff vs commit is the original +17 lines only)
+```
+The test manifest registers all four toolsets (context, memory-read, person-context, graph-read), so "names exactly one scope" cannot pass trivially. Asserted: gate-2 (context-only) and gate-3 (granted, service not wired) decisions return `MethodNotFound` with an empty challenge; a never-existing name yields the same disposition and token; an Allow has no challenge; a gate-4 decision (graph-read held, remote locality, no grant) yields exactly one `scope="` and none of memory-read, person-context, corpus, hospitality-read, graph-read, context appears; a remote client without the toolset still gets Case A (gate order); the corpus data scope alone opens nothing. Transport tests add: gate-2 bytes equal the nonexistent-name bytes with no WWW-Authenticate header and no envelope, the service spy entered 0 times, ledger rows `unauthorized-toolset` x2 and `capability-unavailable` x1; gate-4 carries the one-scope header and an `isError` envelope, service not entered, one `unauthorized-egress-class` row.
+
+### DoD 5 — TP-05-03 integration, remote host (`./smackerel.sh remote-run test integration`)
+
+```
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=f0c8c90f2756cd23f6d146668badf4609144c6bc live=smackerel-home-lab
+preflight OK: project=smackerel-test
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.03s)
+--- PASS: TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03 (0.01s)
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (4.13s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+live stack unchanged and healthy
+remote-int exit=1   (lane exit from the two baseline failures)
+pass=2099 fail=2 skip=21   (SCOPE-04 run: pass=2098 fail=2 skip=21)
+```
+The test seeds a topic, two artifacts (distinct sources, titles/summary/raw marked SECRET-*), a person (with email and note) and three edges in the real Postgres. It asserts: the topic node equals the seeded row with `lifecycle_state=active`; three neighbours (two artifacts in, one person out) with edge type BELONGS_TO, weight 0.5 and the seeded lifecycle; after UPDATEs (topic state -> hot, artifact status -> archived) the output follows the database; `smackerel_graph_topic` by upper-cased name returns the row with capture_count_30d=3 and two artifact refs; a credential restricted by `mcp:source-*` sees only one artifact ref and treats the excluded artifact as not found; SECRET-TITLE, SECRET-SUMMARY, SECRET-RAW, the email, PRIVATE-NOTE, content_raw and external_ref never appear in any response; a limit of 1 over 3 neighbours returns 1 with `truncated=true`; four `authorized` ledger rows; a gate-4 client gets a header with exactly one `scope="mcp:egress-remote-inference"` and a byte scan over header plus body finds none of memory-read, person-context, corpus, hospitality-read, graph-read, mcp:context, one `unauthorized-egress-class` row; a context-only client gets bytes identical to a nonexistent name, no WWW-Authenticate, two `unauthorized-toolset` rows. Caveat: see "Spec contradiction" above; the precondition is a graph-read holder at gate 4, not the scenario's context-only client.
+
+### DoD 6, 7, 8, 9 — NOT closed: TP-05-04, TP-05-05, scenario regression, broader e2e
+
+`tests/e2e/mcp/mcp_graph_e2e_test.go` (TP-05-04 `TestE2E_MCP_GraphReadFullSession_TP_05_04`, TP-05-05 `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`) is written and `go vet -tags e2e` clean, but it was NOT executed. Claim Source: not-run.
+
+```
+attempt 1: ./smackerel.sh remote-run test e2e   (snapshot f0c8c90f)
+  ... PASS: BUG-031-004-SCN-001
+  === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
+  Read from remote host 100.106.147.105: Operation timed out
+  client_loop: send disconnect: Broken pipe
+  remote-e2e exit=255
+attempt 2 (after 90s backoff) and 3 (after 240s):
+  remote-run: PREFLIGHT FAIL: test port 45001 is already listening   (45002, 47001-47004, 47006 likewise)
+  remote-run: PREFLIGHT FAIL: existing smackerel-test* resource(s) from another run (docker ps -a): smackerel-test-smackerel-ml-1 ... smackerel-test-searxng-1
+  remote-run: preflight failed; nothing was started      remote-e2e exit=3
+read-only inspection over ssh (no clean/down): 9 smackerel-test-* containers healthy, created 2027-01-01T08:23Z (host date 12:47Z), no go test / smackerel.sh runner process on the host; three probes 150 s apart showed the same state.
+```
+The SSH session dropped mid-run on attempt 1 (the lane never reached the MCP e2e package), and the test stack it used is still present with no runner. Cleaning it is forbidden for this agent (remote-run allowlist, shared host), so an operator must remove the `smackerel-test*` resources before e2e can be retried. The four DoD items stay `[ ]`. No regression is claimed or denied from e2e for this scope; integration shows no new failure (same two R-021 / R-022 failures as main).
+
+### Open items (route, not fixed here)
+
+- Operator: orphaned `smackerel-test*` stack on evo-x2 blocks `remote-run test e2e`; after cleanup rerun to close TP-05-04, TP-05-05, the scenario-regression item and observe the broader-suite item (which stays `[ ]` anyway on R-021, R-022, BUG-004-004, BUG-031-009).
+- `bubbles.design` / `bubbles.analyst`: SCN-109-010 vs R-109-UX12/14 contradiction (above); decide whether the scenario should describe a graph-read holder denied at gate 4, or whether a deliberate step-up path naming `graph-read` is wanted (it would need a defined existence-safe rule).
+- `bubbles.plan`: the Test Plan rows TP-05-04 and TP-05-05 in scopes.md are fused into one malformed table row (same defect as TP-04-04/05); the tests follow the DoD text and the separate intents. Also the Scope Table still reads "Not Started" for SCOPE-05 and the scope Status line, and `state.json` scope list entries for SCOPE-02..05 are status-owned by validate/workflow.
+- A gate-4 challenge is carried on an HTTP 200 tool-error result (preserving the existing envelope shape); an MCP client that only reacts to a 403 insufficient_scope will not auto-step-up. Design owner to decide whether gate 4 should move to 403.
+- Binding preflight: `repository-binding.sh preflight` needs `--session-control-file`, which this dispatch did not provide; the binding packet echo in the task was used as given.
