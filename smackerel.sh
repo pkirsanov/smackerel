@@ -27,6 +27,13 @@ if [[ -f "$SCRIPT_DIR/.smackerel.local.env" ]]; then
   set +a
 fi
 
+# remote-run forwards its arguments verbatim to a remote build host, so it must
+# see them BEFORE the global option loop below consumes --env/--check/--volumes.
+if [[ "${1:-}" == "remote-run" ]]; then
+  shift
+  exec bash "$SCRIPT_DIR/scripts/commands/remote-run.sh" "$@"
+fi
+
 TARGET_ENV="dev"
 NO_CACHE=false
 FORMAT_CHECK=false
@@ -75,6 +82,12 @@ Commands:
                               portability guard over the host-run operator surface
                               (smackerel.sh + scripts/). Fails on any GNU/BSD-only
                               shell construct. No bypass flag.
+  remote-run <cli args>       Run check | lint | format --check | test unit|integration|e2e
+                              on the remote build host (allowlist; refuses clean,
+                              down, deploy, build and anything touching the live
+                              stack). Needs SMACKEREL_REMOTE_HOST/_BASE_DIR/
+                              _LIVE_PROJECT in .smackerel.local.env; see
+                              docs/Development.md "Remote build host".
   up                          Start the stack for the current environment
   pre-flight                  Spec 099 — check host RAM/disk vs the SST minimums
                               (config/smackerel.yaml runtime.preflight.*) before

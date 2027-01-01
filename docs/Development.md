@@ -1022,3 +1022,56 @@ Failure at any step preserves the previous credential, cursor, and
 evidence-export idempotency state verbatim.
 
 | `DEADLETTER` | `deadletter.>` | Failed message storage for debugging |
+
+## Remote build host
+
+Builds and tests can run on a remote Linux host instead of the laptop:
+
+```bash
+./smackerel.sh remote-run check
+./smackerel.sh remote-run lint
+./smackerel.sh remote-run format --check
+./smackerel.sh remote-run test unit [--go|--python]
+./smackerel.sh remote-run test integration
+./smackerel.sh remote-run test e2e
+./smackerel.sh remote-run --self-test    # Docker-free, network-free harness
+```
+
+`remote-run` snapshots the working tree (uncommitted and untracked files
+included, gitignored files excluded) as a commit through a temporary index, so
+your real index is never touched. It pushes the commit over SSH to
+`~/<SMACKEREL_REMOTE_BASE_DIR>/<name>` on the host, creates that checkout's
+`.smackerel.local.env` (mode 600) on first use, runs the repo CLI there, and
+streams output and the exit code back. Smackerel generates its own throwaway
+dev tokens, so no other secret is created.
+
+Configuration comes from the gitignored `.smackerel.local.env` (keys in
+`.smackerel.local.env.example`); there are no defaults and a missing key is
+fatal: `SMACKEREL_REMOTE_HOST` (`user@host`), `SMACKEREL_REMOTE_BASE_DIR`
+(relative to the remote home, must start with `smackerel-dev`),
+`SMACKEREL_REMOTE_LIVE_PROJECT` (the live stack's compose project). The first
+run of a checkout also needs `SMACKEREL_REMOTE_OLLAMA_URL` and
+`SMACKEREL_REMOTE_HARDWARE_TIER`. `SMACKEREL_REMOTE_NAME` overrides the
+checkout name (default: the branch).
+
+The host may run a live stack, so the wrapper is an allowlist. Only the
+commands above are accepted; `clean`, `down`, `deploy`, `build`, `up`,
+`release`, `format` without `--check`, `--env` other than dev/test (`test` only
+for integration/e2e), and every other command are refused locally before any
+network call. The opt-in knobs `SMACKEREL_TEST_OLLAMA`,
+`SMACKEREL_PREFLIGHT_OVERRIDE` and `SMACKEREL_SKIP_HOST_PREFLIGHT` are stripped
+on the host.
+
+Around every run the host is checked: the live project's containers must be
+running and healthy before, and must be identical afterwards (same start times,
+restart counts, health), otherwise the run exits 3 or 4. Integration and e2e
+additionally take a lock (`flock`, so one run at a time) and run a preflight
+that fails loudly, starting nothing, if any test host port from
+`config/generated/test.env` is already listening, or any `smackerel-test*`
+container, volume or network already exists (leftovers of another run).
+Nothing is removed automatically; clear a leftover manually, scoped to the
+`smackerel-test` project only.
+
+Host prerequisite: `test unit` also runs the PWA `node:test` files with the
+host's `node`, which needs `--experimental-strip-types` (Node 22.6 or newer).
+`test unit --go` and `--python` do not need it.
