@@ -135,6 +135,25 @@ func (s mcpGraphStack) outcomes(t *testing.T, client string) []string {
 	return out
 }
 
+// denialReasons returns the denial_reason column (nil for NULL) for a client, in ts order.
+func (s mcpGraphStack) denialReasons(t *testing.T, client string) []*string {
+	t.Helper()
+	rows, err := s.pool.Query(context.Background(), `SELECT denial_reason FROM mcp_audit_ledger WHERE client_id = $1 ORDER BY ts`, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []*string
+	for rows.Next() {
+		var d *string
+		if err := rows.Scan(&d); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
 // seedGraph inserts one topic, two artifacts in different sources (with
 // distinctive titles that must never reach the wire), one person, and the edges
 // joining them. It returns the ids.
@@ -305,5 +324,9 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 	}
 	if o := s.outcomes(t, other); len(o) != 2 || o[0] != "unauthorized-toolset" || o[1] != "unauthorized-toolset" {
 		t.Fatalf("gate-2 ledger = %v", o)
+	}
+	// TP-05-06: the denial_reason column is non-null and carries the same closed token.
+	if d := s.denialReasons(t, other); len(d) != 2 || d[0] == nil || d[1] == nil || *d[0] != "unauthorized-toolset" || *d[1] != "unauthorized-toolset" {
+		t.Fatalf("gate-2 ledger denial_reason = %v, want two non-null unauthorized-toolset", d)
 	}
 }
