@@ -6,7 +6,7 @@
   "generatedAt": "2026-07-29T00:00:00Z",
   "workflowMode": "product-to-planning",
   "statusCeiling": "specs_hardened",
-  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-015 originate in spec.md section 7. SCN-109-P01 through SCN-109-P05 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to.",
+  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-P01 through SCN-109-P05 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to.",
   "scenarios": [
     {
       "id": "SCN-109-001",
@@ -127,11 +127,27 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-05",
       "status": "planned",
-      "traces": ["R-109-UX14", "R-109-UX7", "spec.md#10 Scope Minimization", "UC-109-005"],
+      "traces": ["R-109-UX14", "R-109-UX7", "spec.md#10 Scope Minimization", "UC-109-005", "F-109-SC05-A"],
       "expectedTests": [
         { "id": "TP-05-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-05-03", "category": "integration", "command": "./smackerel.sh test integration" }
-      ]
+        { "id": "TP-05-03", "category": "integration", "command": "./smackerel.sh test integration" },
+        { "id": "TP-05-05", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+      ],
+      "note": "Rewritten per F-109-SC05-A to the gate-4 case: a client holding graph-read that is remote-inference without the egress grant receives an isError tool result plus a challenge naming exactly mcp:egress-remote-inference. The earlier context-only-client reading is superseded and is now SCN-109-016 (Case A). Carriage (HTTP 200 plus header versus 403) is open question OQ-SC05-1."
+    },
+    {
+      "id": "SCN-109-016",
+      "title": "A toolset the credential does not hold is never revealed by a challenge",
+      "origin": "spec.md#7",
+      "plannedIn": "SCOPE-05",
+      "status": "planned",
+      "traces": ["R-109-UX12", "R-109-UX14", "UC-109-005", "spec.md#10", "F-109-SC05-A"],
+      "expectedTests": [
+        { "id": "TP-05-02", "category": "unit", "command": "./smackerel.sh test unit" },
+        { "id": "TP-05-06", "category": "integration", "command": "./smackerel.sh test integration" },
+        { "id": "TP-05-05", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+      ],
+      "note": "Case A: a context-only client calling a graph.* tool gets method-not-found with no challenge and no envelope, bytes identical to a nonexistent name; ledger outcome=unauthorized-toolset with denial_reason. Bytes, header and outcome are covered by existing passing tests; the denial_reason column assertion is not yet in any test and is owed via TP-05-06."
     },
     {
       "id": "SCN-109-011",
@@ -257,12 +273,12 @@
     }
   ],
   "coverage": {
-    "specScenarioCount": 15,
+    "specScenarioCount": 16,
     "planDerivedScenarioCount": 5,
-    "plannedScenarioCount": 18,
+    "plannedScenarioCount": 19,
     "deferredScenarioCount": 2,
-    "totalTestPlanRows": 38,
-    "totalTestDodItems": 38,
+    "totalTestPlanRows": 46,
+    "totalTestDodItems": 60,
     "parity": true
   }
 }

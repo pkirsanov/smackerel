@@ -14,7 +14,7 @@
 2. **Scope 02 — `context` toolset + discovery.** The first three real, service-backed tools, the D5 Tool Inventory as the sole source of exported wire names, plus readiness-filtered, deterministically-ordered, grant-varied `tools/list` (design §5). Proves the registry is explicit and the 19 `agent.All()` non-capabilities never appear.
 3. **Scope 03 — `memory-read` over the spec-095 Executor.** The `routing.Executor` seam (design §6), the `corpus` data-scope grant that resolves UX-F-001 (design §4), the SQL source-level egress filter boundary, egress-class enforcement gated **before** the read, honest degradation, and the §9B `resource_link` surface with its opaque-URI constraint. Carries the heaviest adversarial test load.
 4. **Scope 04 — `person-context` toolset.** Opt-in grant, no data scope. Exercises the foundation's opt-in path independently of the corpus.
-5. **Scope 05 — `graph-read` toolset.** Opt-in grant plus the scope-minimized step-up challenge (Case C), which only becomes observable once two opt-in toolsets coexist.
+5. **Scope 05 — `graph-read` toolset.** Opt-in grant plus the scope-minimized step-up challenge (Case C), which is the gate-4 egress denial only (`scope="mcp:egress-remote-inference"`) and only becomes observable once two opt-in toolsets coexist. A `context`-only client calling a `graph.*` tool is Case A (SCN-109-016), never a challenge.
 6. **Scope 06 — `hospitality-read` toolset. BLOCKED.** Registered with `Readiness.Available=false`; specified and testable as *honestly unavailable*, deliverable only after BUG-019-003 persists `artifacts.source_ref`.
 7. **Scope 07 — Documentation, Release, and Configuration.** Every `spec.md` §15 row, the `next` train targeting of §17, both feature-flag bundles, the release packet and its `features.md`, the capability ledger surface, and the `docs/Product-Principles.md` alignment note including the §16 honest-discrepancy items.
 
@@ -73,7 +73,7 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 | Scope 02 | `tools/list` is byte-identical across repeated calls at a pinned readiness state with a manifest large enough that randomized map iteration would reorder it (TP-02-02), and an ungranted name is byte-identical to a never-existing name (TP-02-04). Served names equal the `spec.md` D5 Tool Inventory by two-way set equality and are served in the inventory row order (TP-02-07), so the public wire contract is pinned before any corpus tool exists. No-existence-oracle is proven before any corpus tool exists. |
 | Scope 03 | A spy executor records **zero** `Retrieve` calls on an ungranted-egress denial (TP-03-05) — proving gate 4 precedes dispatch rather than post-filtering. Byte-level `content_raw` scan is clean and `smackerel_mcp_projection_raw_content_blocked_total == 0` (TP-03-08). Every emitted `resource_link` URI matches an R-109-RES2 template and carries no PII (TP-03-10) — the envelope leak a payload-only scan cannot see. |
 | Scope 04 | An opt-in toolset with **no** data scope authorizes correctly, isolating the §4 corpus term from the toolset term. |
-| Scope 05 | The step-up challenge names exactly one scope; a second opt-in toolset now exists, so a catalog leak would be observable (TP-05-03). |
+| Scope 05 | The gate-4 step-up challenge names exactly `mcp:egress-remote-inference` and no toolset or data-scope name (TP-05-03); a `context`-only client calling `graph.*` gets Case A method-not-found with no challenge, byte-identical to a nonexistent name (SCN-109-016, TP-05-06). A second opt-in toolset now exists, so a catalog leak would be observable. |
 | Scope 06 | Grant is recorded, tools are omitted, invocation is method-not-found, operator surface reports `capability-unavailable` with the BUG-019-003 reason, and **no** `external_ref` is emitted. Proves "never present-but-fake". |
 | Scope 07 | Flag-bundle parity: `mcpKnowledgeServer` default-ON in exactly one train (`next`) and default-OFF in every other; SST key has no fallback default. |
 
@@ -154,17 +154,17 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 
 | # | Scope | Surfaces | Depends On | Tests | Status |
 |---|---|---|---|---|---|
-| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | Not Started |
-| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | In Progress |
-| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | Not Started |
-| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | In Progress |
-| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 5 (2 unit, 1 integration, 2 e2e-api) | Not Started |
+| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | In Progress (13/14 DoD) |
+| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | In Progress (12/13 DoD) |
+| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | In Progress (17/18 DoD) |
+| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | In Progress (9/10 DoD) |
+| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 6 (2 unit, 2 integration, 2 e2e-api) | In Progress (9/11 DoD) |
 | 06 | `hospitality-read` Toolset (**BLOCKED**) | `internal/mcp/capability`, hospitality projection | 01, 02 | 4 (2 unit, 1 integration, 1 e2e-api) | **Blocked** |
 | 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | Not Started |
 
-Total Test Plan rows: **45** — each with a matching DoD item. Plus **14 standing regression DoD
+Total Test Plan rows: **46** — each with a matching DoD item. Plus **14 standing regression DoD
 items** (two per scope: scenario-specific regression coverage and the broader regression suite),
-for **59 test DoD items** in total. Every scope carries a persistent scenario-specific
+for **60 test DoD items** in total. Every scope carries a persistent scenario-specific
 **Regression E2E** row (`TP-01-08`, `TP-02-06`, `TP-03-09`, `TP-04-05`, `TP-05-05`, `TP-06-04`,
 `TP-07-06`) so each behavior this feature introduces stays protected after the scope closes.
 
@@ -289,7 +289,8 @@ And the client observes changes only by calling a tool
 | TP-01-04 | unit | `internal/mcp/projection` reflection test (**T4**) | Reflect over `projection.Artifact`: field set equals §9's closed list by **set equality in both directions**; no field is `map[string]any`/`json.RawMessage`/`any`/an embedded struct; no `content_raw`; no `external_ref`. Adversarial: fails when a field is *added*, which no sample-response test detects | `./smackerel.sh test unit` |
 | TP-01-05 | unit | `internal/mcp/refusal` vocabulary test (**T10**) | Table across the full `agent.Outcome` map including the `OutcomeInputSchemaViolation` → JSON-RPC-error carve-out; plus a mechanical scan asserting `"saved as an idea"` and every §9A.1 banned word appear on **no** MCP surface (SCN-109-008, SCN-109-009) | `./smackerel.sh test unit` |
 | TP-01-06 | integration | `internal/mcp/audit` against the ephemeral test stack | Every non-`authorized` disposition writes exactly one append-only row carrying a token from the closed seven; `egress_class` is a separate column never folded into `outcome`; no row lands in `agent_traces` (R-109-UX23) | `./smackerel.sh test integration` |
-| TP-01-07 | e2e-api | `/mcp` transport test on the ephemeral stack | A full `initialize` → `tools/call` session against the real listener emits **zero** server-initiated messages: no notification, no subscription event, | TP-01-08 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-002, SCN-109-008, SCN-109-009, SCN-109-011 and SCN-109-015 against the live stack: a no-`aud` bearer is still rejected, a credential-less post-`initialize` request is still rejected, the refusal vocabulary still contains only the closed seven with no banned word, and a full session still emits zero server-initiated messages. Fails if audience checking is loosened to a negative filter, if session state is ever consulted for authorization, or if a push/notification capability is advertised; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-01-07 | e2e-api | `/mcp` transport test on the ephemeral stack | A full `initialize` → `tools/call` session against the real listener emits **zero** server-initiated messages: no notification, no subscription event, | `./smackerel.sh test e2e` |
+| TP-01-08 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-002, SCN-109-008, SCN-109-009, SCN-109-011 and SCN-109-015 against the live stack: a no-`aud` bearer is still rejected, a credential-less post-`initialize` request is still rejected, the refusal vocabulary still contains only the closed seven with no banned word, and a full session still emits zero server-initiated messages. Fails if audience checking is loosened to a negative filter, if session state is ever consulted for authorization, or if a push/notification capability is advertised; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
@@ -397,7 +398,8 @@ And the response order equals the Tool Inventory row order
 | TP-02-02 | unit | `internal/mcp/authz` determinism test (**T2**) | Repeated `tools/list` calls with the same credential across distinct connections return **byte-identical** JSON. Adversarial fixture: a manifest large enough that Go's randomized map iteration reorders it, so any `range`-over-map implementation fails. Readiness is pinned (SCN-109-003) | `./smackerel.sh test unit` |
 | TP-02-03 | unit | `internal/mcp/capability` registry-isolation test | Set-difference assertion: none of the 7 `noop_*` tools and none of the 12 `internal/recommendation/tools/register.go` constant-success handlers appear in the MCP manifest, and the manifest is not derived from `agent.All()` (SCN-109-004) | `./smackerel.sh test unit` |
 | TP-02-04 | integration | `internal/mcp` against the ephemeral test stack | Client A (`context` only) invoking an unregistered name and invoking `totally.nonexistent` produce **byte-identical** method-not-found responses. Adversarial: the natural implementation returns a distinct "unauthorized" error, which passes a naive "A is denied" assertion and fails this one (R-109-UX12) | `./smackerel.sh test integration` |
-| TP-02-05 | integration | `internal/mcp` against the ephemeral test stack | `context.get_daily_brief` and `context.get_active_topics` return real synthesis/lifecycle output — not a constant — and | TP-02-06 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: repeated `tools/list` calls on distinct connections stay byte-identical for the same credential, and none of the 19 `agent.All()` non-capabilities ever appears in the served manifest. Fails if discovery regains a `range`-over-map ordering or if the manifest is ever re-derived from the general agent registry; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-02-05 | integration | `internal/mcp` against the ephemeral test stack | `context.get_daily_brief` and `context.get_active_topics` return real synthesis/lifecycle output — not a constant — and | `./smackerel.sh test integration` |
+| TP-02-06 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: repeated `tools/list` calls on distinct connections stay byte-identical for the same credential, and none of the 19 `agent.All()` non-capabilities ever appears in the served manifest. Fails if discovery regains a `range`-over-map ordering or if the manifest is ever re-derived from the general agent registry; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 | TP-02-07 | unit | `internal/mcp/capability` tool-name conformance test | The set of `Descriptor.ID` values equals the `spec.md` D5 Tool Inventory by **two-way set equality**; every name satisfies T1 (1–128 chars, `^[A-Za-z0-9_.-]+$`, unique, case-sensitive); and the manifest slice order equals the inventory row order (T2). Adversarial: registration of a well-formed name that is **absent from the inventory** must be refused — the natural implementation accepts any handler a developer registers, which passes a "names are well-formed" test and fails this one (SCN-109-P04) | `./smackerel.sh test unit` |
 
 ### Definition of Done
@@ -535,7 +537,8 @@ And no resources/list capability is advertised and no resource-listing method is
 | TP-03-05 | integration | `internal/mcp` against the ephemeral test stack (**T6a**) | Declared-`remote` client with no grant → `unauthorized-egress-class`, §9A.2 envelope, zero projections, `smackerel_mcp_tool_denied_total` increments, **and a spy executor records zero `Retrieve` calls** — proving gate 4 precedes dispatch rather than filtering results (SCN-109-005) | `./smackerel.sh test integration` |
 | TP-03-06 | integration | `internal/mcp` against the ephemeral test stack (**T6b**) | With the grant: the projection returns, exactly **one** `egress_class=remote-inference` ledger row is written, and `smackerel_mcp_remote_egress_total` equals the ledger row count (SCN-109-006, OF-4 step 3) | `./smackerel.sh test integration` |
 | TP-03-07 | e2e-api | `/mcp` on the ephemeral stack, real Postgres (**T7**) | Force a fallback: `retrieval_fell_back=true`, `retrieval_reason` non-empty, `isError=false`, `outcome=degraded-fallback`. Then force a routing error: `isError=true`, `outcome=execution-failed`, and the response is **not** an empty result set. Adversarial: "no results found" is the natural error rendering and passes a shape-only test (SCN-109-007, R-109-UX20; discharges F-095-E2E-LIVE for the MCP path only) | `./smackerel.sh test e2e` |
-| TP-03-08 | e2e-api | `/mcp` on the ephemeral stack (**T8**) | Byte-level `content_raw` scan across every enabled toolset under **both** egress classes; `smackerel_mcp_projection_raw_content_blocked_total == 0` (§2 Success Signal). | TP-03-09 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-001, SCN-109-003, SCN-109-005, SCN-109-006 and SCN-109-007 against the live stack: raw `content_raw` still never reaches the wire, an ungranted-egress client still gets zero executor dispatches, a corpus-scope denial still renders as Case A while staying granular in the ledger, and a fallback still renders `isError=false`/`degraded-fallback` rather than an empty result set. Fails if the projection type regains an open field, if egress gating moves after dispatch, or if the source predicate becomes a post-filter; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-03-08 | e2e-api | `/mcp` on the ephemeral stack (**T8**) | Byte-level `content_raw` scan across every enabled toolset under **both** egress classes; `smackerel_mcp_projection_raw_content_blocked_total == 0` (§2 Success Signal). | `./smackerel.sh test e2e` |
+| TP-03-09 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-001, SCN-109-003, SCN-109-005, SCN-109-006 and SCN-109-007 against the live stack: raw `content_raw` still never reaches the wire, an ungranted-egress client still gets zero executor dispatches, a corpus-scope denial still renders as Case A while staying granular in the ledger, and a fallback still renders `isError=false`/`degraded-fallback` rather than an empty result set. Fails if the projection type regains an open field, if egress gating moves after dispatch, or if the source predicate becomes a post-filter; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 | TP-03-10 | integration | `internal/mcp` against the ephemeral test stack | Seed an artifact whose title and extracted entities carry a rare person name and a rare email address, then scan **every** `resource_link` URI in the response: each matches one of the five R-109-RES2 templates, and neither marker — nor any external identifier — appears in any URI. Also asserts `initialize` advertises no resource-listing capability and `resources/list` is unserved (§9B.2). Adversarial: the natural implementation builds a "human-readable" slug from `title`, which passes a body-only `content_raw` scan (TP-03-04 / TP-03-08) and fails only this one, because the leak is in the envelope rather than the payload (SCN-109-P05) | `./smackerel.sh test integration` |
 
 ### Definition of Done
@@ -612,7 +615,8 @@ And no field in the response contains content_raw
 | TP-04-01 | unit | `internal/mcp/capability` manifest test | `person.get_context` declares `Toolset: person-context`, opt-in default, **empty** `RequiredData`, and all four annotation hints explicitly | `./smackerel.sh test unit` |
 | TP-04-02 | unit | `internal/mcp/authz` opt-in test | A credential without the `person-context` grant omits `person.*` from `tools/list`; invocation is method-not-found byte-identical to a never-existing name; the ledger row carries `unauthorized-toolset` | `./smackerel.sh test unit` |
 | TP-04-03 | integration | `internal/mcp` against the ephemeral test stack | A granted client receives real person/entity service output — varying with seeded data, not constant — with zero `content_raw` and only Projection Contract fields; one `authorized` ledger row is written | `./smackerel.sh test integration` |
-| TP-04-04 | e2e-api | `/mcp` on the ephemeral stack | End-to-end `initialize` → `tools/list` → `tools/call person.get_context` under `local-inference`; | TP-04-05 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: `person-context` stays opt-in (an ungranted client still sees Case A byte-identical to a nonexistent name), the response still carries only Projection Contract fields, and no `external_ref` is ever emitted. Fails if the toolset silently becomes default-on or if a parallel open payload type is introduced for person output; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-04-04 | e2e-api | `/mcp` on the ephemeral stack | End-to-end `initialize` → `tools/list` → `tools/call person.get_context` under `local-inference`: `tools/list` in D5 row order, the seeded person returned by id and by name, an unknown person and a selector-less call refused cleanly, a byte-level scan of every response finding no raw content and no `external_ref`, exactly one `authorized` ledger row per served call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_PersonContextFullSession_TP_04_04` (`tests/e2e/mcp/mcp_person_e2e_test.go`) | `./smackerel.sh test e2e` |
+| TP-04-05 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: `person-context` stays opt-in (an ungranted client still sees Case A byte-identical to a nonexistent name), the response still carries only Projection Contract fields, and no `external_ref` is ever emitted. Fails if the toolset silently becomes default-on or if a parallel open payload type is introduced for person output; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
@@ -631,19 +635,31 @@ And no field in the response contains content_raw
 
 ## Scope 05: `graph-read` Toolset + Scope-Minimized Step-Up Challenge
 
-**Status:** Not Started
+**Status:** In Progress (9/11 DoD; open: `TP-05-06` denial_reason assertion, broader E2E suite)
 **Depends On:** Scope 01 (the capability foundation), Scope 02, Scope 04
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, knowledge-graph domain service
 
 ### Use Cases (Gherkin)
 
-**SCN-109-010 — Scope challenges disclose only what is missing**
+**SCN-109-010 — Scope challenges disclose only what is missing** (gate-4 egress denial; F-109-SC05-A)
 
 ```gherkin
-Given a client authorized for "context" calls a graph-read tool
-When the authorizer denies the call
-Then the WWW-Authenticate challenge names only the missing graph-read scope
-And no other scope name appears in the response
+Given a client holding the graph-read toolset is remote-inference and has no egress grant
+When it calls graph.get_neighbors
+Then the result is a tool error with isError true carrying the structured envelope
+And the WWW-Authenticate challenge names exactly one scope, mcp:egress-remote-inference
+And no other registered scope name appears anywhere in the response
+```
+
+**SCN-109-016 — A toolset the credential does not hold is never revealed by a challenge** (Case A)
+
+```gherkin
+Given a client authorized for "context" only
+When it calls a graph.* tool
+Then the server returns method-not-found
+And the response carries no WWW-Authenticate challenge and no structured envelope
+And the response bytes are identical to those for a nonexistent tool name
+And the ledger records outcome unauthorized-toolset with a denial_reason
 ```
 
 **SCN-109-003 (graph-read slice) — graph tools appear only for a credential that holds the grant**
@@ -664,14 +680,25 @@ And each list is byte-identical across repeated calls with the same credential
   expose lifecycle rather than a flat snapshot. Consequently `graph.*` annotations declare
   `idempotent=false` across time — the same explicit-hint requirement that `SideEffectClass` cannot
   express.
-- **Step-up challenge (Case C).** Depends on Scope 04 so that at least two opt-in toolsets coexist:
-  with only one, a "names exactly one scope" assertion is trivially satisfied and cannot detect a
-  catalog leak. The challenge names **only** `scope="graph-read"` — never
-  `scope="context memory-read person-context graph-read …"`. The full catalog is never published in
-  any response.
-- **Case C applies only where the denial is legitimately visible to the client.** It must not apply
-  to Case A or Case B, where the correct response is method-not-found with **no challenge at all**.
-  Getting this backwards converts the challenge into an existence oracle.
+- **Step-up challenge (Case C) is the gate-4 egress denial only (F-109-SC05-A).** Depends on Scope 04
+  so that at least two opt-in toolsets coexist: with only one, a "names exactly one scope" assertion is
+  trivially satisfied and cannot detect a catalog leak. The challenge names **only**
+  `scope="mcp:egress-remote-inference"` (`authz.ScopeEgressRemoteGrant`), rendered by
+  `authz.StepUpChallenge` for an `EgressDenied` decision — never `graph-read`, `memory-read`,
+  `person-context`, `corpus` or `hospitality-read`, and never a catalogue. The full catalog is never
+  published in any response.
+- **A `context`-only client calling a `graph.*` tool is Case A, not Case C (SCN-109-016).** It fails
+  gate 2 and receives method-not-found with no challenge, no envelope and bytes identical to a
+  nonexistent name; the ledger row is `outcome=unauthorized-toolset` with `denial_reason`. A toolset
+  grant is never discoverable by challenge — it comes from the operator out of band, who learns the
+  reason from the ledger. Case C applies only where the denial is legitimately visible to the client
+  (toolset held, gate 2 passed). Getting this backwards converts the challenge into an existence oracle.
+- **Carriage (pending OQ-SC05-1).** The gate-4 denial is HTTP 200 with a JSON-RPC result `isError=true`
+  carrying the four-field envelope, plus `WWW-Authenticate: Bearer realm="smackerel-mcp",
+  error="insufficient_scope", scope="mcp:egress-remote-inference"`. Whether the MCP authorization
+  specification instead requires HTTP 403 is an open operator decision (`spec.md` OQ-SC05-1); the
+  current carriage stands until decided, and a change would require amending §9A.2/§12 and re-proving
+  TP-05-03/TP-05-05.
 - Resolve through the knowledge-graph domain service (P-SVC). No new search backend, no parallel
   index (Product Principle 5 — a new *view*, not a parallel store).
 
@@ -681,8 +708,10 @@ And each list is byte-identical across repeated calls with the same credential
 |---|---|---|---|---|
 | TP-05-01 | unit | `internal/mcp/capability` manifest test | Both `graph.*` descriptors declare `Toolset: graph-read`, opt-in, empty `RequiredData`, `idempotent=false`, and all four hints explicitly | `./smackerel.sh test unit` |
 | TP-05-02 | unit | `internal/mcp/authz` gate-order test | A gate-2/gate-3 denial returns **no** challenge and no envelope, while a gate-4 denial does. Adversarial: an implementation that emits a challenge on every denial passes a naive "challenge present" test and fails this one | `./smackerel.sh test unit` |
-| TP-05-03 | integration | `internal/mcp` against the ephemeral test stack | A `context`-only client denied on a legitimately-visible `graph-read` gate receives a `WWW-Authenticate` naming exactly one scope; a full-catalog scan asserts no other registered scope name (`memory-read`, `person-context`, `corpus`, `hospitality-read`) appears anywhere in the response bytes (SCN-109-010) | `./smackerel.sh test integration` |
-| TP-05-04 | e2e-api | `/mcp` on the ephemeral stack | A granted client's `graph.get_neighbors` returns real graph-service output carrying `lifecycle_state`; | TP-05-05 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-010 against the live stack: a step-up challenge still names exactly one scope and no other registered scope name appears anywhere in the response bytes, and gate-2/gate-3 denials still carry no challenge and no envelope. Fails if the challenge is ever broadened into a scope catalogue or emitted on every denial — either of which turns the challenge into a scope-enumeration oracle; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-05-03 | integration | `internal/mcp` against the ephemeral test stack | A client holding `graph-read` that declares remote inference without the egress grant, calling `graph.get_neighbors`, receives an `isError=true` result with the envelope and a `WWW-Authenticate` naming exactly `mcp:egress-remote-inference`; a byte scan of header plus body finds none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` (SCN-109-010). Implemented as `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (`tests/integration/mcp_graph_toolset_test.go`) | `./smackerel.sh test integration` |
+| TP-05-04 | e2e-api | `/mcp` on the ephemeral stack | A granted client's full session `initialize` → `tools/list` → `tools/call` on both graph tools: D5 row order, real graph-service output carrying `lifecycle_state`, byte-level scan with no `content_raw` and no leak, exactly one `authorized` ledger row per call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_GraphReadFullSession_TP_05_04` (`tests/e2e/mcp/mcp_graph_e2e_test.go`) | `./smackerel.sh test e2e` |
+| TP-05-05 | e2e-api | `/mcp` on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-003, SCN-109-010 and SCN-109-016 against the live stack: `graph-read` stays opt-in (neither `context` alone nor any other toolset plus the corpus data scope exposes `graph.*`); a gate-4 challenge still names exactly `mcp:egress-remote-inference` and no registered scope name appears anywhere in the response bytes; gate-2/gate-3 denials still carry no challenge and no envelope and are byte-identical to a nonexistent name. Fails if the challenge is ever broadened into a scope catalogue, emitted on every denial, or made to imply a `graph-read` grant — each turns the challenge into a scope-enumeration oracle; also proves the broader e2e suite shows no green→red drift from this scope. Implemented as `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` | `./smackerel.sh test e2e` |
+| TP-05-06 | integration | `internal/mcp` against the ephemeral test stack | **SCN-109-016 (Case A).** A `context`-only client calling `graph.get_neighbors` gets method-not-found (`-32601`) with no `WWW-Authenticate` and no envelope, bytes identical to a nonexistent tool name, and the `mcp_audit_ledger` row has `outcome=unauthorized-toolset` **and** a non-null `denial_reason` of the same closed token. Covered today by the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (bytes, header, outcome) and by `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02` / `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`; **no existing test asserts the `denial_reason` column** (the ledger helpers select `outcome` only), so that assertion is owed by `bubbles.implement`/`bubbles.test` | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -690,10 +719,11 @@ And each list is byte-identical across repeated calls with the same credential
 - [x] Case C is reachable **only** for gate-4 denials; gates 2 and 3 return method-not-found with no challenge and no envelope
 - [x] `TP-05-01` unit test passes — descriptor shape and explicit hints correct
 - [x] `TP-05-02` unit test passes — challenge emitted only at gate 4
-- [x] `TP-05-03` integration test passes — challenge names exactly one scope; no other scope name anywhere in the response
+- [x] `TP-05-03` integration test passes — gate-4 challenge names exactly `mcp:egress-remote-inference`; none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` appears anywhere in the response
 - [x] `TP-05-04` e2e-api test passes — real graph output with `lifecycle_state`, clean byte scan, one `authorized` row
-- [x] `TP-05-05` regression e2e-api test passes — scope-minimized challenge and gate-4-only challenge emission are permanently protected against becoming a scope-enumeration oracle
+- [x] `TP-05-05` regression e2e-api test passes — the gate-4-only, single-scope challenge and the Case A no-challenge denial are permanently protected against becoming a scope-enumeration oracle; no `graph-read` grant is implied by any response
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-05-05`, `./smackerel.sh test e2e`)
+- [ ] `TP-05-06` integration test passes — SCN-109-016 Case A: method-not-found, no challenge, no envelope, bytes identical to a nonexistent name, ledger `outcome=unauthorized-toolset` with `denial_reason` asserted (the `denial_reason` assertion is not yet in any test)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 
@@ -753,7 +783,8 @@ And no fabricated external reference is emitted
 |---|---|---|---|---|
 | TP-06-01 | unit | `internal/mcp/capability` readiness test (**T9a**) | The descriptor is registered with `Readiness.Available=false` and a **non-empty** `Reason` naming BUG-019-003; the manifest-registration check rejects an unavailable descriptor carrying an empty reason | `./smackerel.sh test unit` |
 | TP-06-02 | unit | `internal/mcp/authz` discovery test (**T9b**) | With the grant recorded, `tools/list` omits `hospitality.*` and invocation returns method-not-found byte-identical to a never-existing name. Adversarial: "present but returning an error" is the easy implementation and violates §12's never-present-but-fake rule (SCN-109-012) | `./smackerel.sh test unit` |
-| TP-06-03 | integration | `internal/mcp` against the ephemeral test stack | Granting the toolset records the grant (`absent → granted`) **and** the operator surface reports `capability-unavailable` through the four-field envelope with the BUG-019-003 reason and a `docs/` reference; | TP-06-04 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-012 against the live stack: `hospitality.*` stays omitted from `tools/list` even for a granted client, invocation stays method-not-found byte-identical to a never-existing name, and **no** `external_ref` appears on any MCP response. Fails the moment the toolset is quietly flipped to present-but-erroring, or a synthesized external reference is emitted before BUG-019-003 persists `artifacts.source_ref`; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-06-03 | integration | `internal/mcp` against the ephemeral test stack | Granting the toolset records the grant (`absent → granted`) **and** the operator surface reports `capability-unavailable` through the four-field envelope with the BUG-019-003 reason and a `docs/` reference; | `./smackerel.sh test integration` |
+| TP-06-04 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-012 against the live stack: `hospitality.*` stays omitted from `tools/list` even for a granted client, invocation stays method-not-found byte-identical to a never-existing name, and **no** `external_ref` appears on any MCP response. Fails the moment the toolset is quietly flipped to present-but-erroring, or a synthesized external reference is emitted before BUG-019-003 persists `artifacts.source_ref`; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
