@@ -370,12 +370,17 @@ stable external reference per artifact, and `artifacts.source_ref` is never pers
 - **Postconditions:** Client can distinguish "best path" from "degraded path" without
   guessing.
 
-### UC-109-005 — Refuse an unauthorized toolset with a targeted challenge
+### UC-109-005 — Refuse an unauthorized call without disclosing what exists
 - **Actor:** MCP Client
-- **Main flow:** Client calls a tool outside its grants → authorizer denies → server
-  responds with a targeted `WWW-Authenticate` challenge naming **only** the missing
-  scope.
-- **Postconditions:** The full scope catalog is never disclosed (Scope Minimization).
+- **Main flow:** Client calls a tool whose toolset or data scope its credential does not
+  hold → server returns method-not-found, no challenge, no envelope, identical to a
+  nonexistent name (Case A; SCN-109-016). Only when the client holds the toolset and is
+  `remote-inference` without the egress grant does the server respond with a tool error
+  plus a `WWW-Authenticate` challenge naming **only** `mcp:egress-remote-inference`
+  (Case C; SCN-109-010).
+- **Postconditions:** The full scope catalog is never disclosed, and no toolset or data
+  scope is discoverable by challenge (Scope Minimization). Toolset and data-scope grants
+  are obtained from the operator out of band.
 
 ### UC-109-006 — Propose a memory write (deferred toolset, specified now)
 - **Actor:** MCP Client with `memory-write`
@@ -474,10 +479,18 @@ Scenario: SCN-109-009 — Protocol errors and tool errors are distinguished
   Then the server returns a result with isError true, not a JSON-RPC error
 
 Scenario: SCN-109-010 — Scope challenges disclose only what is missing
-  Given a client authorized for "context" calls a graph-read tool
-  When the authorizer denies the call
-  Then the WWW-Authenticate challenge names only the missing graph-read scope
-  And no other scope name appears in the response
+  Given a client holding the graph-read toolset is remote-inference and has no egress grant
+  When it calls graph.get_neighbors
+  Then the result is a tool error with isError true carrying the structured envelope
+  And the WWW-Authenticate challenge names exactly one scope, mcp:egress-remote-inference
+  And no other registered scope name appears anywhere in the response
+
+Scenario: SCN-109-016 — A toolset the credential does not hold is never revealed by a challenge
+  Given a client authorized for "context" only
+  When it calls a graph.* tool
+  Then the server returns method-not-found
+  And the response carries no WWW-Authenticate challenge and no structured envelope
+  And the response bytes are identical to those for a nonexistent tool name
 
 Scenario: SCN-109-011 — Sessions are never used for authentication
   Given a client completes initialize successfully
@@ -912,10 +925,12 @@ P-AUTHZ, §10, and §12; this section pins the observable behavior.
 **Case C — Scope step-up challenge.**
 
 - **R-109-UX14 — Targeted challenge only.** A denial that is legitimately visible to the
-  client returns `WWW-Authenticate` naming **only** the missing scope —
-  `scope="graph-read"`, never `scope="context memory-read person-context graph-read …"`.
-  The full scope catalog is never published in any response (§10 Scope Minimization,
-  SCN-109-005, SCN-109-010).
+  client returns `WWW-Authenticate` naming **only** the missing scope. The only current
+  Case C instance is the gate-4 egress denial: `scope="mcp:egress-remote-inference"`,
+  never a list of scope names. Toolset and data-scope names (`graph-read`, `memory-read`,
+  `person-context`, `corpus`, `hospitality-read`) never appear in a challenge. The full
+  scope catalog is never published in any response (§10 Scope Minimization, SCN-109-005,
+  SCN-109-010, SCN-109-016).
 - The challenge is the client's step-up affordance: it tells the client exactly one thing
   to ask the operator for. Any additional scope name in the response is a violation.
 - Case C never applies to Case A or Case B, where the correct response is
@@ -1170,15 +1185,33 @@ effective_tools = tools(granted_toolsets)
 `smackerel-core` listener. Sessions are never used for authentication.
 
 **Scope minimization.** The initial scope set is minimal (`context` + `memory-read`).
-Additional scopes are obtained by targeted step-up: a denial returns a
-`WWW-Authenticate` challenge naming **only** the missing scope. The full scope catalog is
-never published in a response.
+A step-up challenge exists for exactly one denial: the gate-4 egress scope
+(`mcp:egress-remote-inference`), returned to a client that already holds the toolset and is
+`remote-inference` without the grant. The challenge names only that scope. Toolset grants
+and data-scope grants (`corpus`, etc.) are operator-granted out of band and are never
+discoverable by challenge: a credential lacking the toolset or data scope gets
+method-not-found with no challenge, indistinguishable from a nonexistent name (SCN-109-016,
+R-109-UX12). The full scope catalog is never published in a response.
 
 **Egress enforcement.** Each `MCPClient` carries an operator-declared
 `inference_locality`. `remote-inference` is denied unless an explicit per-client grant
 exists; when granted, every invocation writes a remote-egress audit row. Smackerel cannot
 verify the declaration (D1) — the model is administrative and auditable by design, and
 all documentation MUST say so rather than implying technical enforcement.
+
+---
+
+### Open Question OQ-SC05-1 — Carriage of the gate-4 scope denial (operator decision)
+
+The gate-4 egress denial is currently carried as HTTP 200 with a JSON-RPC result
+`isError: true` (the structured envelope) plus a `WWW-Authenticate: Bearer
+error="insufficient_scope", scope="mcp:egress-remote-inference"` header. The alternative is
+an HTTP 403 `insufficient_scope` response. Which one the MCP authorization specification
+requires for a scope-deficient tool call is not stated anywhere in this repository, and this
+spec does not assert it. **Owner of the decision: the operator.** Until decided, the
+current carriage stands. Trade-off for the decision: 403 would drop the envelope body on a
+403-only client path and require amending §9A.2 and §12. No scenario wording depends on
+the answer beyond "the challenge header names exactly one scope".
 
 ---
 
