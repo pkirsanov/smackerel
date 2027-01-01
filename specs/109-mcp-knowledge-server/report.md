@@ -956,3 +956,410 @@ go test: 517 PASS lines, 33 SKIP, 0 "--- FAIL"; all tests/e2e packages ok
 Attribution of the run's only failure: `FAIL: nested E2E did not start exactly one Go runner container` (log line 34) is the BUG-031-009 nested-runner failure already in the baseline above; the "Services did not become healthy within 8s" line is the expected negative path of the stopped-postgres test, followed by `PASS: SCN-002-BUG-002-001`. No spec-109-caused failure. The /digest 'never_run' and TestSynthesisAPI_* failures from the earlier baseline did not recur in this run. CLI exit was 1 from the BUG-031-009 lane only.
 
 DoD disposition: TP-05-04, TP-05-05 and the scenario-specific regression item are ticked on the passes above. "Broader E2E regression suite passes" stays `[ ]`: `./smackerel.sh test e2e` still exits non-zero on the pre-existing BUG-031-009 failure (and R-021/R-022 on integration).
+
+## Evidence supplements (2027-01-01, bubbles.implement): items whose raw output was not yet recorded
+
+### SCOPE-02 discovery path reads only the per-request credential (grep + test)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `grep -nEi 'session|cache|sync|conn|initialize' internal/mcp/authz/authz.go` (the last five lines of the block are one ad hoc host-toolchain run of TestDiscoveryPath_ReadsOnlyThePerRequestCredential, not a repo lane)
+
+```
+$ sed -n 262,330p internal/mcp/authz/authz.go | grep -nEi "session|cache|sync\.|conn|global|os\.Getenv|http\.Request|context\.Value" ; echo "grep exit=$?"
+10:// its arguments — no session, no connection, no cache.
+grep exit=0 (1 = no match)
+$ grep -nEi "session|cache|sync\.Map|sync\.Mutex|initialize" internal/mcp/authz/authz.go | grep -v "^.*//"
+grep exit=1
+$ go test -count=1 -run TestDiscoveryPath_ReadsOnlyThePerRequestCredential -v ./internal/mcp/authz
+=== RUN   TestDiscoveryPath_ReadsOnlyThePerRequestCredential
+--- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.418s
+```
+The single match of the first grep is the doc comment that states the absence (line 10 of the range, "no session, no connection, no cache"); the second grep over non-comment lines has no match.
+
+### SCOPE-03 docs-visible statement for Scope 07 (spec 095 first live consumer)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `grep -n "first live consumer" docs/Architecture.md`
+
+```
+$ grep -n "first live consumer" docs/Architecture.md
+98:**Spec 095 exposure.** MCP is spec 095's **first live consumer**: `smackerel_recall` is served by the spec-095 `routing.Executor`. F-095-E2E-LIVE is discharged for the MCP path only, and no document claims spec 095 is generally proven live.
+grep exit=0
+```
+
+## SCOPE-05 closure and SCOPE-07 execution evidence (2027-01-01, bubbles.implement)
+
+All lanes below ran through `./smackerel.sh remote-run` on the shared build host (no stack was started on the Air); the wrapper reported the live stack unchanged and healthy after each run. The remote snapshot is the working tree at launch time (uncommitted edits included).
+
+### TP-05-06 integration, remote host (gate-2 ledger rows carry denial_reason)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh remote-run test integration   (snapshot 7087c20c)`
+
+```
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=7087c20c575cb77bcb438a40bc1fc56ed0e93f7c live=smackerel-home-lab
+remote-run: args=test integration
+== remote-run: preflight (disposable test stack) ==
+config-validate: /root/smackerel-dev/main-ops/config/generated/test.env.tmp.2996609 OK
+preflight OK: project=smackerel-test ports: 45001 45002 47001 47002 47003 47004 47005 47006
+== remote-run: ./smackerel.sh test integration ==
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (4.52s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.02s)
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+--- PASS: TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03 (0.01s)
+pass=2099 fail=2 skip=21   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
+live stack unchanged and healthy
+remote-run exit of CLI: 1   (lane exit from the two pre-existing failures above)
+```
+The change: `tests/integration/mcp_graph_toolset_test.go` gained `denialReasons()` (selects `denial_reason` into `*string`, so NULL is visible) and, in the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03`, asserts both ledger rows carry a NON-NULL `denial_reason` equal to `unauthorized-toolset`. `internal/mcp/transport/transport.go:296-297` sets `DenialReason: dec.Token` on the `authz.MethodNotFound` path (read from source; unit assertions at `transport_test.go:327`, `person_test.go:56`, `memory_test.go:114`). No RED run: the behaviour pre-existed, so the gap was test coverage; the assertion fails on NULL or on a different token by construction. Both failures above are the pre-existing baseline failures recorded earlier in this report.
+
+### TP-07-04 integration, remote host (documented-delivered == served, two-way)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh remote-run test integration   (snapshot 07b28f1e)`
+
+```
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=07b28f1efca7b61c4d97e97cf205d0904a618bec live=smackerel-home-lab
+remote-run: args=test integration
+preflight OK: project=smackerel-test ports: 45001 45002 47001 47002 47003 47004 47005 47006
+== remote-run: ./smackerel.sh test integration ==
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (3.73s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+--- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.02s)
+pass=2100 fail=2 skip=21   (counted from the log; +1 over the TP-05-06 run = TP-07-04)
+live stack unchanged and healthy
+```
+`tests/integration/mcp_docs_registry_test.go` builds the manifest from the production adapters (context, memory-read, person-context, graph-read), mints a credential holding every toolset name including `hospitality-read` and `memory-write` plus `mcp:data-corpus`, reads `tools/list` and `smackerel_server_context`, and compares with `internal/docs/mcpdocs.Parse(docs/API.md)` by two-way set equality. It refuses an empty served set.
+
+### TP-07-05 and TP-07-06 e2e-api on the live stack + broader e2e suite, remote host
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)`
+
+```
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
+remote-run: args=test e2e
+=== BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
+Observed Go E2E runner container: 46d0320b2c8f
+Observed nested runner log marker: === RUN   TestDrive
+Interrupting nested Dockerized E2E runner pid 712799
+Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
+PASS: BUG-031-009-SCN-001
+PASS: BUG-031-009-SCN-002
+PASS: BUG-031-004 timeout process cleanup regression
+  Shell E2E Test Results
+=========================================
+  PASS: test_timeout_process_cleanup.sh
+
+  Total:  40
+  Passed: 40
+  Failed: 0
+  Skipped: 0
+=========================================
+
+2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
+2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
+2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
+2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
+2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
+2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
+2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
+2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
+2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
+2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
+    spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
+--- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
+PASS
+ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
+=== RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
+--- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
+pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
+=== RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
+```
+Every shell test passed (Total 40, Passed 40, Failed 0) including `test_timeout_process_cleanup.sh`, the only failure of the previous closure run (BUG-031-009, next section). No `--- FAIL` line in the Go packages. The lane exited 0.
+
+### BUG-031-009 root cause and fix (tests/e2e/test_timeout_process_cleanup.sh)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55`
+
+```
+$ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
+10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
+$ git log -1 --format="%h %s" e2e8cf55
+e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
+# BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
+=== BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
+Nested E2E runner (pid 3660690) exited before starting a Go runner container
+FAIL: nested E2E did not start exactly one Go runner container
+# AFTER the fix (this run, e2e2.log lines 32-39):
+=== BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
+Observed Go E2E runner container: 46d0320b2c8f
+Observed nested runner log marker: === RUN   TestDrive
+Interrupting nested Dockerized E2E runner pid 712799
+Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
+PASS: BUG-031-009-SCN-001
+PASS: BUG-031-009-SCN-002
+PASS: BUG-031-004 timeout process cleanup regression
+```
+Root cause from facts: the test waited for a runner container with `--filter ancestor=golang:1.25.10-bookworm`, but commit e2e8cf55 (R-DIR-07) moved the single Go tooling image constant in `smackerel.sh` to `golang:1.26.9-bookworm`, so no container could ever match; the nested run then finished its Drive tests unobserved and the fast-fail branch reported "exited before starting a Go runner container". Fix (test only): the test now READS `SMACKEREL_GO_TOOLING_IMAGE` from `smackerel.sh` (hard failure when unreadable, no fallback) for the ancestor filter and for the canary image. No assertion was weakened or skipped: exactly one runner container is still required, it must be reaped before teardown, and the nonmatching canary must survive. Product code (the reaper is label-based) is unchanged. The BUG-031-009 packet (status `done`) is not edited; its `bug.md` step 2 still names the old tag as history.
+
+### Unit lane (official), Build Quality Gate, config generate
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh remote-run test unit ; remote-run check ; remote-run lint ; remote-run format --check ; ./smackerel.sh config generate`
+
+```
+# first unit run FAILED honestly: TestDocFreshness_AllInternalPackagesDocumented: "46 packages on disk, 1 undocumented: docs" (the new internal/docs package);
+# fixed by adding the internal/docs row to docs/Development.md; re-run:
+ok  	github.com/smackerel/smackerel/cmd/core	0.640s
+ok  	github.com/smackerel/smackerel/internal/config	13.912s
+ok  	github.com/smackerel/smackerel/internal/docfreshness	0.004s
+ok  	github.com/smackerel/smackerel/internal/docs	(cached)
+ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	(cached)
+[go-unit] go test ./... finished OK
++ echo '[go-unit] go test ./... finished OK'
+720 passed, 1 skipped, 2 deselected in 7.83s
+[py-unit] pytest ml/tests finished OK
++ echo '[py-unit] pytest ml/tests finished OK'
+[test unit] shell unit tests in tests/unit/cli/ finished OK
+[test unit] shell unit tests in tests/unit/web/ finished OK
+[test unit] shell unit tests in tests/unit/docs/ finished OK
+unit: ok lines=161 FAIL lines=0
+  type: 'test'
+# check (remote):
+config-validate: /root/smackerel-dev/main-ops/config/generated/dev.env.tmp.3656770 OK
+Config is in sync with SST
+env_file drift guard: OK
+scenario-lint: OK
+== remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+# lint (remote): Web validation passed ; == remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+# format --check (remote): 78 files already formatted ; == remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+# ./smackerel.sh config generate (Air), warnings=0:
+config-validate: /Users/philippekirsanov/Projects/smackerel/config/generated/dev.env.tmp.82648 OK
+Generated /Users/philippekirsanov/Projects/smackerel/config/generated/dev.env
+Generated /Users/philippekirsanov/Projects/smackerel/config/generated/nats.conf
+Generated /Users/philippekirsanov/Projects/smackerel/config/generated/prometheus.yml
+Generated /Users/philippekirsanov/Projects/smackerel/internal/experience/catalog.gen.json
+```
+
+### Scope 07 unit tests, verbose, with RED mutation proof
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `host toolchain, ad hoc and NOT a repo lane (the repo-lane run of the same tests is the last section of this report): go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...`
+
+```
+=== RUN   TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
+=== RUN   TestMCPKnowledgeServerFlag_Adversarial_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_Adversarial_TP_07_01 (0.00s)
+=== RUN   TestMCPSST_LiveFiles
+--- PASS: TestMCPSST_LiveFiles (0.02s)
+=== RUN   TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/config	0.555s
+=== RUN   TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05
+--- PASS: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
+=== RUN   TestResolveMCPSettings_FailLoudNoDefault
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+=== RUN   TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP
+--- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/cmd/core	0.494s
+=== RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
+--- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
+=== RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
+--- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
+=== RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
+--- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
+=== RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
+--- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
+=== RUN   TestMCPDocs_Adversarial_TP_07_03
+--- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/docs	0.348s
+=== RUN   TestParse_RealAPIDoc
+--- PASS: TestParse_RealAPIDoc (0.00s)
+=== RUN   TestParse_Adversarial
+--- PASS: TestParse_Adversarial (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+# RED (adversarial mutation: config/feature-flags.next.yaml mcpKnowledgeServer flipped true -> false, then restored byte-for-byte):
+--- FAIL: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
+    mcp_flag_bundle_contract_test.go:98: real config violates the spec 109 flag contract: "mcpKnowledgeServer" must be default-ON in exactly one train ("next"); ON in []
+FAIL	github.com/smackerel/smackerel/internal/config	0.304s
+2027/01/01 21:54:36 INFO mcp knowledge server not mounted env_var=SMACKEREL_MCP_KNOWLEDGE_SERVER enabled=false
+--- FAIL: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
+    wiring_mcp_flag_bundle_test.go:68: train next (mcpKnowledgeServer=false): /mcp = 404, want 200; body=404 page not found
+```
+
+### Scope 07 documentation anchors (grep -nF per §15 row)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go`
+
+```
+docs/smackerel.md            §17.1 confidence-signal tie                        -> 2495:| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an exter
+docs/smackerel.md            §17.1 names the StrategySelection fields           -> 2495:| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an exter
+docs/smackerel.md            §17.2 MCP boundary                                 -> 2631:#### MCP boundary (spec 109)
+docs/smackerel.md            §17.2 D2 rationale                                 -> 2635:- **D2, injection containment.** Everywhere else, "content is data, not instructions" is enforced by Smackerel's own system prompt, which wraps r
+docs/smackerel.md            §17.2 D3 rule                                      -> 2636:- **D3, no token passthrough.** MCP owns its credential. `/mcp` accepts only a token issued for the MCP audience (`mcp.audience`, verified by pos
+docs/smackerel.md            §21 MCP row                                        -> 2975:| MCP server (read surface for external agents) | ✅ read-only, local-inference default, no raw content | ✅ | not assessed | not assessed | not as
+docs/smackerel.md            §21 parity record                                  -> 2977:**MCP row (spec 109).** Fabric.so already ships MCP (§21.1), so Smackerel's MCP server is a **parity** move. The differentiation is D1 plus D2: l
+docs/smackerel.md            §22 sibling capability                             -> 3065:**Sibling integration capability: MCP (spec 109).** The MCP knowledge server is **not** a connector and is not counted in the inventory above. Co
+docs/API.md                  API /mcp section                                   -> 492:## MCP Knowledge Server (`/mcp`, spec 109)
+docs/API.md                  API availability section                           -> 546:### MCP toolset availability
+docs/API.md                  API projection contract                            -> 522:### Projection Contract
+docs/API.md                  API failure table                                  -> 528:### Failure semantics
+docs/API.md                  API scope challenge                                -> 542:### Scope-challenge behavior
+docs/Operations.md           Operations MCP runbook                             -> 5825:## MCP Knowledge Server Operations (Spec 109)
+docs/Operations.md           Operations ledger reading                          -> 5847:Every `/mcp` invocation appends one row to `mcp_audit_ledger` (append-only). Columns: `ts`, `client_id`, `toolset`, `tool`, `outcome`, `egress_cl
+docs/Architecture.md         Architecture placement                             -> 84:## MCP Capability Layer (spec 109)
+docs/Architecture.md         Architecture records the spec 095 exposure         -> 98:**Spec 095 exposure.** MCP is spec 095's **first live consumer**: `smackerel_recall` is served by the spec-095 `routing.Executor`. F-095-E2E-LIVE i
+docs/INVESTOR_OVERVIEW.md    investor local-first narrative                     -> 231:**MCP (spec 109).** Smackerel now ships a read-only Model Context Protocol server, so an assistant the operator already trusts can read the knowle
+docs/Product-Principles.md   alignment note                                     -> 221:## Spec 109 (MCP Knowledge Server) — Principle Alignment
+docs/Product-Principles.md   alignment cites P8                                 -> 232:| **Principle 8 — Trust Through Transparency** | Every projection carries retrieval provenance and a `trace_token`; no capability is advertised th
+docs/Product-Principles.md   alignment cites P11                                -> 234:| **Principle 11 — Local-First Data Ownership** | Local inference is the default egress class; remote inference is an explicit, per-client, audite
+docs/releases/next/features.md release packet entry                               -> 125:### MCP Knowledge Server (spec 109): delivery state
+docs/releases/next/features.md release packet flag name                           -> 131:| Feature flag | `mcpKnowledgeServer` (`config/feature-flags.next.yaml`: `true`; `config/feature-flags.mvp.yaml`: `false`) |
+docs/API.md                  x                                                  -> 546:### MCP toolset availability
+# flag bundles and release-train record
+$ grep -n "mcpKnowledgeServer" config/feature-flags.next.yaml config/feature-flags.mvp.yaml
+config/feature-flags.next.yaml:24:  mcpKnowledgeServer: true
+config/feature-flags.mvp.yaml:16:  mcpKnowledgeServer: false
+config/feature-flags.mvp.yaml:30:  mcpKnowledgeServer:
+$ grep -n "Spec 109" config/release-trains.yaml
+32:  # Spec 109 (MCP knowledge server) targets this train: specs/109-mcp-knowledge-server/
+$ grep -n "releaseTrain\|flagsIntroduced" -A2 specs/109-mcp-knowledge-server/state.json | head -6
+8:  "releaseTrain": "next",
+9:  "flagsIntroduced": [
+10-    "mcpKnowledgeServer"
+11-  ],
+--
+509:      "summary": "GAP-CLOSURE RUN. Two verified gaps closed, additively. GAP 1 - NO MCP TOOL NAMES EXISTED. The packet named toolsets (context, me
+```
+
+### Scope 07 verification greps: Principle 11, enforcement block, spec.md section 16
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `grep` over docs/Product-Principles.md, .github/instructions/product-principles.instructions.md and specs/109-mcp-knowledge-server/spec.md (section 16 rows 1412-1450)
+
+```
+$ grep -n "^## Principle 11\|Status\*\*: Ratified 2026-07-29\|^## Surfacing Process\|^## Principle 10" docs/Product-Principles.md
+166:## Principle 10 — QF Companion Boundary (NON-NEGOTIABLE Cross-Product Surface)
+185:## Principle 11 — Local-First Data Ownership
+187:**Status**: Ratified 2026-07-29 (owner-delegated; recorded via spec 109 §18 decision 7)
+240:## Surfacing Process (How This File Got Built)
+$ grep -n "^### Principle 11" .github/instructions/product-principles.instructions.md
+189:### Principle 11 — Local-First Data Ownership
+$ grep -rniE "verified local|verifies local|enforces local|guaranteed local|locally verified|attests? local|guarantees local" internal/ ml/ web/ docs/ (excluding docs/archive)
+(no output)
+$ sed -n "/^### Principle 11/,/^### Principle 12\|^## /p" .github/instructions/product-principles.instructions.md | grep -n "BLOCKING\|grep -" 
+6:# 1. FALSE-CLAIM DEFECT — copy asserting VERIFIED/ENFORCED client-side locality (BLOCKING).
+9:grep -rniE 'verified local|verifies local|enforces local|guaranteed local|locally verified|attests? local|guarantees local' internal/ ml/ web/ docs/
+11:# 2. CLOUD/REMOTE PROCESSING DEFAULT in the SST config (BLOCKING).
+14:grep -rniE '^[[:space:]]*(provider|routing|inference_mode)[[:space:]]*:[[:space:]]*["'"'"']?(cloud|remote|openai|anthropic)' config/*.yaml
+16:# 3. REMOTE-EGRESS GRANT WITHOUT AN AUDIT RECORD (BLOCKING).
+21:# 4. EXIT GATED BEHIND AN ENTITLEMENT (BLOCKING) — export/delete/purge must stay unconditional.
+28:| Copy MUST NOT claim Smackerel verifies, enforces, guarantees, or attests client-side inference locality; the only permitted claim shape is *"Smackerel never sends your knowledge anywhere; a clien
+29:| Cloud/remote processing MUST NOT be the shipped default in the SST config or in code; local inference is the default and cloud is an opt-in helper | BLOCKING (enforced via grep in PR review + pre
+30:| Any capability that lets an authorized external client read the corpus MUST default to local inference; remote inference MUST be an explicit, per-client, audited operator grant — never global, ne
+31:| Every remote-egress path MUST emit an audit record naming the granted client | BLOCKING (enforced via grep in PR review + pre-push) |
+32:| Corpus export, relocation, and deletion MUST remain unconditional; accumulated value MUST NOT become a switching barrier | BLOCKING (enforced via grep in PR review + pre-push) |
+33:| A feature that requires a hosted service for core function MUST be rejected | BLOCKING (enforced via grep in PR review + pre-push) |
+45:- [x] This file's "Status: advisory until ratified" markers are removed and replaced with "BLOCKING"
+47:(Ratified 2026-06-03 by owner.) This file is now BLOCKING; the constitution remains the sole NON-NEGOTIABLE engineering authority on its own track.
+$ grep -n "until it lands, this spec continues to cite only the ten" specs/109-mcp-knowledge-server/spec.md; echo "exit=$?"
+exit=1 (1 = sentence absent)
+$ grep -n "P11\|Principle 11\|Constitution C1\|engineering-track" specs/109-mcp-knowledge-server/spec.md | sed -n "1,12p"
+14:| **P11 — Local-First Data Ownership** | The product-track carrier of the local-first claim, and the principle D1 and D2 exist to satisfy. Local inference is the default egress class for this exter
+20:**Constitution C1 (Local-First)**, `docs/smackerel.md` §21.4 (UVP), and
+29:**Two tracks, not one carrier.** **Principle 11** is the product-track carrier of the
+30:local-first claim; **Constitution C1** remains in force as the **engineering-track**
+```
+
+### Scope 07 unit tests through the repo lane, verbose (./smackerel.sh remote-run test unit --go --go-run ... -v)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh remote-run test unit --go --go-run 'MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_' -v`
+
+```
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=unit snapshot=f0296855bfcb2b97bf82739768e0cb7e8ad65190 live=smackerel-home-lab
+remote-run: args=test unit --go --go-run MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_ -v
+== remote-run: ./smackerel.sh test unit --go --go-run MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_ -v ==
++ [[ -z MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_ ]]
++ go_run_selector='MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_'
++ [[ -n MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_ ]]
+[go-unit] applying -run selector: MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_
++ echo '[go-unit] applying -run selector: MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_'
++ go test -v -run 'MCPKnowledgeServerFlag|TestMCPSST|TP_07_05|TestResolveMCPSettings|TestMountMCP|TestMCPDocs|TestParse_' -count=1 ./...
+=== RUN   TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05
+--- PASS: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
+=== RUN   TestResolveMCPSettings_FailLoudNoDefault
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+=== RUN   TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP
+--- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+ok  	github.com/smackerel/smackerel/cmd/core	0.148s
+=== RUN   TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
+=== RUN   TestMCPKnowledgeServerFlag_Adversarial_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_Adversarial_TP_07_01 (0.00s)
+=== RUN   TestMCPSST_LiveFiles
+--- PASS: TestMCPSST_LiveFiles (0.07s)
+=== RUN   TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+ok  	github.com/smackerel/smackerel/internal/config	0.099s
+=== RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
+--- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
+=== RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
+--- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
+=== RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
+--- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.10s)
+=== RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
+--- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
+=== RUN   TestMCPDocs_Adversarial_TP_07_03
+--- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
+ok  	github.com/smackerel/smackerel/internal/docs	0.118s
+=== RUN   TestParse_RealAPIDoc
+--- PASS: TestParse_RealAPIDoc (0.00s)
+=== RUN   TestParse_Adversarial
+--- PASS: TestParse_Adversarial (0.00s)
+ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.004s
++ echo '[go-unit] go test ./... finished OK'
+[go-unit] go test ./... finished OK
+== remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+```
+
+### Open items after the 2027-01-01 implement run (routed, not fixed here)
+
+- **Operator surface missing (blocks one Scope 07 DoD item).** No MCP client registry exists, `smackerel-core auth enroll|rotate` mints no MCP-audience credential (no `Audience` is passed in `cmd/core/cmd_auth.go`), and no command grants or revokes a toolset, the `corpus` data scope or `remote-inference`. OF-1, OF-2, OF-3 and OF-5 therefore have no runnable runbook. Route: `bubbles.plan` (a scope for the operator surface; it also owns `scopes.md` Test Plan wording), then `bubbles.implement`. `docs/Operations.md` states the gap and warns not to grant `remote-inference`.
+- **Flag bundles do not drive the runtime switch.** `config/feature-flags.next.yaml` (true) and `.mvp.yaml` (false) record train intent and are contract-tested, but nothing projects a bundle into SST `mcp.knowledge_server` (false in `config/smackerel.yaml`, true only in `environments.test`). TP-07-05 is therefore proven as: real resolver + real mount fed each train's bundle value (unit, both halves), plus the live stack matching the `next` value (e2e). A deploy adapter that selects the train bundle is owned by `bubbles.design` / `bubbles.devops`. Route, not built here.
+- **`scopes.md` TP-05-06 row is stale.** Its text says "no existing test asserts the denial_reason column"; that is now false. Planning-owned wording: route to `bubbles.plan`.
+- **Top-level `status` ("in_progress") vs `certification.status` ("specs_hardened")** is the one remaining artifact-lint failure; `certification.*` and `scopes[]` status are `bubbles.validate`-owned and untouched.
+- **Pre-existing, unrelated failures** seen on this host in the integration lane (`TestSelfHostedDoesNotHardcodeModels`, `TestSynthesisBackfill_RepublishesStuckPendingArtifacts`) fail identically on the baseline without spec 109; they do not gate the e2e DoD items.
+- **BUG-031-009** (status `done`) regressed for an unrelated reason (a stale hardcoded `golang:1.25.10-bookworm` in the test after the tooling image moved to 1.26.9). Fixed in the test (see "BUG-031-009 root cause and fix"); the bug packet itself was not edited.
+
+### Final static gates on the committed tree (2027-01-01)
+
+**Phase:** implement · **Claim Source:** executed
+**Command:** `./smackerel.sh remote-run check ; ./smackerel.sh remote-run lint ; ./smackerel.sh remote-run format --check`
+
+```
+remote-run: args=check
+Config is in sync with SST
+env_file drift guard: OK
+scenario-lint: OK
+== remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+remote-run: args=lint
+Web validation passed
+== remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+remote-run: args=format --check
+78 files already formatted
+== remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+```
