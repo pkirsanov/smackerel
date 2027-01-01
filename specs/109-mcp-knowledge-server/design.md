@@ -120,6 +120,13 @@ New tree under `internal/mcp/`. One responsibility per sub-package.
 | `internal/mcp/registry` | **(Scope 08, §10.)** The `MCPClient` and grant registry: persistence, lifecycle, the per-request resolver that feeds `authz`, and the operator mutations. Depends on `capability` and `audit`; `authz` depends only on a small resolver interface it declares itself, never on `registry`. |
 | `internal/mcp/audit` | The append-only MCP ledger writer (§9 here / §11 spec) and the `smackerel_mcp_*` metric family. |
 | `internal/mcp/transport` | JSON-RPC over stateless Streamable HTTP: `initialize`, `tools/list`, `tools/call`, `elicitation/create`; emits `resource_link` entries beside the typed payload and registers **no** `resources/list` (§9B.2); the §12 protocol-error-vs-tool-error split; mounting at `/mcp` in `cmd/core` wiring. |
+| `internal/mcp/registry/opcli` | **(Scope 08, §10.4.)** Operator CLI surface over `registry`: the engine behind `smackerel-core mcp ...`: registers clients, issues and revokes credentials, grants or revokes toolsets, the corpus data scope, remote-inference and source restrictions. A sub-package of `registry`, not a direct child of `internal/mcp`. |
+| `internal/mcp/mcptest` | Test-only fixtures (credential minting, in-memory and Postgres-backed resolvers). No production code imports it; exempt from the package-tree test. |
+| `internal/mcp/mcptest/memreg` | Test-only in-memory `ClientResolver` for unit lanes. |
+| `internal/mcp/mcptest/pgreg` | Test-only Postgres-backed registry fixture for integration and e2e lanes (never a mock of the database). |
+| `internal/mcpdomain` | Read-only domain adapters behind the tools (corpus, graph, memory, person, sources). **Outside** `internal/mcp`: it imports `internal/mcp/projection`, issues SELECT only, and is not counted by the package-tree test. |
+
+The tree test `TestPackageTree_SevenSubpackages` (`internal/mcp/importedge_test.go`) pins the direct children of `internal/mcp` to exactly seven production sub-packages (`capability`, `authz`, `projection`, `refusal`, `audit`, `transport`, `registry`) plus the exempt `mcptest`. Verified against `go list ./internal/mcp/... ./internal/mcpdomain/...`; `opcli`, `memreg`, `pgreg` and `mcpdomain` sit outside that count by construction.
 
 **This is a NEW registry. It MUST NOT extend, wrap, or pass through:**
 
@@ -481,13 +488,6 @@ any response (§10, R-109-UX14, SCN-109-010). Gates 2 and 3 return no challenge 
   question below, and the 200-plus-header carriage is this design's choice, not a claim of
   spec conformance. Changing to 403 would drop the envelope body from a 403-only client
   path and require amending §9A.2 and §12, so it is not done without an operator decision.
-
-### Superseded Design Decisions
-
-- **Superseded (F-109-SC05-A):** the reading that Case C is exercised by a `context`-only
-  client denied on `graph-read` (SCN-109-010 wording; scopes.md Scope 05 TP-05-03 wording).
-  Replaced by the Scope minimization rules above. Reason: it contradicts gate order (gate 2
-  precedes gate 4) and R-109-UX12/R-109-UX14.
 
 ---
 
@@ -1199,3 +1199,12 @@ Scope 09 stands as the shipped state.
 | A dedicated audit table rather than `agent_traces` | Reuse the existing trace table | Different semantics (no band, no scenario, no LLM turn) and it turns OF-4's one-filter question into a cross-semantic join (§9.1). |
 | Consuming `confirm.Machine` directly rather than registering a transport | Register MCP as a fourth `TransportAdapter` | Inherits the band-LOW capture-acknowledgement path, making the R-109-UX21 forbidden string reachable by construction (§8). |
 | A closed projection struct with an explicit constructor | Marshal the domain row and omit `content_raw` via a struct tag | Omission-by-tag is a review property; a field added upstream tomorrow ships silently. The closed type makes the leak a compile/test failure (§7). |
+
+---
+
+### Superseded Design Decisions
+
+- **Superseded (F-109-SC05-A):** the reading that Case C is exercised by a `context`-only
+  client denied on `graph-read` (SCN-109-010 wording; scopes.md Scope 05 TP-05-03 wording).
+  Replaced by the Scope minimization rules above. Reason: it contradicts gate order (gate 2
+  precedes gate 4) and R-109-UX12/R-109-UX14.
