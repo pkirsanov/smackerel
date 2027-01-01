@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 1,
   "version": 3,
   "feature": "109-mcp-knowledge-server",
   "specDir": "specs/109-mcp-knowledge-server",
@@ -6,7 +7,7 @@
   "generatedAt": "2027-01-01T00:00:00Z",
   "workflowMode": "product-to-planning",
   "statusCeiling": "specs_hardened",
-  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-P01 through SCN-109-P10 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to. Revised 2027-01-01 after design.md section 10: Scope 08 ready (P06-P08 unblocked, P09 added), Scope 09 added (P10); Scope 06 remains blocked on BUG-019-003. This manifest version records no behaviorTraits/obligations.",
+  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-017 through SCN-109-026 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to. Revised 2027-01-01 after design.md section 10: Scope 08 ready (P06-P08 unblocked, P09 added), Scope 09 added (P10); Scope 06 remains blocked on BUG-019-003. This manifest version records no behaviorTraits/obligations. Revised 2027-01-02 by bubbles.plan (routed from bubbles.validate, F-109-V-*): added requiredTestType, primaryTestPlanRow, linkedTests (authored tests verified to exist by grep), evidenceRefs (report.md headings with line numbers), scopeRef; SCN-109-027 and SCN-109-028 record the two Scope 04 Gherkin blocks that were slices of SCN-109-003 and SCN-109-004; SCN-109-013 and SCN-109-014 moved out of scenarios[] into specifiedNotDelivered[] (D5): the traceability guard requires every manifest scenario to be authored in a scope, and no scope delivers them. schemaVersion 1 (the reader in scenario-reference-reader.py requires it once scopes.md carries Gherkin scenarios). The SCN-109-P* ids were renumbered SCN-109-017..028 because the reader accepts only SCN-<feature>-<digits>; the old id is kept in formerId. The v2 obligation schema (behaviorTraits, obligations, testMechanism) is not authored here.",
   "scenarios": [
     {
       "id": "SCN-109-001",
@@ -35,6 +36,34 @@
           "category": "unit",
           "command": "./smackerel.sh test unit"
         }
+      ],
+      "scopeRef": "SCOPE-03",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-03-04",
+      "evidenceRefs": [
+        "report.md#L607 Unit evidence (`go test -count=1 -v`, MCP + routing + cmd/core)",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_memory_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_memory_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08"
+        },
+        {
+          "file": "internal/mcp/projection/artifact_test.go",
+          "type": "unit",
+          "title": "TestArtifactTypeIsClosed_TP_01_04"
+        }
       ]
     },
     {
@@ -58,6 +87,27 @@
           "id": "TP-01-02",
           "category": "unit",
           "command": "./smackerel.sh test unit"
+        }
+      ],
+      "scopeRef": "SCOPE-01",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-01-02",
+      "evidenceRefs": [
+        "report.md#L342 TP-01-01 / TP-01-02 / TP-01-03 / TP-01-04 / TP-01-05 unit tests (DoD 3-7, 1, 2)",
+        "report.md#L381 TP-01-07 + TP-01-08 e2e-api against the live /mcp listener (DoD 9, 11, 12)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "internal/auth/audience_issue_test.go",
+          "type": "unit",
+          "title": "TestIssueToken_AudienceRoundTrip_TP_01_01"
+        },
+        {
+          "file": "internal/mcp/authz/authz_test.go",
+          "type": "unit",
+          "title": "TestVerify_LegacyNoAudBearerRejected_TP_01_02"
         }
       ]
     },
@@ -105,7 +155,51 @@
           "command": "./smackerel.sh test e2e"
         }
       ],
-      "sliceNote": "Scope 02 proves the context-only half and byte-identity; the client-B memory-read half is proven in Scope 03 (TP-03-03) because memory-read does not exist until then. Scopes 04 and 05 prove the opt-in toolset slices."
+      "sliceNote": "Scope 02 proves the context-only half and byte-identity; the client-B memory-read half is proven in Scope 03 (TP-03-03) because memory-read does not exist until then. Scopes 04 and 05 prove the opt-in toolset slices.",
+      "scopeRef": "SCOPE-02",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-02-02",
+      "evidenceRefs": [
+        "report.md#L510 Unit evidence, host `go test -count=1 -v` on the MCP packages (GOPROXY=off)",
+        "report.md#L547 Official lane: `./smackerel.sh test unit`",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "internal/mcp/authz/authz_test.go",
+          "type": "unit",
+          "title": "TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02"
+        },
+        {
+          "file": "internal/mcp/authz/person_authz_test.go",
+          "type": "unit",
+          "title": "TestPersonContext_OptInOmittedAndCaseA_TP_04_02"
+        },
+        {
+          "file": "internal/mcp/transport/person_test.go",
+          "type": "unit",
+          "title": "TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/integration/mcp_context_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04"
+        },
+        {
+          "file": "tests/integration/mcp_memory_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_graph_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_GraphReadFullSession_TP_05_04"
+        }
+      ]
     },
     {
       "id": "SCN-109-004",
@@ -142,6 +236,50 @@
           "id": "TP-07-04",
           "category": "integration",
           "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-02-06",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
+      ],
+      "scopeRef": "SCOPE-02",
+      "requiredTestType": "e2e-api",
+      "testCommand": "./smackerel.sh test e2e",
+      "primaryTestPlanRow": "TP-02-06",
+      "evidenceRefs": [
+        "report.md#L510 Unit evidence, host `go test -count=1 -v` on the MCP packages (GOPROXY=off)",
+        "report.md#L962 SCOPE-02 discovery path reads only the per-request credential (grep + test)",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_context_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "internal/mcp/capability/context_test.go",
+          "type": "unit",
+          "title": "TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03"
+        },
+        {
+          "file": "tests/integration/mcp_context_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05"
+        },
+        {
+          "file": "tests/integration/mcp_person_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03"
+        },
+        {
+          "file": "tests/integration/mcp_docs_registry_test.go",
+          "type": "integration",
+          "title": "TestMCPDocsEqualServedSet_TP_07_04"
         }
       ]
     },
@@ -162,6 +300,22 @@
           "category": "integration",
           "command": "./smackerel.sh test integration"
         }
+      ],
+      "scopeRef": "SCOPE-03",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-03-05",
+      "evidenceRefs": [
+        "report.md#L607 Unit evidence (`go test -count=1 -v`, MCP + routing + cmd/core)",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_memory_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05"
+        }
       ]
     },
     {
@@ -181,6 +335,22 @@
           "id": "TP-03-06",
           "category": "integration",
           "command": "./smackerel.sh test integration"
+        }
+      ],
+      "scopeRef": "SCOPE-03",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-03-06",
+      "evidenceRefs": [
+        "report.md#L607 Unit evidence (`go test -count=1 -v`, MCP + routing + cmd/core)",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_memory_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06"
         }
       ]
     },
@@ -208,6 +378,22 @@
           "category": "e2e-api",
           "command": "./smackerel.sh test e2e"
         }
+      ],
+      "scopeRef": "SCOPE-03",
+      "requiredTestType": "e2e-api",
+      "testCommand": "./smackerel.sh test e2e",
+      "primaryTestPlanRow": "TP-03-07",
+      "evidenceRefs": [
+        "report.md#L607 Unit evidence (`go test -count=1 -v`, MCP + routing + cmd/core)",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_memory_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07"
+        }
       ]
     },
     {
@@ -230,6 +416,27 @@
           "category": "unit",
           "command": "./smackerel.sh test unit"
         }
+      ],
+      "scopeRef": "SCOPE-01",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-01-05",
+      "evidenceRefs": [
+        "report.md#L342 TP-01-01 / TP-01-02 / TP-01-03 / TP-01-04 / TP-01-05 unit tests (DoD 3-7, 1, 2)",
+        "report.md#L381 TP-01-07 + TP-01-08 e2e-api against the live /mcp listener (DoD 9, 11, 12)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "internal/mcp/refusal/refusal_test.go",
+          "type": "unit",
+          "title": "TestMapOutcome_FullTable_TP_01_05"
+        },
+        {
+          "file": "internal/mcp/refusal/refusal_test.go",
+          "type": "unit",
+          "title": "TestNoCaptureAckOnAnyMCPSurface_TP_01_05"
+        }
       ]
     },
     {
@@ -247,6 +454,27 @@
           "id": "TP-01-05",
           "category": "unit",
           "command": "./smackerel.sh test unit"
+        }
+      ],
+      "scopeRef": "SCOPE-01",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-01-05",
+      "evidenceRefs": [
+        "report.md#L342 TP-01-01 / TP-01-02 / TP-01-03 / TP-01-04 / TP-01-05 unit tests (DoD 3-7, 1, 2)",
+        "report.md#L381 TP-01-07 + TP-01-08 e2e-api against the live /mcp listener (DoD 9, 11, 12)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "internal/mcp/refusal/refusal_test.go",
+          "type": "unit",
+          "title": "TestMapOutcome_FullTable_TP_01_05"
+        },
+        {
+          "file": "internal/mcp/refusal/refusal_test.go",
+          "type": "unit",
+          "title": "TestNoCaptureAckOnAnyMCPSurface_TP_01_05"
         }
       ]
     },
@@ -280,7 +508,46 @@
           "command": "./smackerel.sh test e2e"
         }
       ],
-      "note": "Rewritten per F-109-SC05-A to the gate-4 case: a client holding graph-read that is remote-inference without the egress grant receives an isError tool result plus a challenge naming exactly mcp:egress-remote-inference. The earlier context-only-client reading is superseded and is now SCN-109-016 (Case A). Carriage (HTTP 200 plus header versus 403) is open question OQ-SC05-1."
+      "note": "Rewritten per F-109-SC05-A to the gate-4 case: a client holding graph-read that is remote-inference without the egress grant receives an isError tool result plus a challenge naming exactly mcp:egress-remote-inference. The earlier context-only-client reading is superseded and is now SCN-109-016 (Case A). Carriage (HTTP 200 plus header versus 403) is open question OQ-SC05-1.",
+      "scopeRef": "SCOPE-05",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-05-03",
+      "evidenceRefs": [
+        "report.md#L773 DoD 5 — TP-04-03 integration, remote host (`./smackerel.sh remote-run test integration`)",
+        "report.md#L996 TP-05-06 integration, remote host (gate-2 ledger rows carry denial_reason)",
+        "report.md#L938 SCOPE-05 remote e2e closure run (2027-01-01, bubbles.test)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_graph_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "internal/mcp/authz/graph_authz_test.go",
+          "type": "unit",
+          "title": "TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02"
+        },
+        {
+          "file": "internal/mcp/transport/graph_test.go",
+          "type": "unit",
+          "title": "TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02"
+        },
+        {
+          "file": "internal/mcp/transport/graph_test.go",
+          "type": "unit",
+          "title": "TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_graph_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05"
+        }
+      ]
     },
     {
       "id": "SCN-109-016",
@@ -312,7 +579,45 @@
           "command": "./smackerel.sh test e2e"
         }
       ],
-      "note": "Case A: a context-only client calling a graph.* tool gets method-not-found with no challenge and no envelope, bytes identical to a nonexistent name; ledger outcome=unauthorized-toolset with denial_reason. Bytes, header and outcome are covered by existing passing tests; the denial_reason column assertion is not yet in any test and is owed via TP-05-06."
+      "note": "Case A: a context-only client calling a graph.* tool gets method-not-found with no challenge and no envelope, bytes identical to a nonexistent name; ledger outcome=unauthorized-toolset with denial_reason. Bytes, header and outcome are covered by existing passing tests; the denial_reason column assertion is not yet in any test and is owed via TP-05-06. TP-05-06 has no test function tagged TP_05_06: the gate-2 block of TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 carries it (report.md, bubbles.test independent pass, TP-to-test mapping row 05-03, 05-06).",
+      "scopeRef": "SCOPE-05",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-05-06",
+      "evidenceRefs": [
+        "report.md#L996 TP-05-06 integration, remote host (gate-2 ledger rows carry denial_reason)",
+        "report.md#L938 SCOPE-05 remote e2e closure run (2027-01-01, bubbles.test)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "supportingTests": [
+        {
+          "file": "internal/mcp/authz/graph_authz_test.go",
+          "type": "unit",
+          "title": "TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02"
+        },
+        {
+          "file": "internal/mcp/transport/graph_test.go",
+          "type": "unit",
+          "title": "TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02"
+        },
+        {
+          "file": "internal/mcp/transport/graph_test.go",
+          "type": "unit",
+          "title": "TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_graph_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05"
+        }
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_graph_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03"
+        }
+      ]
     },
     {
       "id": "SCN-109-011",
@@ -330,6 +635,27 @@
           "id": "TP-01-03",
           "category": "unit",
           "command": "./smackerel.sh test unit"
+        }
+      ],
+      "scopeRef": "SCOPE-01",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-01-03",
+      "evidenceRefs": [
+        "report.md#L342 TP-01-01 / TP-01-02 / TP-01-03 / TP-01-04 / TP-01-05 unit tests (DoD 3-7, 1, 2)",
+        "report.md#L381 TP-01-07 + TP-01-08 e2e-api against the live /mcp listener (DoD 9, 11, 12)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "internal/mcp/authz/authz_test.go",
+          "type": "unit",
+          "title": "TestNoSessionStateInAuthPath_TP_01_03"
+        },
+        {
+          "file": "internal/mcp/transport/transport_test.go",
+          "type": "unit",
+          "title": "TestSessionNeverAuthenticates_TP_01_03"
         }
       ]
     },
@@ -365,35 +691,22 @@
           "command": "./smackerel.sh test integration"
         }
       ],
-      "note": "The honestly-unavailable behavior IS testable now and is planned. SERVING guest context is blocked until BUG-019-003 persists artifacts.source_ref."
-    },
-    {
-      "id": "SCN-109-013",
-      "title": "A write proposal requires an explicit confirmation",
-      "origin": "spec.md#7",
-      "plannedIn": null,
-      "status": "deferred",
-      "traces": [
-        "D5 memory-write off (later)",
-        "UC-109-006",
-        "design.md#8"
+      "note": "The honestly-unavailable behavior IS testable now and is planned. SERVING guest context is blocked until BUG-019-003 persists artifacts.source_ref.",
+      "scopeRef": "SCOPE-06",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-06-02",
+      "evidenceRefs": [
+        "report.md#L122 Findings Carried Forward",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
       ],
-      "expectedTests": [],
-      "note": "memory-write is off by decision D5. design.md section 8 settles the confirm.Machine mapping now so the deferral does not become a redesign, but no scope in this packet delivers it. Planning it here would ship an off-by-decision toolset."
-    },
-    {
-      "id": "SCN-109-014",
-      "title": "An expired proposal cannot be confirmed",
-      "origin": "spec.md#7",
-      "plannedIn": null,
-      "status": "deferred",
-      "traces": [
-        "D5 memory-write off (later)",
-        "UC-109-006 alternative",
-        "design.md#8"
-      ],
-      "expectedTests": [],
-      "note": "Deferred with SCN-109-013 for the same reason."
+      "plannedTests": [
+        {
+          "path": "internal/mcp/authz/authz_test.go",
+          "title": "hospitality-read is omitted from tools/list and method-not-found is byte-identical to a nonexistent name (TP-06-02, not authored: Scope 06 is blocked on BUG-019-003)",
+          "type": "unit"
+        }
+      ]
     },
     {
       "id": "SCN-109-015",
@@ -413,10 +726,25 @@
           "category": "e2e-api",
           "command": "./smackerel.sh test e2e"
         }
+      ],
+      "scopeRef": "SCOPE-01",
+      "requiredTestType": "e2e-api",
+      "testCommand": "./smackerel.sh test e2e",
+      "primaryTestPlanRow": "TP-01-07",
+      "evidenceRefs": [
+        "report.md#L381 TP-01-07 + TP-01-08 e2e-api against the live /mcp listener (DoD 9, 11, 12)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "linkedTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_foundation_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07"
+        }
       ]
     },
     {
-      "id": "SCN-109-P01",
+      "id": "SCN-109-017",
       "title": "Every spec.md section 15 documentation row is satisfied",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md#15 Documentation table",
@@ -432,10 +760,47 @@
           "category": "unit",
           "command": "./smackerel.sh test unit"
         }
+      ],
+      "scopeRef": "SCOPE-07",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-07-03",
+      "evidenceRefs": [
+        "report.md#L1202 Scope 07 documentation anchors (grep -nF per §15 row)",
+        "report.md#L1151 Scope 07 unit tests, verbose, with RED mutation proof",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P01",
+      "linkedTests": [
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_Adversarial_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_EverySection15AnchorPresent_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_Principle11PresentAndEnforced_TP_07_03"
+        }
       ]
     },
     {
-      "id": "SCN-109-P02",
+      "id": "SCN-109-018",
       "title": "The flag is default-ON in exactly one train",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md#15 Flag contract, spec.md#17 Release Train",
@@ -464,10 +829,44 @@
           "command": "./smackerel.sh test e2e"
         }
       ],
-      "note": "TP-07-05 is test-side projection only (OPD-109-FLAG-PROJECTION, design.md section 10.10); the intent/runtime parity guard is SCN-109-P10 in Scope 09."
+      "note": "TP-07-05 is test-side projection only (OPD-109-FLAG-PROJECTION, design.md section 10.10); the intent/runtime parity guard is SCN-109-026 in Scope 09.",
+      "scopeRef": "SCOPE-07",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-07-01",
+      "evidenceRefs": [
+        "report.md#L1151 Scope 07 unit tests, verbose, with RED mutation proof",
+        "report.md#L1039 TP-07-05 and TP-07-06 e2e-api on the live stack + broader e2e suite, remote host",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P02",
+      "linkedTests": [
+        {
+          "file": "internal/config/mcp_flag_bundle_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPKnowledgeServerFlag_Adversarial_TP_07_01"
+        },
+        {
+          "file": "internal/config/mcp_flag_bundle_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01"
+        },
+        {
+          "file": "cmd/core/wiring_mcp_flag_bundle_test.go",
+          "type": "unit",
+          "title": "TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_docs_flag_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05"
+        }
+      ]
     },
     {
-      "id": "SCN-109-P03",
+      "id": "SCN-109-019",
       "title": "Every documented claim about egress is honest",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md D1 honest limitation, spec.md#15, spec.md#16",
@@ -490,10 +889,55 @@
           "category": "integration",
           "command": "./smackerel.sh test integration"
         }
+      ],
+      "scopeRef": "SCOPE-07",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-07-03",
+      "evidenceRefs": [
+        "report.md#L1202 Scope 07 documentation anchors (grep -nF per §15 row)",
+        "report.md#L1248 Scope 07 verification greps: Principle 11, enforcement block, spec.md section 16",
+        "report.md#L1020 TP-07-04 integration, remote host (documented-delivered == served, two-way)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P03",
+      "linkedTests": [
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_Adversarial_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_EverySection15AnchorPresent_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03"
+        },
+        {
+          "file": "internal/docs/mcp_docs_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPDocs_Principle11PresentAndEnforced_TP_07_03"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/integration/mcp_docs_registry_test.go",
+          "type": "integration",
+          "title": "TestMCPDocsEqualServedSet_TP_07_04"
+        }
       ]
     },
     {
-      "id": "SCN-109-P04",
+      "id": "SCN-109-020",
       "title": "Every served tool name matches the D5 Tool Inventory",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md D5 Tool Inventory, T1 name rule, T2 ordering contract",
@@ -513,10 +957,27 @@
           "command": "./smackerel.sh test unit"
         }
       ],
-      "note": "Closes F-109-TOOLNAME. The packet previously named toolsets but never named the individual tools a client sees in tools/list. A tool name is a public wire contract that clients pin in config, so the D5 Tool Inventory is now normative and manifest registration refuses any name absent from it."
+      "note": "Closes F-109-TOOLNAME. The packet previously named toolsets but never named the individual tools a client sees in tools/list. A tool name is a public wire contract that clients pin in config, so the D5 Tool Inventory is now normative and manifest registration refuses any name absent from it.",
+      "scopeRef": "SCOPE-02",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-02-07",
+      "evidenceRefs": [
+        "report.md#L510 Unit evidence, host `go test -count=1 -v` on the MCP packages (GOPROXY=off)",
+        "report.md#L547 Official lane: `./smackerel.sh test unit`",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P04",
+      "linkedTests": [
+        {
+          "file": "internal/mcp/capability/context_test.go",
+          "type": "unit",
+          "title": "TestContextTools_WireNamesMatchInventory_TP_02_07"
+        }
+      ]
     },
     {
-      "id": "SCN-109-P05",
+      "id": "SCN-109-021",
       "title": "A resource URI never carries PII",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md section 9B R-109-RES2 URI templates, R-109-RES3 no-PII constraint, section 9B.2 no-enumeration exclusion",
@@ -537,10 +998,135 @@
           "command": "./smackerel.sh test integration"
         }
       ],
-      "note": "Closes F-109-RESOURCES. D4a deletes resource SUBSCRIPTIONS only, so Resources as a read primitive were neither specified nor excluded. resource_link plus the five URI templates are in scope and reinforce D2; an enumerable resources/list is permanently excluded as a corpus-enumeration oracle."
+      "note": "Closes F-109-RESOURCES. D4a deletes resource SUBSCRIPTIONS only, so Resources as a read primitive were neither specified nor excluded. resource_link plus the five URI templates are in scope and reinforce D2; an enumerable resources/list is permanently excluded as a corpus-enumeration oracle.",
+      "scopeRef": "SCOPE-03",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-03-10",
+      "evidenceRefs": [
+        "report.md#L607 Unit evidence (`go test -count=1 -v`, MCP + routing + cmd/core)",
+        "report.md#L653 Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P05",
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_memory_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPMemory_ResourceLinksCarryNoPII_TP_03_10"
+        }
+      ]
     },
     {
-      "id": "SCN-109-P06",
+      "id": "SCN-109-027",
+      "title": "An opt-in toolset appears only for a credential that holds it (person-context slice of SCN-109-003)",
+      "origin": "plan-derived from the Scope 04 Gherkin (slice of SCN-109-003)",
+      "tracesRequirement": "SCN-109-003",
+      "plannedIn": "SCOPE-04",
+      "scopeRef": "SCOPE-04",
+      "status": "planned",
+      "traces": [
+        "D5",
+        "P-AUTHZ"
+      ],
+      "expectedTests": [
+        {
+          "id": "TP-04-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-04-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
+      ],
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-04-02",
+      "evidenceRefs": [
+        "report.md#L714 DoD 1, 2 — registered opt-in, closed projection type, no HTTP hop (unit + integration)",
+        "report.md#L738 DoD 3, 4 — TP-04-01, TP-04-02 (unit; also transport-level)",
+        "report.md#L773 DoD 5 — TP-04-03 integration, remote host (`./smackerel.sh remote-run test integration`)",
+        "report.md#L787 DoD 6, 7, 8 — TP-04-04, TP-04-05 e2e-api, remote host (`./smackerel.sh remote-run test e2e`)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P11",
+      "linkedTests": [
+        {
+          "file": "internal/mcp/authz/person_authz_test.go",
+          "type": "unit",
+          "title": "TestPersonContext_OptInOmittedAndCaseA_TP_04_02"
+        },
+        {
+          "file": "internal/mcp/transport/person_test.go",
+          "type": "unit",
+          "title": "TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02"
+        },
+        {
+          "file": "internal/mcp/capability/person_test.go",
+          "type": "unit",
+          "title": "TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01"
+        },
+        {
+          "file": "internal/mcp/projection/artifact_test.go",
+          "type": "unit",
+          "title": "TestPersonTypeIsClosed_TP_04_01"
+        }
+      ]
+    },
+    {
+      "id": "SCN-109-028",
+      "title": "The advertised person tool is service-backed (person-context slice of SCN-109-004)",
+      "origin": "plan-derived from the Scope 04 Gherkin (slice of SCN-109-004)",
+      "tracesRequirement": "SCN-109-004",
+      "plannedIn": "SCOPE-04",
+      "scopeRef": "SCOPE-04",
+      "status": "planned",
+      "traces": [
+        "T1",
+        "T2"
+      ],
+      "expectedTests": [
+        {
+          "id": "TP-04-03",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-04-04",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
+      ],
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-04-03",
+      "evidenceRefs": [
+        "report.md#L714 DoD 1, 2 — registered opt-in, closed projection type, no HTTP hop (unit + integration)",
+        "report.md#L738 DoD 3, 4 — TP-04-01, TP-04-02 (unit; also transport-level)",
+        "report.md#L773 DoD 5 — TP-04-03 integration, remote host (`./smackerel.sh remote-run test integration`)",
+        "report.md#L787 DoD 6, 7, 8 — TP-04-04, TP-04-05 e2e-api, remote host (`./smackerel.sh remote-run test e2e`)",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P12",
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_person_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_person_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_PersonContextFullSession_TP_04_04"
+        }
+      ]
+    },
+    {
+      "id": "SCN-109-022",
       "title": "Register, credential and revoke a client with next-request effect",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md section 9A.3 OF-1, OF-5; D3; F-109-004",
@@ -587,10 +1173,121 @@
           "category": "integration",
           "command": "./smackerel.sh test integration"
         }
+      ],
+      "scopeRef": "SCOPE-08",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-08-03",
+      "evidenceRefs": [
+        "report.md#L1556 Scope 08 DoD: `TP-08-01` through `TP-08-05` pass",
+        "report.md#L1593 Scope 08 DoD: `TP-08-06` e2e-api test passes",
+        "report.md#L1671 Scope 08 DoD: `TP-08-09` integration test passes",
+        "report.md#L1697 Scope 08 DoD: `TP-08-10` integration test passes",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P06",
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_registry_operator_test.go",
+          "type": "integration",
+          "title": "TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01"
+        },
+        {
+          "file": "tests/integration/mcp_registry_operator_test.go",
+          "type": "integration",
+          "title": "TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09"
+        },
+        {
+          "file": "tests/integration/mcp_registry_operator_test.go",
+          "type": "integration",
+          "title": "TestMCPRegistry_ShowOnceAndNoSecretAtRest_TP_08_10"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "internal/mcp/registry/lifecycle_test.go",
+          "type": "unit",
+          "title": "TestDerive_DisplayStatesFromStoredStateAndRows_TP_08_01"
+        },
+        {
+          "file": "internal/mcp/registry/lifecycle_test.go",
+          "type": "unit",
+          "title": "TestLifecycle_OnlyForwardTransitionsAreAdmitted_TP_08_01"
+        },
+        {
+          "file": "internal/mcp/registry/lifecycle_test.go",
+          "type": "unit",
+          "title": "TestRegister_RejectsBadInputBeforeAnyWrite_TP_08_01"
+        },
+        {
+          "file": "internal/mcp/registry/lifecycle_test.go",
+          "type": "unit",
+          "title": "TestValidateGrant_ClosedVocabulary_TP_08_01"
+        },
+        {
+          "file": "cmd/core/cmd_mcp_test.go",
+          "type": "unit",
+          "title": "TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02"
+        },
+        {
+          "file": "cmd/core/cmd_mcp_test.go",
+          "type": "unit",
+          "title": "TestMCPOperatorSurface_NeverUsesFirstPartyPersistence_TP_08_02"
+        },
+        {
+          "file": "internal/mcp/registry/opcli/opcli_test.go",
+          "type": "unit",
+          "title": "TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02"
+        },
+        {
+          "file": "internal/mcp/authz/registry_gate_test.go",
+          "type": "unit",
+          "title": "TestScopeClaimsAreNeverGrants_TP_08_03"
+        },
+        {
+          "file": "internal/mcp/transport/registry_test.go",
+          "type": "unit",
+          "title": "TestRevokedClientIsRejectedOnNextRequest_TP_08_03"
+        },
+        {
+          "file": "internal/mcp/transport/registry_test.go",
+          "type": "unit",
+          "title": "TestInitialize_WritesOneAuthorizedRow_TP_08_06"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07"
+        },
+        {
+          "file": "internal/mcp/authz/registry_gate_test.go",
+          "type": "unit",
+          "title": "TestGate1b_NotActiveIsIndistinguishableFromBadToken_TP_08_09"
+        },
+        {
+          "file": "internal/mcp/authz/registry_gate_test.go",
+          "type": "unit",
+          "title": "TestGate1b_RegistryFailureIsUnavailableNotUnauthorized_TP_08_09"
+        },
+        {
+          "file": "internal/mcp/transport/registry_test.go",
+          "type": "unit",
+          "title": "TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09"
+        },
+        {
+          "file": "internal/mcp/registry/opcli/opcli_test.go",
+          "type": "unit",
+          "title": "TestIssue_ShowOnce_TokenNeverElsewhere_TP_08_10"
+        }
       ]
     },
     {
-      "id": "SCN-109-P07",
+      "id": "SCN-109-023",
       "title": "Grant and revoke a toolset and the corpus data scope with an effective view",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md section 9A.3 OF-2; F-109-OF2-AMEND",
@@ -617,10 +1314,59 @@
           "category": "e2e-api",
           "command": "./smackerel.sh test e2e"
         }
+      ],
+      "scopeRef": "SCOPE-08",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-08-04",
+      "evidenceRefs": [
+        "report.md#L1556 Scope 08 DoD: `TP-08-01` through `TP-08-05` pass",
+        "report.md#L1593 Scope 08 DoD: `TP-08-06` e2e-api test passes",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P07",
+      "linkedTests": [
+        {
+          "file": "internal/mcp/authz/registry_gate_test.go",
+          "type": "unit",
+          "title": "TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04"
+        },
+        {
+          "file": "internal/mcp/authz/registry_gate_test.go",
+          "type": "unit",
+          "title": "TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04"
+        },
+        {
+          "file": "internal/mcp/registry/opcli/opcli_test.go",
+          "type": "unit",
+          "title": "TestBuildEffective_InertGrantsAndFixes_TP_08_04"
+        },
+        {
+          "file": "internal/mcp/transport/registry_test.go",
+          "type": "unit",
+          "title": "TestGrantRevocationIsPerRequestAndPartial_TP_08_04"
+        },
+        {
+          "file": "internal/mcp/transport/registry_test.go",
+          "type": "unit",
+          "title": "TestInitialize_WritesOneAuthorizedRow_TP_08_06"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07"
+        }
       ]
     },
     {
-      "id": "SCN-109-P08",
+      "id": "SCN-109-024",
       "title": "remote-inference needs explicit per-client confirmation and is audited",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md section 9A.3 OF-3; D1; R-109-UX8; R-109-UX9",
@@ -647,10 +1393,54 @@
           "category": "e2e-api",
           "command": "./smackerel.sh test e2e"
         }
+      ],
+      "scopeRef": "SCOPE-08",
+      "requiredTestType": "integration",
+      "testCommand": "./smackerel.sh test integration",
+      "primaryTestPlanRow": "TP-08-05",
+      "evidenceRefs": [
+        "report.md#L1556 Scope 08 DoD: `TP-08-01` through `TP-08-05` pass",
+        "report.md#L1593 Scope 08 DoD: `TP-08-06` e2e-api test passes",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P08",
+      "linkedTests": [
+        {
+          "file": "tests/integration/mcp_registry_operator_test.go",
+          "type": "integration",
+          "title": "TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "internal/mcp/audit/audit_test.go",
+          "type": "unit",
+          "title": "TestRecordOperator_PrefixValidatedAndCountersUntouched_TP_08_05"
+        },
+        {
+          "file": "internal/mcp/registry/opcli/opcli_test.go",
+          "type": "unit",
+          "title": "TestGrantAdd_ConfirmationExitCodes_TP_08_05"
+        },
+        {
+          "file": "internal/mcp/transport/registry_test.go",
+          "type": "unit",
+          "title": "TestInitialize_WritesOneAuthorizedRow_TP_08_06"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07"
+        }
       ]
     },
     {
-      "id": "SCN-109-P09",
+      "id": "SCN-109-025",
       "title": "An MCP-audience credential is not a first-party credential",
       "origin": "plan-derived",
       "tracesRequirement": "spec.md D3 (mirror direction); design.md section 10.3 F-109-D3-REVERSE",
@@ -674,10 +1464,44 @@
           "command": "./smackerel.sh test e2e"
         }
       ],
-      "note": "Positive allow-list {empty, AudienceAPIBearer, AudienceBrowserSession}, not a negative aud != smackerel-mcp filter. A legacy token with no aud must still be accepted."
+      "note": "Positive allow-list {empty, AudienceAPIBearer, AudienceBrowserSession}, not a negative aud != smackerel-mcp filter. A legacy token with no aud must still be accepted.",
+      "scopeRef": "SCOPE-08",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-08-08",
+      "evidenceRefs": [
+        "report.md#L1649 Scope 08 DoD: `TP-08-08` unit test passes",
+        "report.md#L1611 Scope 08 DoD: `TP-08-07` regression e2e-api test passes",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P09",
+      "linkedTests": [
+        {
+          "file": "internal/api/first_party_audience_test.go",
+          "type": "unit",
+          "title": "TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08"
+        },
+        {
+          "file": "internal/api/first_party_audience_test.go",
+          "type": "unit",
+          "title": "TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08"
+        },
+        {
+          "file": "internal/auth/first_party_audience_test.go",
+          "type": "unit",
+          "title": "TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08"
+        }
+      ],
+      "supportingTests": [
+        {
+          "file": "tests/e2e/mcp/mcp_operator_flows_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07"
+        }
+      ]
     },
     {
-      "id": "SCN-109-P10",
+      "id": "SCN-109-026",
       "title": "The release-bundle versus SST flag gap for mcpKnowledgeServer is bounded and cannot drift silently",
       "origin": "plan-derived",
       "tracesRequirement": "design.md section 10.10 OPD-109-FLAG-PROJECTION; spec.md#15 flag contract, spec.md#17",
@@ -707,16 +1531,67 @@
           "command": "./smackerel.sh test e2e"
         }
       ],
-      "note": "No production change. Projection option (a) is owner decision OD-109-OWNER-1 and is not planned here."
+      "note": "No production change. Projection option (a) is owner decision OD-109-OWNER-1 and is not planned here.",
+      "scopeRef": "SCOPE-09",
+      "requiredTestType": "unit",
+      "testCommand": "./smackerel.sh test unit",
+      "primaryTestPlanRow": "TP-09-01",
+      "evidenceRefs": [
+        "report.md#L1840 Scope 09 DoD: internal/config/mcp_flag_bundle_contract_test.go` exists",
+        "report.md#L1871 Scope 09 DoD: `TP-09-02` passes",
+        "report.md#L1886 Scope 09 DoD: `TP-09-03` regression",
+        "report.md#L2018 bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)"
+      ],
+      "formerId": "SCN-109-P10",
+      "linkedTests": [
+        {
+          "file": "internal/config/mcp_flag_bundle_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPFlagParity_LiveFiles_TP_09_01"
+        },
+        {
+          "file": "internal/config/mcp_flag_bundle_contract_test.go",
+          "type": "unit",
+          "title": "TestMCPFlagParity_Adversarial_TP_09_02"
+        }
+      ]
+    }
+  ],
+  "specifiedNotDelivered": [
+    {
+      "id": "SCN-109-013",
+      "title": "A write proposal requires an explicit confirmation",
+      "origin": "spec.md#7",
+      "status": "specified-not-delivered",
+      "decision": "spec.md D5: memory-write is off (later)",
+      "designRef": "design.md section 8 (Write Plane), test row T11",
+      "plannedIn": null,
+      "reason": "Specified and designed now; no scope in this packet delivers the memory-write toolset. Delivery belongs to the spec revision that changes D5. See scopes.md Open Planning Decisions item 4.",
+      "evidenceRefs": [
+        "report.md#L209 Deferred, Deliberately"
+      ]
+    },
+    {
+      "id": "SCN-109-014",
+      "title": "An expired proposal cannot be confirmed",
+      "origin": "spec.md#7",
+      "status": "specified-not-delivered",
+      "decision": "spec.md D5: memory-write is off (later)",
+      "designRef": "design.md section 8 (Write Plane), test row T11",
+      "plannedIn": null,
+      "reason": "Specified and designed now; no scope in this packet delivers the memory-write toolset. Delivery belongs to the spec revision that changes D5. See scopes.md Open Planning Decisions item 4.",
+      "evidenceRefs": [
+        "report.md#L209 Deferred, Deliberately"
+      ]
     }
   ],
   "coverage": {
     "specScenarioCount": 16,
-    "planDerivedScenarioCount": 10,
-    "plannedScenarioCount": 24,
-    "deferredScenarioCount": 2,
-    "totalTestPlanRows": 59,
-    "totalTestDodItems": 77,
-    "parity": true
+    "planDerivedScenarioCount": 12,
+    "plannedScenarioCount": 26,
+    "totalTestPlanRows": 60,
+    "totalTestDodItems": 78,
+    "parity": true,
+    "specifiedNotDeliveredScenarioCount": 2
   }
 }

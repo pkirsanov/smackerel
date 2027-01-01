@@ -103,7 +103,7 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
   (nine names, four annotation columns, required grants) plus T1 (charset/length/uniqueness), T2
   (row order **is** the `tools/list` ordering contract; may vary per credential, never
   per-connection), T3 (annotations are advisory; server-side authorization enforces) and T4
-  (deferred/off toolsets export no names). Planned in **Scope 02** (TP-02-07). `spec.md` §8.2 gained
+  (toolsets that are off or unserved export no names). Planned in **Scope 02** (TP-02-07). `spec.md` §8.2 gained
   `context.get_server_context` so the toolset table and the wire table are two-way consistent.
 - **F-109-RESOURCES — CLOSED by `spec.md` §9B.** MCP Resources were neither specified nor
   excluded: D4a deletes resource **subscriptions**, which says nothing about Resources as a read
@@ -171,37 +171,46 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 
 | # | Scope | Surfaces | Depends On | Tests | Status |
 |---|---|---|---|---|---|
-| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | Implemented, 14/14 DoD (awaiting validate/audit) |
-| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | Implemented, 13/13 DoD (awaiting validate/audit) |
-| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | Implemented, 18/18 DoD (awaiting validate/audit) |
-| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | Implemented, 10/10 DoD (awaiting validate/audit) |
-| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 6 (2 unit, 2 integration, 2 e2e-api) | Implemented, 11/11 DoD (awaiting validate/audit) |
+| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | In Progress, 14/14 DoD (not certified; awaiting validate/audit) |
+| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | In Progress, 13/13 DoD (not certified; awaiting validate/audit) |
+| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | In Progress, 18/18 DoD (not certified; awaiting validate/audit) |
+| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | In Progress, 10/10 DoD (not certified; awaiting validate/audit) |
+| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 6 (2 unit, 2 integration, 2 e2e-api) | In Progress, 11/11 DoD (not certified; awaiting validate/audit) |
 | 06 | `hospitality-read` Toolset (**BLOCKED**) | `internal/mcp/capability`, hospitality projection | 01, 02 | 4 (2 unit, 1 integration, 1 e2e-api) | **Blocked** |
-| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | Implemented, 23/23 DoD (awaiting validate/audit); OF-1..OF-5 runbook transferred to 08 |
-| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` + `internal/api` (audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md` | 01, 02, 03, 05 (design §10 closed D-08-1..D-08-7) | 10 (4 unit, 4 integration, 2 e2e-api) | **Not started — ready** (design gate satisfied, 1/23 DoD) |
-| 09 | Flag-Projection Parity Guard (no production change) | `internal/config` (test only), `docs/Operations.md` | — | 3 (2 unit, 1 e2e-api) | **Not started — ready** |
+| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | In Progress, 24/24 DoD (not certified; awaiting validate/audit); OF-1..OF-5 runbook transferred to 08 |
+| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` + `internal/api` (audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md` | 01, 02, 03, 05 (design §10 closed D-08-1..D-08-7) | 11 (5 unit, 4 integration, 2 e2e-api) | In Progress, 20 of 25 DoD ticked, 5 open (not certified); the open items are the canary suite, the rollback verification, the Shared Infrastructure Impact Sweep, the operator runbook and the `./smackerel.sh mcp` passthrough wrapper |
+| 09 | Flag-Projection Parity Guard (no production change) | `internal/config` (test only), `docs/Operations.md` | — | 3 (2 unit, 1 e2e-api) | In Progress, 8/8 DoD (not certified; awaiting validate/audit) |
 
-Total Test Plan rows: **59** (53 through Scope 07, plus 10 in Scope 08 of which 3 are new since the
+Total Test Plan rows: **60** (53 through Scope 07, plus 11 in Scope 08 of which 4 are new since the
 design packet, plus 3 in Scope 09; Scope 08 was 7 rows before `design.md` §10). Each has a matching DoD item. Plus **18 standing regression DoD
 items** (two per scope across nine scopes: scenario-specific regression coverage and the broader regression suite),
-for **77 test DoD items** in total. Every scope carries a persistent scenario-specific
+for **78 test DoD items** in total. Every scope carries a persistent scenario-specific
 **Regression E2E** row (`TP-01-08`, `TP-02-06`, `TP-03-09`, `TP-04-05`, `TP-05-05`, `TP-06-04`,
 `TP-07-06`, `TP-08-07`, `TP-09-03`) so each behavior this feature introduces stays protected after the scope closes.
 **Scope 06 remains Blocked** (BUG-019-003); it is unchanged by this revision and is not a dependency of Scopes 08 or 09.
 
 Canonical commands: `./smackerel.sh test unit` · `./smackerel.sh test integration` · `./smackerel.sh test e2e`
 
-**Deferred, deliberately unplanned here.** SCN-109-013 and SCN-109-014 (write-plane
-propose/confirm/expire) belong to the `memory-write` toolset, which D5 sets **off (later)**.
-`design.md` §8 settles the `confirm.Machine` mapping now so the deferral does not become a
-redesign, but no scope in this packet delivers it. Planning it here would ship an off-by-decision
-toolset. Recorded in `scenario-manifest.json` with `plannedIn: null` and status `deferred`.
+**Specified, not delivered by decision D5; no scope in this packet delivers it.** SCN-109-013 and SCN-109-014
+(write-plane propose/confirm/expire) belong to the `memory-write` toolset, which `spec.md` D5 sets to
+`off (later)` and which `spec.md` UC-109-006 specifies now. `design.md` §8 settles the `confirm.Machine`
+mapping now, so turning the toolset on is not a redesign. A delivery scope here would ship a toolset that D5
+sets off, so none is planned; the Scope 07 capability-ledger DoD records the toolset as
+`specified-not-delivered by decision`. Delivery belongs to the spec revision that changes D5, and that
+revision must add the scope (see Open Planning Decisions, item 4). Recorded in `scenario-manifest.json`
+with `plannedIn: null` and status `specified-not-delivered`.
+
+**Scenario ids.** The plan-derived scenarios were authored as `SCN-109-P01`…`SCN-109-P12`. The framework's
+scenario reader accepts only `SCN-<feature>-<digits>` ids, so they are renumbered `SCN-109-017`…`SCN-109-028` in this
+packet (P01→017, P02→018, P03→019, P04→020, P05→021, P06→022, P07→023, P08→024, P09→025, P10→026, P11→027,
+P12→028). `scenario-manifest.json` keeps the old id in `formerId`. `spec.md` (one prose mention), `state.json` and four Go test
+files still use the old ids in comments and names; they are routed to their owners and do not affect behavior.
 
 ---
 
 ## Scope 01: MCP Foundation — Credential, Authorizer, Projection, Refusal, Audit, Transport
 
-**Status:** Implemented (14/14 DoD checked with inline evidence; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (14/14 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
 **Depends On:** — (root scope; blocks 02, 03, 04, 05, 06, 07)
 **Foundation:** `foundation: true` — this is the capability foundation (`design.md` § Capability Foundation)
 **Resolves:** F-109-004 (missing `aud` claim — conformance blocker)
@@ -212,6 +221,7 @@ toolset. Recorded in `scenario-manifest.json` with `plannedIn: null` and status 
 **SCN-109-002 — A legacy Smackerel bearer is rejected at `/mcp`**
 
 ```gherkin
+Scenario: SCN-109-002 — A legacy Smackerel bearer is rejected at /mcp
 Given a valid Smackerel bearer token issued for the first-party API
 When that token is presented to the /mcp endpoint
 Then the request is rejected as not issued for the MCP audience
@@ -222,6 +232,7 @@ And no tool is executed
 **SCN-109-011 — Sessions are never used for authentication**
 
 ```gherkin
+Scenario: SCN-109-011 — Sessions are never used for authentication
 Given a client completes initialize successfully
 When a subsequent request omits its credential
 Then the request is rejected
@@ -231,6 +242,7 @@ And no prior session state is used to authorize it
 **SCN-109-008 — Provider failure is surfaced as a failure**
 
 ```gherkin
+Scenario: SCN-109-008 — Provider failure is surfaced as a failure
 Given a domain call returns a non-OK agent.Outcome
 When the MCP client receives the tool result
 Then the result has isError set to true
@@ -241,6 +253,7 @@ And the result is not shaped like a successful retrieval
 **SCN-109-009 — Protocol errors and tool errors are distinguished**
 
 ```gherkin
+Scenario: SCN-109-009 — Protocol errors and tool errors are distinguished
 Given a client calls a tool that does not exist
 Then the server returns a JSON-RPC error
 Given a client calls an existing tool whose execution fails
@@ -250,6 +263,7 @@ Then the server returns a result with isError true, not a JSON-RPC error
 **SCN-109-015 — MCP never pushes**
 
 ```gherkin
+Scenario: SCN-109-015 — MCP never pushes
 Given an MCP client is connected
 When the corpus changes, a digest is generated, or a topic is promoted
 Then the server sends no notification, no subscription event, and no tools/list_changed
@@ -302,184 +316,95 @@ And the client observes changes only by calling a tool
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
 | TP-01-01 | unit | `internal/auth` issuance test | `IssueToken` emits an `aud` claim naming the MCP server; the previously-unwired `Audience` type round-trips through issuance and verification (F-109-004) | `./smackerel.sh test unit` |
-| TP-01-02 | unit | `internal/mcp/authz` audience test (**T1**) | A fixture token from the **real** `IssueToken` path — which sets no `aud` — is **rejected** at `/mcp`. Adversarial: a negative-form `aud != "legacy"` check admits it; only positive equality rejects it (SCN-109-002) | `./smackerel.sh test unit` |
-| TP-01-03 | unit | `internal/mcp/authz` session test | A request omitting its credential after a successful `initialize` is rejected; no session, connection struct, or `initialize`-time snapshot is consulted (SCN-109-011) | `./smackerel.sh test unit` |
+| TP-01-02 | unit | `internal/mcp/authz/authz_test.go` `internal/mcp/authz` audience test (**T1**) | A fixture token from the **real** `IssueToken` path — which sets no `aud` — is **rejected** at `/mcp`. Adversarial: a negative-form `aud != "legacy"` check admits it; only positive equality rejects it (SCN-109-002) | `./smackerel.sh test unit` |
+| TP-01-03 | unit | `internal/mcp/authz/authz_test.go` `internal/mcp/authz` session test | A request omitting its credential after a successful `initialize` is rejected; no session, connection struct, or `initialize`-time snapshot is consulted (SCN-109-011) | `./smackerel.sh test unit` |
 | TP-01-04 | unit | `internal/mcp/projection` reflection test (**T4**) | Reflect over `projection.Artifact`: field set equals §9's closed list by **set equality in both directions**; no field is `map[string]any`/`json.RawMessage`/`any`/an embedded struct; no `content_raw`; no `external_ref`. Adversarial: fails when a field is *added*, which no sample-response test detects | `./smackerel.sh test unit` |
-| TP-01-05 | unit | `internal/mcp/refusal` vocabulary test (**T10**) | Table across the full `agent.Outcome` map including the `OutcomeInputSchemaViolation` → JSON-RPC-error carve-out; plus a mechanical scan asserting `"saved as an idea"` and every §9A.1 banned word appear on **no** MCP surface (SCN-109-008, SCN-109-009) | `./smackerel.sh test unit` |
+| TP-01-05 | unit | `internal/mcp/refusal/refusal_test.go` `internal/mcp/refusal` vocabulary test (**T10**) | Table across the full `agent.Outcome` map including the `OutcomeInputSchemaViolation` → JSON-RPC-error carve-out; plus a mechanical scan asserting `"saved as an idea"` and every §9A.1 banned word appear on **no** MCP surface (SCN-109-008, SCN-109-009) | `./smackerel.sh test unit` |
 | TP-01-06 | integration | `internal/mcp/audit` against the ephemeral test stack | Every non-`authorized` disposition writes exactly one append-only row carrying a token from the closed seven; `egress_class` is a separate column never folded into `outcome`; no row lands in `agent_traces` (R-109-UX23) | `./smackerel.sh test integration` |
-| TP-01-07 | e2e-api | `/mcp` transport test on the ephemeral stack | A full `initialize` → `tools/call` session against the real listener emits **zero** server-initiated messages: no notification, no subscription event, | `./smackerel.sh test e2e` |
-| TP-01-08 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-002, SCN-109-008, SCN-109-009, SCN-109-011 and SCN-109-015 against the live stack: a no-`aud` bearer is still rejected, a credential-less post-`initialize` request is still rejected, the refusal vocabulary still contains only the closed seven with no banned word, and a full session still emits zero server-initiated messages. Fails if audience checking is loosened to a negative filter, if session state is ever consulted for authorization, or if a push/notification capability is advertised; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-01-07 | e2e-api | `tests/e2e/mcp/mcp_foundation_e2e_test.go` `/mcp` transport test on the ephemeral stack | A full `initialize` → `tools/call` session against the real listener emits **zero** server-initiated messages: no notification, no subscription event, and no `tools/list_changed` (SCN-109-015) | `./smackerel.sh test e2e` |
+| TP-01-08 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-002, scenario 109-008, scenario 109-009, scenario 109-011 and scenario 109-015 against the live stack: a no-`aud` bearer is still rejected, a credential-less post-`initialize` request is still rejected, the refusal vocabulary still contains only the closed seven with no banned word, and a full session still emits zero server-initiated messages. Fails if audience checking is loosened to a negative filter, if session state is ever consulted for authorization, or if a push/notification capability is advertised; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
 - [x] `internal/mcp/` exists with exactly the six sub-packages of `design.md` §2; no import edge from `internal/agent` or `internal/assistant` into `internal/mcp`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L342-L365, report.md L320-L341 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L342-L365, report.md L320-L341 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): internal/mcp/ exists with exactly the six sub-packages of design.md §2; no import edge from int
     # `./smackerel.sh test unit  (and the focused -v re-run above)`
+    # `docker run golang:1.26.9-bookworm sh -c 'go build ./... ; go vet <scope pkgs> ; go test -count=1 -v ./internal/mcp/... ./internal/auth ./cmd/core ./internal/metrics ./internal/config -run <MCP|Audience|TP_01|...>'`
     --- PASS: TestImportEdges (0.08s)
     --- PASS: TestPackageTree_SixSubpackages (0.00s)
-    --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
-    --- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
-    --- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
-    --- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
-    --- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
-    --- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
-    --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
-    # `docker run golang:1.26.9-bookworm sh -c 'go build ./... ; go vet <scope pkgs> ; go test -count=1 -v ./internal/mcp/... ./internal/auth ./cmd/core ./internal/metrics ./internal/config -run <MCP|Audience|TP_01|...>'`
-    BUILD_OK
-    VET_OK
     ok  	github.com/smackerel/smackerel/internal/mcp	0.087s
     ok  	github.com/smackerel/smackerel/internal/mcp/audit	0.018s [no tests to run]
     ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.013s
     ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.006s
     ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.007s
     ok  	github.com/smackerel/smackerel/internal/mcp/refusal	0.020s
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.020s
-    ok  	github.com/smackerel/smackerel/internal/auth	0.335s
-    ok  	github.com/smackerel/smackerel/cmd/core	0.068s
-    ok  	github.com/smackerel/smackerel/internal/metrics	0.010s [no tests to run]
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `/mcp` is mounted on the existing `smackerel-core` listener — no new port, no new service, no new container; MCP is **not** registered as an assistant `TransportAdapter`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L298-L319, report.md L381-L404 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L298-L319, report.md L381-L404 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): /mcp is mounted on the existing smackerel-core listener — no new port, no new service, no new c
     # `SMACKEREL_HARDWARE_TIER=cpu SMACKEREL_OLLAMA_URL=... SMACKEREL_CONFIG_VALIDATE_BIN=config/generated/config-validate.bin ./smackerel.sh --env test config generate; go test -run 'MCP' ./cmd/core ./internal/config`
-    AUTH_SIGNING_ACTIVE_PRIVATE_KEY=<redacted>
-    AUTH_SIGNING_ACTIVE_KEY_ID=test-disposable-signing-key
+    # `docker run --network smk109 ... go test -count=1 -tags e2e -v ./tests/e2e/mcp/   (compose unavailable; same test files, live smackerel-core)`
     SMACKEREL_MCP_KNOWLEDGE_SERVER=true
     SMACKEREL_MCP_AUDIENCE=smackerel-mcp
     SMACKEREL_MCP_MAX_REQUEST_BYTES=1048576
-    config-validate: config/generated/test.env.tmp OK
-    Generated config/generated/nats.conf
-    Generated config/generated/prometheus.yml
-    --- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
     --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
-    --- PASS: TestMCPSST_LiveFiles (0.01s)
-    --- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
-    # `docker run --network smk109 ... go test -count=1 -tags e2e -v ./tests/e2e/mcp/   (compose unavailable; same test files, live smackerel-core)`
-    === RUN   TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07
     --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.02s)
-    === RUN   TestE2E_MCP_FoundationRegression_TP_01_08
-    === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002)
-    === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011)
-    === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009)
-    === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2)
     --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.03s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.00s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.00s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
-    PASS
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.00s)
     ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.065s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-01-01` unit test passes — `IssueToken` emits the MCP `aud` claim (F-109-004 closed)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L342-L365 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L342-L365 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): TP-01-01 unit test passes — IssueToken emits the MCP aud claim (F-109-004 closed)
     # `./smackerel.sh test unit  (and the focused -v re-run above)`
     --- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
-    --- PASS: TestImportEdges (0.08s)
-    --- PASS: TestPackageTree_SixSubpackages (0.00s)
     --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
-    --- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
-    --- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
     --- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
-    --- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
-    --- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-01-02` unit test passes — legacy no-`aud` bearer rejected by positive equality, not a negative filter
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L342-L365 (raw output lines; nothing added)
+- [x] `TP-01-02` unit test passes — legacy no-`aud` bearer rejected by positive equality, not a negative filter (SCN-109-002)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L342-L365 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 01): TP-01-02 unit test passes — legacy no-aud bearer rejected by positive equality, not a negative 
+    # DoD item this excerpt supports (Scope 01): TP-01-02 unit test passes — legacy no-aud bearer rejected by positive equality, not a negative
     # `./smackerel.sh test unit  (and the focused -v re-run above)`
     --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
-    --- PASS: TestImportEdges (0.08s)
-    --- PASS: TestPackageTree_SixSubpackages (0.00s)
-    --- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
-    --- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
-    --- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
-    --- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
-    --- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
     --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
-    --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-01-03` unit test passes — no session, connection state, or `initialize` snapshot authorizes a request
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L342-L365 (raw output lines; nothing added)
+- [x] `TP-01-03` unit test passes — no session, connection state, or `initialize` snapshot authorizes a request (SCN-109-011)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L342-L365 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): TP-01-03 unit test passes — no session, connection state, or initialize snapshot authorizes a r
     # `./smackerel.sh test unit  (and the focused -v re-run above)`
     --- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
     --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestImportEdges (0.08s)
-    --- PASS: TestPackageTree_SixSubpackages (0.00s)
-    --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
-    --- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
-    --- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
-    --- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
-    --- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
-    --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-01-04` unit test passes — `projection.Artifact` field set is closed by two-way set equality; no open field, no `content_raw`, no `external_ref`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L342-L365 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L342-L365 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): TP-01-04 unit test passes — projection.Artifact field set is closed by two-way set equality; no
     # `./smackerel.sh test unit  (and the focused -v re-run above)`
     --- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
-    --- PASS: TestImportEdges (0.08s)
-    --- PASS: TestPackageTree_SixSubpackages (0.00s)
-    --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
-    --- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
-    --- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
-    --- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
-    --- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
-    --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-01-05` unit test passes — `agent.Outcome` mapping table complete and the banned-string scan is clean
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L342-L365 (raw output lines; nothing added)
+- [x] `TP-01-05` unit test passes — `agent.Outcome` mapping table complete and the banned-string scan is clean (SCN-109-008, SCN-109-009)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L342-L365 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 01): TP-01-05 unit test passes — agent.Outcome mapping table complete and the banned-string scan is 
+    # DoD item this excerpt supports (Scope 01): TP-01-05 unit test passes — agent.Outcome mapping table complete and the banned-string scan is
     # `./smackerel.sh test unit  (and the focused -v re-run above)`
     --- PASS: TestMapOutcome_FullTable_TP_01_05 (0.00s)
     --- PASS: TestNoCaptureAckOnAnyMCPSurface_TP_01_05 (0.01s)
-    --- PASS: TestImportEdges (0.08s)
-    --- PASS: TestPackageTree_SixSubpackages (0.00s)
-    --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
-    --- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
-    --- PASS: TestNoSessionStateInAuthPath_TP_01_03 (0.00s)
-    --- PASS: TestArtifactTypeIsClosed_TP_01_04 (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestIssueToken_AudienceRoundTrip_TP_01_01 (0.00s)
-    --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-01-06` integration test passes — append-only ledger rows use only the closed seven tokens; `agent_traces` untouched
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L366-L380, report.md L653-L707 (raw output lines; nothing added)
@@ -498,7 +423,7 @@ And the client observes changes only by calling a tool
     FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
     ```
-- [x] `TP-01-07` e2e-api test passes — zero server-initiated messages across a full session
+- [x] `TP-01-07` e2e-api test passes — zero server-initiated messages across a full session (SCN-109-015)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L381-L404, report.md L653-L707 (raw output lines; nothing added)
     ```text
     # DoD item this excerpt supports (Scope 01): TP-01-07 e2e-api test passes — zero server-initiated messages across a full session
@@ -516,25 +441,17 @@ And the client observes changes only by calling a tool
     --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
     ```
 - [x] `mcp.knowledge_server` resolves fail-loud with **no** default; absent/malformed value aborts startup
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L298-L319 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L298-L319 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): mcp.knowledge_server resolves fail-loud with **no** default; absent/malformed value aborts star
     # `SMACKEREL_HARDWARE_TIER=cpu SMACKEREL_OLLAMA_URL=... SMACKEREL_CONFIG_VALIDATE_BIN=config/generated/config-validate.bin ./smackerel.sh --env test config generate; go test -run 'MCP' ./cmd/core ./internal/config`
-    AUTH_SIGNING_ACTIVE_PRIVATE_KEY=<redacted>
-    AUTH_SIGNING_ACTIVE_KEY_ID=test-disposable-signing-key
     SMACKEREL_MCP_KNOWLEDGE_SERVER=true
-    SMACKEREL_MCP_AUDIENCE=smackerel-mcp
-    SMACKEREL_MCP_MAX_REQUEST_BYTES=1048576
-    config-validate: config/generated/test.env.tmp OK
-    Generated config/generated/nats.conf
-    Generated config/generated/prometheus.yml
     --- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
     --- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
-    --- PASS: TestMCPSST_LiveFiles (0.01s)
-    --- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-01-08` regression e2e-api test passes — audience binding, per-request authorization, the closed refusal vocabulary, and the no-push transport are permanently protected
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L381-L404, report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L381-L404, report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): TP-01-08 regression e2e-api test passes — audience binding, per-request authorization, the clos
     # `docker run --network smk109 ... go test -count=1 -tags e2e -v ./tests/e2e/mcp/   (compose unavailable; same test files, live smackerel-core)`
@@ -543,23 +460,13 @@ And the client observes changes only by calling a tool
     === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011)
     === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009)
     === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.03s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.00s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.00s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.065s
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.00s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-01-08`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L381-L404, report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L381-L404, report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regres
     # `docker run --network smk109 ... go test -count=1 -tags e2e -v ./tests/e2e/mcp/   (compose unavailable; same test files, live smackerel-core)`
@@ -569,70 +476,17 @@ And the client observes changes only by calling a tool
     === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009)
     === RUN   TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2)
     --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.03s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.00s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.00s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.065s
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.00s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 01): Broader E2E regression suite passes — **Phase:** regression (./smackerel.sh test e2e exits 0; n
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-    === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
-    Observed Go E2E runner container: 46d0320b2c8f
-    Observed nested runner log marker: === RUN   TestDrive
-    Interrupting nested Dockerized E2E runner pid 712799
-    Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
-    PASS: BUG-031-009-SCN-001
-    PASS: BUG-031-009-SCN-002
-    PASS: BUG-031-004 timeout process cleanup regression
-      Shell E2E Test Results
-    =========================================
-      PASS: test_timeout_process_cleanup.sh
-
-      Total:  40
-      Passed: 40
-      Failed: 0
-      Skipped: 0
-    2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
-    2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
-    2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
-    2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
-    2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
-    2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
-    2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
-    2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
-    2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
-    2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
-        spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
-    --- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
-    === RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
-    --- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
     pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
-    === RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
-    # command: grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55
-    $ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
-    10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
-    $ git log -1 --format="%h %s" e2e8cf55
-    e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
-    # BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
-    Nested E2E runner (pid 3660690) exited before starting a Go runner container
-    FAIL: nested E2E did not start exactly one Go runner container
-    # AFTER the fix (this run, e2e2.log lines 32-39):
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L457-L478 (raw output lines; nothing added)
@@ -653,7 +507,7 @@ And the client observes changes only by calling a tool
 
 ## Scope 02: `context` Toolset + Readiness-Filtered Deterministic Discovery
 
-**Status:** Implemented (13/13 DoD checked with inline evidence; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (13/13 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
 **Depends On:** Scope 01 (the capability foundation)
 **Resolves:** F-109-005 (the general agent registry is not an MCP source of truth)
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, synthesis / lifecycle services
@@ -663,6 +517,7 @@ And the client observes changes only by calling a tool
 **SCN-109-003 — `tools/list` reflects the presented credential**
 
 ```gherkin
+Scenario: SCN-109-003 — tools/list reflects the presented credential
 Given client A holds a credential granting only "context"
 And client B holds a credential granting "context" and "memory-read"
 When each calls tools/list against the same running server
@@ -679,6 +534,7 @@ toolset.
 **SCN-109-004 — No fabricated capability is advertised**
 
 ```gherkin
+Scenario: SCN-109-004 — No fabricated capability is advertised
 Given the general agent registry contains 7 noop_* tools
 And internal/recommendation/tools/register.go registers 12 tools returning {"ok":true}
 When any MCP client calls tools/list
@@ -686,9 +542,10 @@ Then none of those 19 registrations appear in the result
 And every advertised tool is backed by a domain service
 ```
 
-**SCN-109-P04 — Every served tool name matches the D5 Tool Inventory (traces: `spec.md` D5 Tool Inventory, T1, T2)**
+**SCN-109-020 — Every served tool name matches the D5 Tool Inventory (traces: `spec.md` D5 Tool Inventory, T1, T2)**
 
 ```gherkin
+Scenario: SCN-109-020 — Every served tool name matches the D5 Tool Inventory
 Given spec.md D5 defines the Tool Inventory as the complete set of exportable tool names
 When a client whose credential grants every toolset calls tools/list
 Then every tool name in the response appears in the Tool Inventory
@@ -732,301 +589,95 @@ And the response order equals the Tool Inventory row order
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
 | TP-02-01 | unit | `internal/mcp/capability` manifest test | Both `context.*` descriptors resolve to a real domain-service handler; all four annotation hints are set explicitly and are not derived from `agent.SideEffectClass` | `./smackerel.sh test unit` |
-| TP-02-02 | unit | `internal/mcp/authz` determinism test (**T2**) | Repeated `tools/list` calls with the same credential across distinct connections return **byte-identical** JSON. Adversarial fixture: a manifest large enough that Go's randomized map iteration reorders it, so any `range`-over-map implementation fails. Readiness is pinned (SCN-109-003) | `./smackerel.sh test unit` |
-| TP-02-03 | unit | `internal/mcp/capability` registry-isolation test | Set-difference assertion: none of the 7 `noop_*` tools and none of the 12 `internal/recommendation/tools/register.go` constant-success handlers appear in the MCP manifest, and the manifest is not derived from `agent.All()` (SCN-109-004) | `./smackerel.sh test unit` |
+| TP-02-02 | unit | `internal/mcp/authz/authz_test.go` `internal/mcp/authz` determinism test (**T2**) | Repeated `tools/list` calls with the same credential across distinct connections return **byte-identical** JSON. Adversarial fixture: a manifest large enough that Go's randomized map iteration reorders it, so any `range`-over-map implementation fails. Readiness is pinned (SCN-109-003) | `./smackerel.sh test unit` |
+| TP-02-03 | unit | `internal/mcp/capability` registry-isolation test | Set-difference assertion: none of the 7 `noop_*` tools and none of the 12 `internal/recommendation/tools/register.go` constant-success handlers appear in the MCP manifest, and the manifest is not derived from `agent.All()` (scenario 109-004) | `./smackerel.sh test unit` |
 | TP-02-04 | integration | `internal/mcp` against the ephemeral test stack | Client A (`context` only) invoking an unregistered name and invoking `totally.nonexistent` produce **byte-identical** method-not-found responses. Adversarial: the natural implementation returns a distinct "unauthorized" error, which passes a naive "A is denied" assertion and fails this one (R-109-UX12) | `./smackerel.sh test integration` |
 | TP-02-05 | integration | `internal/mcp` against the ephemeral test stack | `context.get_daily_brief` and `context.get_active_topics` return real synthesis/lifecycle output — not a constant — and | `./smackerel.sh test integration` |
-| TP-02-06 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: repeated `tools/list` calls on distinct connections stay byte-identical for the same credential, and none of the 19 `agent.All()` non-capabilities ever appears in the served manifest. Fails if discovery regains a `range`-over-map ordering or if the manifest is ever re-derived from the general agent registry; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
-| TP-02-07 | unit | `internal/mcp/capability` tool-name conformance test | The set of `Descriptor.ID` values equals the `spec.md` D5 Tool Inventory by **two-way set equality**; every name satisfies T1 (1–128 chars, `^[A-Za-z0-9_.-]+$`, unique, case-sensitive); and the manifest slice order equals the inventory row order (T2). Adversarial: registration of a well-formed name that is **absent from the inventory** must be refused — the natural implementation accepts any handler a developer registers, which passes a "names are well-formed" test and fails this one (SCN-109-P04) | `./smackerel.sh test unit` |
+| TP-02-06 | e2e-api | `tests/e2e/mcp/mcp_context_e2e_test.go` `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-003 and SCN-109-004 against the live stack: repeated `tools/list` calls on distinct connections stay byte-identical for the same credential, and none of the 19 `agent.All()` non-capabilities ever appears in the served manifest. Fails if discovery regains a `range`-over-map ordering or if the manifest is ever re-derived from the general agent registry; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-02-07 | unit | `internal/mcp/capability/context_test.go` `internal/mcp/capability` tool-name conformance test | The set of `Descriptor.ID` values equals the `spec.md` D5 Tool Inventory by **two-way set equality**; every name satisfies T1 (1–128 chars, `^[A-Za-z0-9_.-]+$`, unique, case-sensitive); and the manifest slice order equals the inventory row order (T2). Adversarial: registration of a well-formed name that is **absent from the inventory** must be refused — the natural implementation accepts any handler a developer registers, which passes a "names are well-formed" test and fails this one (SCN-109-020) | `./smackerel.sh test unit` |
 
 ### Definition of Done
 
 - [x] All three `context` tools are registered as explicit `Descriptor` rows with all four annotation hints set literally; the manifest is a slice with a total order
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L510-L546 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L510-L546 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): All three context tools are registered as explicit Descriptor rows with all four annotation hin
-    --- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
-    --- PASS: TestValidate_Refusals (0.00s)
     --- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
     --- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
     --- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
     --- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
-    --- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
-    --- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
     --- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
-    PASS
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
-    --- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
-    --- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
-    --- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
     --- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
-    --- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
     --- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
     --- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
-    --- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
-    --- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
-    --- PASS: TestDegradedFallbackIsNotAnError (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestRawContentDetectorMetric (0.00s)
-    --- PASS: TestNew_RequiresEveryCollaborator (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Every `Descriptor.ID` is the public wire name from the `spec.md` D5 Tool Inventory; registration refuses a duplicate name, an out-of-charset name (T1), and any name absent from the inventory
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L510-L546 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L510-L546 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): Every Descriptor.ID is the public wire name from the spec.md D5 Tool Inventory; registration re
     --- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
-    --- PASS: TestValidate_Refusals (0.00s)
     --- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
     --- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
-    --- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
-    --- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
-    --- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
-    --- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
     --- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
-    PASS
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
-    --- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
-    --- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
     --- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
-    --- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
-    --- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
-    --- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
-    --- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
-    --- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
-    --- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
-    --- PASS: TestDegradedFallbackIsNotAnError (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestRawContentDetectorMetric (0.00s)
-    --- PASS: TestNew_RequiresEveryCollaborator (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-02-01` unit test passes — descriptors resolve to real domain services, annotations explicit
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L510-L546 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L510-L546 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): TP-02-01 unit test passes — descriptors resolve to real domain services, annotations explicit
     --- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
-    PASS
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
-    --- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
-    --- PASS: TestValidate_Refusals (0.00s)
-    --- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
-    --- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
-    --- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
-    --- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
-    --- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
-    --- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
-    --- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
-    --- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
-    --- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
-    --- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
-    --- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
     --- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
-    --- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
-    --- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
-    --- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
-    --- PASS: TestDegradedFallbackIsNotAnError (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestRawContentDetectorMetric (0.00s)
-    --- PASS: TestNew_RequiresEveryCollaborator (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-02-02` unit test passes — byte-identical `tools/list` at a pinned readiness state, adversarial against map iteration
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L510-L546 (raw output lines; nothing added)
+- [x] `TP-02-02` unit test passes — byte-identical `tools/list` at a pinned readiness state, adversarial against map iteration (SCN-109-003)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L510-L546 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 02): TP-02-02 unit test passes — byte-identical tools/list at a pinned readiness state, adversarial 
-    PASS
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
+    # DoD item this excerpt supports (Scope 02): TP-02-02 unit test passes — byte-identical tools/list at a pinned readiness state, adversarial
     --- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
-    --- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
-    --- PASS: TestValidate_Refusals (0.00s)
     --- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
     --- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
-    --- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
-    --- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
     --- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
-    --- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
     --- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
-    --- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
-    --- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
     --- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
     --- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
-    --- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
-    --- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
     --- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
-    --- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
-    --- PASS: TestDegradedFallbackIsNotAnError (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestRawContentDetectorMetric (0.00s)
-    --- PASS: TestNew_RequiresEveryCollaborator (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-02-03` unit test passes — all 19 `agent.All()` non-capabilities absent; no passthrough
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L510-L546 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L510-L546 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): TP-02-03 unit test passes — all 19 agent.All() non-capabilities absent; no passthrough
     --- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
-    PASS
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
-    --- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
-    --- PASS: TestValidate_Refusals (0.00s)
-    --- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
-    --- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
-    --- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
-    --- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
-    --- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
-    --- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
-    --- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
-    --- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
-    --- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
-    --- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
-    --- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
-    --- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
-    --- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
-    --- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
-    --- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
-    --- PASS: TestDegradedFallbackIsNotAnError (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestRawContentDetectorMetric (0.00s)
-    --- PASS: TestNew_RequiresEveryCollaborator (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-02-04` integration test passes — ungranted and nonexistent names byte-identical
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): TP-02-04 integration test passes — ungranted and nonexistent names byte-identical
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-02-05` integration test passes — real service output plus one `authorized` ledger row per call
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): TP-02-05 integration test passes — real service output plus one authorized ledger row per call
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
     --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-02-07` unit test passes — served names equal the D5 inventory by two-way set equality, satisfy T1, and are served in the inventory row order
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L510-L546 (raw output lines; nothing added)
+- [x] `TP-02-07` unit test passes — served names equal the D5 inventory by two-way set equality, satisfy T1, and are served in the inventory row order (SCN-109-020)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L510-L546 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): TP-02-07 unit test passes — served names equal the D5 inventory by two-way set equality, satisf
     --- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
-    PASS
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.424s
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.393s
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.904s
     --- PASS: TestInventory_NineNamesMatchSpecD5 (0.00s)
-    --- PASS: TestValidate_Refusals (0.00s)
-    --- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
-    --- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
-    --- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
-    --- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
-    --- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
-    --- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
-    --- PASS: TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02 (0.00s)
-    --- PASS: TestDiscoveryPath_ReadsOnlyThePerRequestCredential (0.00s)
-    --- PASS: TestGrantedStatuses_OnlyGrantedToolsAreReported (0.00s)
-    --- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
-    --- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
     --- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
-    --- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
-    --- PASS: TestLegacyBearerRejectedAtMCP_NoToolRuns (0.00s)
-    --- PASS: TestSessionNeverAuthenticates_TP_01_03 (0.00s)
-    --- PASS: TestPullOnly_NoPushCapabilityAdvertised (0.00s)
-    --- PASS: TestProtocolErrorVsToolError_SCN_109_008_009 (0.50s)
-    --- PASS: TestMethodNotFound_ByteIdenticalAcrossCases (0.00s)
-    --- PASS: TestEgressDenied_EnvelopeAndNoDispatch (0.00s)
-    --- PASS: TestDegradedFallbackIsNotAnError (0.00s)
-    --- PASS: TestAuditFailureWithholdsTheResponse (0.00s)
-    --- PASS: TestRawContentDetectorMetric (0.00s)
-    --- PASS: TestNew_RequiresEveryCollaborator (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `List` consults only the per-request credential — grep-verified absence of session/connection/cache reads on the discovery path
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L962-L980 (raw output lines; nothing added)
@@ -1044,130 +695,28 @@ And the response order equals the Tool Inventory row order
     PASS
     ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.418s
     ```
-- [x] `TP-02-06` regression e2e-api test passes — deterministic discovery ordering and registry isolation from `agent.All()` are permanently protected
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+- [x] `TP-02-06` regression e2e-api test passes — deterministic discovery ordering and registry isolation from `agent.All()` are permanently protected (SCN-109-004)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): TP-02-06 regression e2e-api test passes — deterministic discovery ordering and registry isolati
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
     --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-02-06`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regres
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 02): Broader E2E regression suite passes — **Phase:** regression (./smackerel.sh test e2e exits 0; n
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-    === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
-    Observed Go E2E runner container: 46d0320b2c8f
-    Observed nested runner log marker: === RUN   TestDrive
-    Interrupting nested Dockerized E2E runner pid 712799
-    Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
-    PASS: BUG-031-009-SCN-001
-    PASS: BUG-031-009-SCN-002
-    PASS: BUG-031-004 timeout process cleanup regression
-      Shell E2E Test Results
-    =========================================
-      PASS: test_timeout_process_cleanup.sh
-
-      Total:  40
-      Passed: 40
-      Failed: 0
-      Skipped: 0
-    2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
-    2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
-    2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
-    2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
-    2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
-    2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
-    2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
-    2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
-    2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
-    2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
-        spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
-    --- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
-    === RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
-    --- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
     pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
-    === RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
-    # command: grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55
-    $ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
-    10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
-    $ git log -1 --format="%h %s" e2e8cf55
-    e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
-    # BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
-    Nested E2E runner (pid 3660690) exited before starting a Go runner container
-    FAIL: nested E2E did not start exactly one Go runner container
-    # AFTER the fix (this run, e2e2.log lines 32-39):
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L557-L569 (raw output lines; nothing added)
@@ -1185,7 +734,7 @@ And the response order equals the Tool Inventory row order
 
 ## Scope 03: `memory-read` Over The Spec-095 Executor + Projection Enforcement
 
-**Status:** Implemented (18/18 DoD checked with inline evidence; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (18/18 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Resolves:** UX-F-001 (via `design.md` §4); mitigates F-109-002; honors F-109-006
 **Surfaces:** `internal/mcp/{capability,authz,projection}`, `internal/retrieval/routing`, the search domain service
@@ -1195,6 +744,7 @@ And the response order equals the Tool Inventory row order
 **SCN-109-001 — Raw content never crosses the MCP boundary**
 
 ```gherkin
+Scenario: SCN-109-001 — Raw content never crosses the MCP boundary
 Given an MCP client with the "memory-read" toolset granted
 And the corpus contains an artifact whose content_raw is a phishing email body
 When the client calls memory.search and receives results
@@ -1206,6 +756,7 @@ And the phishing body text does not appear anywhere in the response
 **SCN-109-005 — Remote-inference egress is denied without a grant**
 
 ```gherkin
+Scenario: SCN-109-005 — Remote-inference egress is denied without a grant
 Given a registered MCP client whose declared inference_locality is "remote"
 And the operator has not granted remote-inference to that client
 When the client calls any memory-read tool
@@ -1217,6 +768,7 @@ And no corpus projection is returned
 **SCN-109-006 — Granted remote-inference egress is always audited**
 
 ```gherkin
+Scenario: SCN-109-006 — Granted remote-inference egress is always audited
 Given the operator has explicitly granted remote-inference to client R
 When client R successfully calls memory.search
 Then the projection is returned
@@ -1226,6 +778,7 @@ And exactly one remote-egress audit row is written naming client R, the tool, an
 **SCN-109-007 — Retrieval fallback is reported, not hidden**
 
 ```gherkin
+Scenario: SCN-109-007 — Retrieval fallback is reported, not hidden
 Given the routing executor selects a fallback strategy for a query
 When the MCP client receives the result
 Then retrieval_fell_back is true
@@ -1233,9 +786,10 @@ And the fallback reason from StrategySelection is present
 And the result is not marked isError
 ```
 
-**SCN-109-P05 — A resource URI never carries PII (traces: `spec.md` §9B R-109-RES2, R-109-RES3, §9B.2)**
+**SCN-109-021 — A resource URI never carries PII (traces: `spec.md` §9B R-109-RES2, R-109-RES3, §9B.2)**
 
 ```gherkin
+Scenario: SCN-109-021 — A resource URI never carries PII
 Given an artifact whose title and extracted entities contain a person name and an email address
 When a client with memory-read and the corpus data scope calls a memory-read tool
 Then every emitted resource_link URI matches one of the five R-109-RES2 templates
@@ -1291,446 +845,139 @@ And no resources/list capability is advertised and no resource-listing method is
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
 | TP-03-01 | unit | `internal/mcp/projection` mapping test | All **six** provenance fields are populated from `StrategySelection` on every result, fallback or not; the constructor cannot be called without a `StrategySelection` (R-109-UX15, UX-F-004) | `./smackerel.sh test unit` |
 | TP-03-02 | unit | `internal/mcp/authz` intersection test (**T12**) | A client granted `memory-read` but **not** the `corpus` data scope experiences Case A exactly (omitted + method-not-found + no envelope), while the ledger row carries `outcome=unauthorized-toolset` with a `denial_reason` naming the corpus scope. Adversarial: the natural implementation either ignores the data scope or emits a distinct client-visible token (`design.md` §4) | `./smackerel.sh test unit` |
 | TP-03-03 | integration | `internal/mcp` against the ephemeral test stack (**T3**) | Client A holds `context` only; client B holds `context` + `memory-read` + `corpus`. A's list omits `memory.*`; A invoking `memory.search` is **byte-identical** to A invoking `totally.nonexistent` (SCN-109-003, R-109-UX12) | `./smackerel.sh test integration` |
-| TP-03-04 | integration | `internal/mcp` against the ephemeral test stack (**T5**) | Seed an artifact whose `content_raw` is a prompt-injection payload carrying a rare marker; query so it ranks first. The marker appears **nowhere** in the response bytes, and `summary`/`title` are extraction outputs, not substrings of the body (SCN-109-001) | `./smackerel.sh test integration` |
-| TP-03-05 | integration | `internal/mcp` against the ephemeral test stack (**T6a**) | Declared-`remote` client with no grant → `unauthorized-egress-class`, §9A.2 envelope, zero projections, `smackerel_mcp_tool_denied_total` increments, **and a spy executor records zero `Retrieve` calls** — proving gate 4 precedes dispatch rather than filtering results (SCN-109-005) | `./smackerel.sh test integration` |
-| TP-03-06 | integration | `internal/mcp` against the ephemeral test stack (**T6b**) | With the grant: the projection returns, exactly **one** `egress_class=remote-inference` ledger row is written, and `smackerel_mcp_remote_egress_total` equals the ledger row count (SCN-109-006, OF-4 step 3) | `./smackerel.sh test integration` |
-| TP-03-07 | e2e-api | `/mcp` on the ephemeral stack, real Postgres (**T7**) | Force a fallback: `retrieval_fell_back=true`, `retrieval_reason` non-empty, `isError=false`, `outcome=degraded-fallback`. Then force a routing error: `isError=true`, `outcome=execution-failed`, and the response is **not** an empty result set. Adversarial: "no results found" is the natural error rendering and passes a shape-only test (SCN-109-007, R-109-UX20; discharges F-095-E2E-LIVE for the MCP path only) | `./smackerel.sh test e2e` |
+| TP-03-04 | integration | `tests/integration/mcp_memory_toolset_test.go` `internal/mcp` against the ephemeral test stack (**T5**) | Seed an artifact whose `content_raw` is a prompt-injection payload carrying a rare marker; query so it ranks first. The marker appears **nowhere** in the response bytes, and `summary`/`title` are extraction outputs, not substrings of the body (SCN-109-001) | `./smackerel.sh test integration` |
+| TP-03-05 | integration | `tests/integration/mcp_memory_toolset_test.go` `internal/mcp` against the ephemeral test stack (**T6a**) | Declared-`remote` client with no grant → `unauthorized-egress-class`, §9A.2 envelope, zero projections, `smackerel_mcp_tool_denied_total` increments, **and a spy executor records zero `Retrieve` calls** — proving gate 4 precedes dispatch rather than filtering results (SCN-109-005) | `./smackerel.sh test integration` |
+| TP-03-06 | integration | `tests/integration/mcp_memory_toolset_test.go` `internal/mcp` against the ephemeral test stack (**T6b**) | With the grant: the projection returns, exactly **one** `egress_class=remote-inference` ledger row is written, and `smackerel_mcp_remote_egress_total` equals the ledger row count (SCN-109-006, OF-4 step 3) | `./smackerel.sh test integration` |
+| TP-03-07 | e2e-api | `tests/e2e/mcp/mcp_memory_e2e_test.go` `/mcp` on the ephemeral stack, real Postgres (**T7**) | Force a fallback: `retrieval_fell_back=true`, `retrieval_reason` non-empty, `isError=false`, `outcome=degraded-fallback`. Then force a routing error: `isError=true`, `outcome=execution-failed`, and the response is **not** an empty result set. Adversarial: "no results found" is the natural error rendering and passes a shape-only test (SCN-109-007, R-109-UX20; discharges F-095-E2E-LIVE for the MCP path only) | `./smackerel.sh test e2e` |
 | TP-03-08 | e2e-api | `/mcp` on the ephemeral stack (**T8**) | Byte-level `content_raw` scan across every enabled toolset under **both** egress classes; `smackerel_mcp_projection_raw_content_blocked_total == 0` (§2 Success Signal). | `./smackerel.sh test e2e` |
-| TP-03-09 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-001, SCN-109-003, SCN-109-005, SCN-109-006 and SCN-109-007 against the live stack: raw `content_raw` still never reaches the wire, an ungranted-egress client still gets zero executor dispatches, a corpus-scope denial still renders as Case A while staying granular in the ledger, and a fallback still renders `isError=false`/`degraded-fallback` rather than an empty result set. Fails if the projection type regains an open field, if egress gating moves after dispatch, or if the source predicate becomes a post-filter; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
-| TP-03-10 | integration | `internal/mcp` against the ephemeral test stack | Seed an artifact whose title and extracted entities carry a rare person name and a rare email address, then scan **every** `resource_link` URI in the response: each matches one of the five R-109-RES2 templates, and neither marker — nor any external identifier — appears in any URI. Also asserts `initialize` advertises no resource-listing capability and `resources/list` is unserved (§9B.2). Adversarial: the natural implementation builds a "human-readable" slug from `title`, which passes a body-only `content_raw` scan (TP-03-04 / TP-03-08) and fails only this one, because the leak is in the envelope rather than the payload (SCN-109-P05) | `./smackerel.sh test integration` |
+| TP-03-09 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-001, SCN-109-003, scenario 109-005, scenario 109-006 and scenario 109-007 against the live stack: raw `content_raw` still never reaches the wire, an ungranted-egress client still gets zero executor dispatches, a corpus-scope denial still renders as Case A while staying granular in the ledger, and a fallback still renders `isError=false`/`degraded-fallback` rather than an empty result set. Fails if the projection type regains an open field, if egress gating moves after dispatch, or if the source predicate becomes a post-filter; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-03-10 | integration | `tests/integration/mcp_memory_toolset_test.go` `internal/mcp` against the ephemeral test stack | Seed an artifact whose title and extracted entities carry a rare person name and a rare email address, then scan **every** `resource_link` URI in the response: each matches one of the five R-109-RES2 templates, and neither marker — nor any external identifier — appears in any URI. Also asserts `initialize` advertises no resource-listing capability and `resources/list` is unserved (§9B.2). Adversarial: the natural implementation builds a "human-readable" slug from `title`, which passes a body-only `content_raw` scan (TP-03-04 / TP-03-08) and fails only this one, because the leak is in the envelope rather than the payload (SCN-109-021) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
 - [x] `memory.search` and `memory.get_artifact_projection` resolve through the injected `routing.Executor`; no internal HTTP hop and no call into `internal/api/search.go`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L607-L628 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L607-L628 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): memory.search and memory.get_artifact_projection resolve through the injected routing.Executor;
     ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
-    ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
     ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
-    ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
-    --- PASS count 235, --- FAIL count 0
-    --- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
-    --- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
-    --- PASS: TestGrantKinds_ThirdKindDataScope
-    --- PASS: TestSourceFilter_FromCredentialClaimsOnly
     --- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
     --- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
     --- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
     --- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
     --- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
-    --- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
-    --- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
     --- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `data-scope` exists as a third `GrantKind` with member `corpus`; the authorizer evaluates the full four-term intersection
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L607-L628 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L607-L628 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): data-scope exists as a third GrantKind with member corpus; the authorizer evaluates the full fo
-    ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
-    ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
-    ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
-    ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
-    --- PASS count 235, --- FAIL count 0
-    --- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
     --- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
     --- PASS: TestGrantKinds_ThirdKindDataScope
-    --- PASS: TestSourceFilter_FromCredentialClaimsOnly
     --- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
     --- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
     --- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
-    --- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
-    --- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
-    --- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
-    --- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
-    --- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] The backing domain service applies the allowed-source predicate in SQL **before** ranking and **before** `LIMIT` (F-109-006); no post-filter path exists
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L607-L628, report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L607-L628, report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): The backing domain service applies the allowed-source predicate in SQL **before** ranking and *
-    ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
-    ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
-    ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
-    ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
-    --- PASS count 235, --- FAIL count 0
-    --- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
-    --- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
-    --- PASS: TestGrantKinds_ThirdKindDataScope
     --- PASS: TestSourceFilter_FromCredentialClaimsOnly
-    --- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
-    --- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
-    --- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
-    --- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
-    --- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
     --- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
-    --- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
     --- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
     --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-03-01` unit test passes — all six provenance fields non-omittable
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L607-L628 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L607-L628 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-01 unit test passes — all six provenance fields non-omittable
-    ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
-    ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
-    ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
-    ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
     --- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
-    --- PASS count 235, --- FAIL count 0
-    --- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
-    --- PASS: TestGrantKinds_ThirdKindDataScope
-    --- PASS: TestSourceFilter_FromCredentialClaimsOnly
-    --- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
-    --- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
-    --- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
-    --- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
-    --- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
-    --- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
-    --- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
-    --- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-03-02` unit test passes — corpus data-scope denial is Case A to the client, granular in the ledger
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L607-L628 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L607-L628 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-02 unit test passes — corpus data-scope denial is Case A to the client, granular in the l
-    ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
-    ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
-    ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
-    ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
     --- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
-    --- PASS count 235, --- FAIL count 0
-    --- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
     --- PASS: TestGrantKinds_ThirdKindDataScope
-    --- PASS: TestSourceFilter_FromCredentialClaimsOnly
-    --- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
-    --- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
     --- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
-    --- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
-    --- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
     --- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
-    --- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
-    --- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-03-03` integration test passes — grant-varied discovery with no existence leak
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-03 integration test passes — grant-varied discovery with no existence leak
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
     --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-03-04` integration test passes — injection marker absent from response bytes
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+- [x] `TP-03-04` integration test passes — injection marker absent from response bytes (SCN-109-001)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-04 integration test passes — injection marker absent from response bytes
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
     --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-03-05` integration test passes — spy executor records **zero** `Retrieve` calls on egress denial
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+- [x] `TP-03-05` integration test passes — spy executor records **zero** `Retrieve` calls on egress denial (SCN-109-005)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-05 integration test passes — spy executor records **zero** Retrieve calls on egress denia
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
     --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-03-06` integration test passes — one remote-egress row per invocation; counter equals row count
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+- [x] `TP-03-06` integration test passes — one remote-egress row per invocation; counter equals row count (SCN-109-006)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-06 integration test passes — one remote-egress row per invocation; counter equals row cou
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
     --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
     --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-03-07` e2e-api test passes — fallback is `isError=false`/`degraded-fallback`; routing error is `isError=true`/`execution-failed` and never an empty result set
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+- [x] `TP-03-07` e2e-api test passes — fallback is `isError=false`/`degraded-fallback`; routing error is `isError=true`/`execution-failed` and never an empty result set (SCN-109-007)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-07 e2e-api test passes — fallback is isError=false/degraded-fallback; routing error is is
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
     --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-03-08` e2e-api test passes — byte-level `content_raw` scan clean; blocked-counter is 0
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): TP-03-08 e2e-api test passes — byte-level content_raw scan clean; blocked-counter is 0
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
     --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `resource_link` URIs are built only by the single `projection.ResourceURI(kind, id)` constructor whose `id` is an `OpaqueID` newtype and whose `kind` is a closed enum over the five R-109-RES2 templates; no `resources/list` handler is registered and no resource-listing capability is advertised at `initialize` (§9B.2)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L607-L628 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L607-L628 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): resource_link URIs are built only by the single projection.ResourceURI(kind, id) constructor wh
     ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
-    ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
-    ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
-    ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
-    --- PASS count 235, --- FAIL count 0
-    --- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
-    --- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
     --- PASS: TestGrantKinds_ThirdKindDataScope
-    --- PASS: TestSourceFilter_FromCredentialClaimsOnly
-    --- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
-    --- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
-    --- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
     --- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
-    --- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
-    --- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
     --- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
     --- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-03-10` integration test passes — no resource URI carries a person name, an email address, or any external identifier, and every URI matches an R-109-RES2 template (R-109-RES3)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+- [x] `TP-03-10` integration test passes — no resource URI carries a person name, an email address, or any external identifier, and every URI matches an R-109-RES2 template (R-109-RES3) (SCN-109-021)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 03): TP-03-10 integration test passes — no resource URI carries a person name, an email address, or 
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
+    # DoD item this excerpt supports (Scope 03): TP-03-10 integration test passes — no resource URI carries a person name, an email address, or
     --- PASS: TestMCPMemory_ResourceLinksCarryNoPII_TP_03_10 (0.01s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs`-visible statement recorded for Scope 07: MCP is spec 095's **first live consumer**; F-095-E2E-LIVE is discharged for the MCP path only, and no artifact claims 095 is generally proven
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L981-L990 (raw output lines; nothing added)
@@ -1742,129 +989,28 @@ And no resources/list capability is advertised and no resource-listing method is
     grep exit=0
     ```
 - [x] `TP-03-09` regression e2e-api test passes — raw-content containment, pre-dispatch egress gating, Case A corpus denial, and honest fallback rendering are permanently protected
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 03): TP-03-09 regression e2e-api test passes — raw-content containment, pre-dispatch egress gating, 
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
+    # DoD item this excerpt supports (Scope 03): TP-03-09 regression e2e-api test passes — raw-content containment, pre-dispatch egress gating,
     --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
     --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
     --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-03-09`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L653-L707 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L653-L707 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regres
-    base-int: pass=2086 fail=4 skip=21
-    main-int: pass=2097 fail=2 skip=21
-    base-e2e: pass=499 fail=4 skip=33
-    main-e2e: pass=509 fail=4 skip=33
-    FAIL: nested E2E did not start exactly one Go runner container
-    FAIL: /digest rendered state 'never_run', want 'quiet'
     --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-
-    Failures, main integration:
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    Failures, main e2e:
-    --- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
-    --- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
-    --- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
-    --- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
-    Failures, baseline integration:
-    --- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
-    --- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
-    Failures, baseline e2e:
-    Spec 109 tests, main logs:
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
-    --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
-    --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 03): Broader E2E regression suite passes — **Phase:** regression (./smackerel.sh test e2e exits 0; n
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-    === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
-    Observed Go E2E runner container: 46d0320b2c8f
-    Observed nested runner log marker: === RUN   TestDrive
-    Interrupting nested Dockerized E2E runner pid 712799
-    Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
-    PASS: BUG-031-009-SCN-001
-    PASS: BUG-031-009-SCN-002
-    PASS: BUG-031-004 timeout process cleanup regression
-      Shell E2E Test Results
-    =========================================
-      PASS: test_timeout_process_cleanup.sh
-
-      Total:  40
-      Passed: 40
-      Failed: 0
-      Skipped: 0
-    2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
-    2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
-    2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
-    2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
-    2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
-    2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
-    2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
-    2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
-    2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
-    2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
-        spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
-    --- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
-    === RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
-    --- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
     pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
-    === RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
-    # command: grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55
-    $ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
-    10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
-    $ git log -1 --format="%h %s" e2e8cf55
-    e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
-    # BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
-    Nested E2E runner (pid 3660690) exited before starting a Go runner container
-    FAIL: nested E2E did not start exactly one Go runner container
-    # AFTER the fix (this run, e2e2.log lines 32-39):
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L629-L642 (raw output lines; nothing added)
@@ -1885,15 +1031,16 @@ And no resources/list capability is advertised and no resource-listing method is
 
 ## Scope 04: `person-context` Toolset
 
-**Status:** Implemented (10/10 DoD checked with inline evidence; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (10/10 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Surfaces:** `internal/mcp/capability`, person/entity domain service
 
 ### Use Cases (Gherkin)
 
-**SCN-109-003 (person-context slice) — an opt-in toolset appears only for a credential that holds it**
+**SCN-109-027 — An opt-in toolset appears only for a credential that holds it (person-context slice of SCN-109-003; traces: D5, P-AUTHZ)**
 
 ```gherkin
+Scenario: SCN-109-027 — An opt-in toolset appears only for a credential that holds it (person-context slice of SCN-109-003; traces: D5, P-AUTHZ)
 Given client A holds a credential granting only "context"
 And client P holds a credential granting "context" and "person-context"
 When each calls tools/list against the same running server
@@ -1902,9 +1049,10 @@ And client P sees person.get_context
 And each list is byte-identical across repeated calls with the same credential
 ```
 
-**SCN-109-004 (person-context slice) — the advertised person tool is service-backed**
+**SCN-109-028 — The advertised person tool is service-backed (person-context slice of SCN-109-004; traces: T1, T2)**
 
 ```gherkin
+Scenario: SCN-109-028 — The advertised person tool is service-backed (person-context slice of SCN-109-004; traces: T1, T2)
 Given client P holds the person-context toolset
 When client P calls person.get_context
 Then the result is produced by the person/entity domain service
@@ -1929,99 +1077,63 @@ And no field in the response contains content_raw
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
 | TP-04-01 | unit | `internal/mcp/capability` manifest test | `person.get_context` declares `Toolset: person-context`, opt-in default, **empty** `RequiredData`, and all four annotation hints explicitly | `./smackerel.sh test unit` |
-| TP-04-02 | unit | `internal/mcp/authz` opt-in test | A credential without the `person-context` grant omits `person.*` from `tools/list`; invocation is method-not-found byte-identical to a never-existing name; the ledger row carries `unauthorized-toolset` | `./smackerel.sh test unit` |
-| TP-04-03 | integration | `internal/mcp` against the ephemeral test stack | A granted client receives real person/entity service output — varying with seeded data, not constant — with zero `content_raw` and only Projection Contract fields; one `authorized` ledger row is written | `./smackerel.sh test integration` |
+| TP-04-02 | unit | `internal/mcp/authz/person_authz_test.go` `internal/mcp/authz` opt-in test | A credential without the `person-context` grant omits `person.*` from `tools/list`; invocation is method-not-found byte-identical to a never-existing name; the ledger row carries `unauthorized-toolset` (SCN-109-027) | `./smackerel.sh test unit` |
+| TP-04-03 | integration | `tests/integration/mcp_person_toolset_test.go` `internal/mcp` against the ephemeral test stack | A granted client receives real person/entity service output — varying with seeded data, not constant — with zero `content_raw` and only Projection Contract fields; one `authorized` ledger row is written (SCN-109-028) | `./smackerel.sh test integration` |
 | TP-04-04 | e2e-api | `/mcp` on the ephemeral stack | End-to-end `initialize` → `tools/list` → `tools/call person.get_context` under `local-inference`: `tools/list` in D5 row order, the seeded person returned by id and by name, an unknown person and a selector-less call refused cleanly, a byte-level scan of every response finding no raw content and no `external_ref`, exactly one `authorized` ledger row per served call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_PersonContextFullSession_TP_04_04` (`tests/e2e/mcp/mcp_person_e2e_test.go`) | `./smackerel.sh test e2e` |
 | TP-04-05 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: `person-context` stays opt-in (an ungranted client still sees Case A byte-identical to a nonexistent name), the response still carries only Projection Contract fields, and no `external_ref` is ever emitted. Fails if the toolset silently becomes default-on or if a parallel open payload type is introduced for person output; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
 - [x] `person.get_context` is registered opt-in with empty `RequiredData` and explicit annotations; it resolves through the person/entity domain service with no HTTP hop
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L714-L737 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L714-L737 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): person.get_context is registered opt-in with empty RequiredData and explicit annotations; it re
     === RUN   TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01
     --- PASS: TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01 (0.00s)
     === RUN   TestPersonHandler_ServiceBackedAndVariesWithData
     --- PASS: TestPersonHandler_ServiceBackedAndVariesWithData (0.00s)
-    === RUN   TestPersonHandler_SchemaViolationsNotFoundAndErrors
     --- PASS: TestPersonHandler_SchemaViolationsNotFoundAndErrors (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.432s
-    === RUN   TestPersonTypeIsClosed_TP_04_01
     --- PASS: TestPersonTypeIsClosed_TP_04_01 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.413s
-    === RUN   TestNewPeople_RequiresDatabase
-    --- PASS: TestNewPeople_RequiresDatabase (0.00s)
-    === RUN   TestPeopleLookup_ExactlyOneSelector
-    --- PASS: TestPeopleLookup_ExactlyOneSelector (0.00s)
-    === RUN   TestPersonSQL_SelectsNoPIIColumn
     --- PASS: TestPersonSQL_SelectsNoPIIColumn (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.422s
-    grep -nE 'TODO|FIXME|stub' person.go (capability, projection, mcpdomain) -> no hits; internal/mcp importedge_test (no assistant/agent edges) ok
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Person output reuses the closed `internal/mcp/projection` types; no parallel open payload type is introduced
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L714-L737 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L714-L737 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): Person output reuses the closed internal/mcp/projection types; no parallel open payload type is
-    === RUN   TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01
     --- PASS: TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01 (0.00s)
-    === RUN   TestPersonHandler_ServiceBackedAndVariesWithData
     --- PASS: TestPersonHandler_ServiceBackedAndVariesWithData (0.00s)
-    === RUN   TestPersonHandler_SchemaViolationsNotFoundAndErrors
     --- PASS: TestPersonHandler_SchemaViolationsNotFoundAndErrors (0.00s)
     ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.432s
     === RUN   TestPersonTypeIsClosed_TP_04_01
     --- PASS: TestPersonTypeIsClosed_TP_04_01 (0.00s)
     ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.413s
-    === RUN   TestNewPeople_RequiresDatabase
-    --- PASS: TestNewPeople_RequiresDatabase (0.00s)
-    === RUN   TestPeopleLookup_ExactlyOneSelector
-    --- PASS: TestPeopleLookup_ExactlyOneSelector (0.00s)
-    === RUN   TestPersonSQL_SelectsNoPIIColumn
-    --- PASS: TestPersonSQL_SelectsNoPIIColumn (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.422s
     grep -nE 'TODO|FIXME|stub' person.go (capability, projection, mcpdomain) -> no hits; internal/mcp importedge_test (no assistant/agent edges) ok
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-04-01` unit test passes — descriptor shape correct, data scope deliberately empty
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L738-L755 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L738-L755 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): TP-04-01 unit test passes — descriptor shape correct, data scope deliberately empty
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.432s
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.434s
     TP-04-01 asserts: ID smackerel_person_context, toolset person-context, RequiredData empty, RequiredScopes [mcp:person-context],
-    === RUN   TestPersonContext_OptInOmittedAndCaseA_TP_04_02
-    --- PASS: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
-    === RUN   TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02
-    --- PASS: TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02 (0.00s)
-    === RUN   TestPersonContext_GrantedReturnsServiceOutput
-    --- PASS: TestPersonContext_GrantedReturnsServiceOutput (0.00s)
-      annotations {ReadOnly:true Destructive:false Idempotent:false OpenWorld:false}, output schema closed and equal to projection.PersonClosedFieldSet.
-    TP-04-02 asserts: context-only credential omits the tool from List and GrantedStatuses; ungranted vs never-existing name both MethodNotFound with token
-      unauthorized-toolset; the person service spy records 0 Lookup calls; two ledger rows both Outcome=DenialReason=unauthorized-toolset;
-      mcp:data-corpus alone does NOT open the toolset.
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-04-02` unit test passes — ungranted client sees Case A, ledger records `unauthorized-toolset`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L738-L755 (raw output lines; nothing added)
+- [x] `TP-04-02` unit test passes — ungranted client sees Case A, ledger records `unauthorized-toolset` (SCN-109-027)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L738-L755 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): TP-04-02 unit test passes — ungranted client sees Case A, ledger records unauthorized-toolset
     === RUN   TestPersonContext_OptInOmittedAndCaseA_TP_04_02
     --- PASS: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.432s
     === RUN   TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02
     --- PASS: TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.434s
     TP-04-02 asserts: context-only credential omits the tool from List and GrantedStatuses; ungranted vs never-existing name both MethodNotFound with token
-    === RUN   TestPersonContext_GrantedReturnsServiceOutput
-    --- PASS: TestPersonContext_GrantedReturnsServiceOutput (0.00s)
-    TP-04-01 asserts: ID smackerel_person_context, toolset person-context, RequiredData empty, RequiredScopes [mcp:person-context],
-      annotations {ReadOnly:true Destructive:false Idempotent:false OpenWorld:false}, output schema closed and equal to projection.PersonClosedFieldSet.
-      unauthorized-toolset; the person service spy records 0 Lookup calls; two ledger rows both Outcome=DenialReason=unauthorized-toolset;
-      mcp:data-corpus alone does NOT open the toolset.
+    unauthorized-toolset; the person service spy records 0 Lookup calls; two ledger rows both Outcome=DenialReason=unauthorized-toolset;
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-04-03` integration test passes — real service output, zero `content_raw`, one `authorized` row
+- [x] `TP-04-03` integration test passes — real service output, zero `content_raw`, one `authorized` row (SCN-109-028)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L773-L786 (raw output lines; nothing added)
     ```text
     # DoD item this excerpt supports (Scope 04): TP-04-03 integration test passes — real service output, zero content_raw, one authorized row
@@ -2035,106 +1147,36 @@ And no field in the response contains content_raw
     --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
     ```
 - [x] `TP-04-04` e2e-api test passes — full session clean under byte-level scan, no `external_ref`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L787-L804 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L787-L804 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): TP-04-04 e2e-api test passes — full session clean under byte-level scan, no external_ref
-    remote-run: args=test e2e   snapshot=8480126cefc1495a9514467e7d46650caeb5a63a
     === RUN   TestE2E_MCP_PersonContextFullSession_TP_04_04
     --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.01s)
-    live stack unchanged and healthy
-    e2e counts: pass=511 fail=4 skip=33   (main before this scope: pass=509 fail=4 skip=33)
-    === RUN   TestE2E_MCP_PersonContextRegression_TP_04_05
-    --- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.01s)
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-04-05` regression e2e-api test passes — opt-in default, closed projection field set, and the never-emitted `external_ref` are permanently protected
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L787-L804 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L787-L804 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 04): TP-04-05 regression e2e-api test passes — opt-in default, closed projection field set, and the 
-    remote-run: args=test e2e   snapshot=8480126cefc1495a9514467e7d46650caeb5a63a
+    # DoD item this excerpt supports (Scope 04): TP-04-05 regression e2e-api test passes — opt-in default, closed projection field set, and the
     === RUN   TestE2E_MCP_PersonContextRegression_TP_04_05
     --- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.01s)
-    live stack unchanged and healthy
-    e2e counts: pass=511 fail=4 skip=33   (main before this scope: pass=509 fail=4 skip=33)
-    === RUN   TestE2E_MCP_PersonContextFullSession_TP_04_04
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.01s)
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-04-05`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L787-L804 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L787-L804 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regres
-    remote-run: args=test e2e   snapshot=8480126cefc1495a9514467e7d46650caeb5a63a
     === RUN   TestE2E_MCP_PersonContextRegression_TP_04_05
     --- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.01s)
-    live stack unchanged and healthy
-    e2e counts: pass=511 fail=4 skip=33   (main before this scope: pass=509 fail=4 skip=33)
-    === RUN   TestE2E_MCP_PersonContextFullSession_TP_04_04
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.01s)
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 04): Broader E2E regression suite passes — **Phase:** regression (./smackerel.sh test e2e exits 0; n
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-    === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
-    Observed Go E2E runner container: 46d0320b2c8f
-    Observed nested runner log marker: === RUN   TestDrive
-    Interrupting nested Dockerized E2E runner pid 712799
-    Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
-    PASS: BUG-031-009-SCN-001
-    PASS: BUG-031-009-SCN-002
-    PASS: BUG-031-004 timeout process cleanup regression
-      Shell E2E Test Results
-    =========================================
-      PASS: test_timeout_process_cleanup.sh
-
-      Total:  40
-      Passed: 40
-      Failed: 0
-      Skipped: 0
-    2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
-    2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
-    2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
-    2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
-    2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
-    2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
-    2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
-    2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
-    2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
-    2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
-        spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
-    --- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
-    === RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
-    --- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
     pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
-    === RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
-    # command: grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55
-    $ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
-    10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
-    $ git log -1 --format="%h %s" e2e8cf55
-    e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
-    # BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
-    Nested E2E runner (pid 3660690) exited before starting a Go runner container
-    FAIL: nested E2E did not start exactly one Go runner container
-    # AFTER the fix (this run, e2e2.log lines 32-39):
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L756-L772 (raw output lines; nothing added)
@@ -2158,7 +1200,7 @@ And no field in the response contains content_raw
 
 ## Scope 05: `graph-read` Toolset + Scope-Minimized Step-Up Challenge
 
-**Status:** Implemented (11/11 DoD checked with inline evidence; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (11/11 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
 **Depends On:** Scope 01 (the capability foundation), Scope 02, Scope 04
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, knowledge-graph domain service
 
@@ -2167,6 +1209,7 @@ And no field in the response contains content_raw
 **SCN-109-010 — Scope challenges disclose only what is missing** (gate-4 egress denial; F-109-SC05-A)
 
 ```gherkin
+Scenario: SCN-109-010 — Scope challenges disclose only what is missing
 Given a client holding the graph-read toolset is remote-inference and has no egress grant
 When it calls graph.get_neighbors
 Then the result is a tool error with isError true carrying the structured envelope
@@ -2177,6 +1220,7 @@ And no other registered scope name appears anywhere in the response
 **SCN-109-016 — A toolset the credential does not hold is never revealed by a challenge** (Case A)
 
 ```gherkin
+Scenario: SCN-109-016 — A toolset the credential does not hold is never revealed by a challenge
 Given a client authorized for "context" only
 When it calls a graph.* tool
 Then the server returns method-not-found
@@ -2185,7 +1229,7 @@ And the response bytes are identical to those for a nonexistent tool name
 And the ledger records outcome unauthorized-toolset with a denial_reason
 ```
 
-**SCN-109-003 (graph-read slice) — graph tools appear only for a credential that holds the grant**
+**Slice of SCN-109-003 (graph-read) — graph tools appear only for a credential that holds the grant.** This block is a slice of SCN-109-003, which is authored once in Scope 02 and is not a separate scenario.
 
 ```gherkin
 Given client G holds a credential granting "context" and "graph-read"
@@ -2227,90 +1271,66 @@ And each list is byte-identical across repeated calls with the same credential
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
 | TP-05-01 | unit | `internal/mcp/capability` manifest test | Both `graph.*` descriptors declare `Toolset: graph-read`, opt-in, empty `RequiredData`, `idempotent=false`, and all four hints explicitly | `./smackerel.sh test unit` |
 | TP-05-02 | unit | `internal/mcp/authz` gate-order test | A gate-2/gate-3 denial returns **no** challenge and no envelope, while a gate-4 denial does. Adversarial: an implementation that emits a challenge on every denial passes a naive "challenge present" test and fails this one | `./smackerel.sh test unit` |
-| TP-05-03 | integration | `internal/mcp` against the ephemeral test stack | A client holding `graph-read` that declares remote inference without the egress grant, calling `graph.get_neighbors`, receives an `isError=true` result with the envelope and a `WWW-Authenticate` naming exactly `mcp:egress-remote-inference`; a byte scan of header plus body finds none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` (SCN-109-010). Implemented as `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (`tests/integration/mcp_graph_toolset_test.go`) | `./smackerel.sh test integration` |
+| TP-05-03 | integration | `tests/integration/mcp_graph_toolset_test.go` `internal/mcp` against the ephemeral test stack | A client holding `graph-read` that declares remote inference without the egress grant, calling `graph.get_neighbors`, receives an `isError=true` result with the envelope and a `WWW-Authenticate` naming exactly `mcp:egress-remote-inference`; a byte scan of header plus body finds none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` (SCN-109-010). Implemented as `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (`tests/integration/mcp_graph_toolset_test.go`) | `./smackerel.sh test integration` |
 | TP-05-04 | e2e-api | `/mcp` on the ephemeral stack | A granted client's full session `initialize` → `tools/list` → `tools/call` on both graph tools: D5 row order, real graph-service output carrying `lifecycle_state`, byte-level scan with no `content_raw` and no leak, exactly one `authorized` ledger row per call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_GraphReadFullSession_TP_05_04` (`tests/e2e/mcp/mcp_graph_e2e_test.go`) | `./smackerel.sh test e2e` |
-| TP-05-05 | e2e-api | `/mcp` on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-003, SCN-109-010 and SCN-109-016 against the live stack: `graph-read` stays opt-in (neither `context` alone nor any other toolset plus the corpus data scope exposes `graph.*`); a gate-4 challenge still names exactly `mcp:egress-remote-inference` and no registered scope name appears anywhere in the response bytes; gate-2/gate-3 denials still carry no challenge and no envelope and are byte-identical to a nonexistent name. Fails if the challenge is ever broadened into a scope catalogue, emitted on every denial, or made to imply a `graph-read` grant — each turns the challenge into a scope-enumeration oracle; also proves the broader e2e suite shows no green→red drift from this scope. Implemented as `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` | `./smackerel.sh test e2e` |
-| TP-05-06 | integration | `internal/mcp` against the ephemeral test stack | **SCN-109-016 (Case A).** A `context`-only client calling `graph.get_neighbors` gets method-not-found (`-32601`) with no `WWW-Authenticate` and no envelope, bytes identical to a nonexistent tool name, and the `mcp_audit_ledger` row has `outcome=unauthorized-toolset` **and** a non-null `denial_reason` of the same closed token. Covered today by the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (bytes, header, outcome) and by `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02` / `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`; the `denial_reason` assertion now exists in `tests/integration/mcp_graph_toolset_test.go` (the `denialReasons` helper selects the `denial_reason` column and the gate-2 block asserts two non-null `unauthorized-toolset` values, TP-05-06) | `./smackerel.sh test integration` |
+| TP-05-05 | e2e-api | `/mcp` on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-003, scenario 109-010 and scenario 109-016 against the live stack: `graph-read` stays opt-in (neither `context` alone nor any other toolset plus the corpus data scope exposes `graph.*`); a gate-4 challenge still names exactly `mcp:egress-remote-inference` and no registered scope name appears anywhere in the response bytes; gate-2/gate-3 denials still carry no challenge and no envelope and are byte-identical to a nonexistent name. Fails if the challenge is ever broadened into a scope catalogue, emitted on every denial, or made to imply a `graph-read` grant — each turns the challenge into a scope-enumeration oracle; also proves the broader e2e suite shows no green→red drift from this scope. Implemented as `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` | `./smackerel.sh test e2e` |
+| TP-05-06 | integration | `tests/integration/mcp_graph_toolset_test.go` `internal/mcp` against the ephemeral test stack | **SCN-109-016 (Case A).** A `context`-only client calling `graph.get_neighbors` gets method-not-found (`-32601`) with no `WWW-Authenticate` and no envelope, bytes identical to a nonexistent tool name, and the `mcp_audit_ledger` row has `outcome=unauthorized-toolset` **and** a non-null `denial_reason` of the same closed token. Covered today by the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (bytes, header, outcome) and by `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02` / `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`; the `denial_reason` assertion now exists in `tests/integration/mcp_graph_toolset_test.go` (the `denialReasons` helper selects the `denial_reason` column and the gate-2 block asserts two non-null `unauthorized-toolset` values, TP-05-06) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
 - [x] Both `graph.*` tools registered opt-in with explicit annotations; they resolve through the knowledge-graph domain service — no new search backend, no parallel index
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L856-L874 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L856-L874 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 05): Both graph.* tools registered opt-in with explicit annotations; they resolve through the knowle
     --- PASS: TestGraphDescriptors_OptInNoDataScopeExplicitHints_TP_05_01 (0.00s)
     --- PASS: TestGraphNeighborsHandler_ServiceBackedAndVariesWithData (0.00s)
     --- PASS: TestGraphTopicHandler_ServiceBackedNotFoundAndErrors (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.015s
     --- PASS: TestGraphTypesAreClosed_TP_05_01 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.005s
     --- PASS: TestNewGraph_RequiresDatabase (0.00s)
     --- PASS: TestGraphRefusesBadQueriesBeforeAnyDatabaseAccess (0.00s)
     --- PASS: TestGraphSQL_ReadOnlyAndNoContentColumns (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.016s
-    --- PASS: TestMCPSST_LiveFiles (0.03s)
-    --- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
     --- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Case C is reachable **only** for gate-4 denials; gates 2 and 3 return method-not-found with no challenge and no envelope
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L875-L893 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L875-L893 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 05): Case C is reachable **only** for gate-4 denials; gates 2 and 3 return method-not-found with no 
-    GREEN (./smackerel.sh test unit):
+    # DoD item this excerpt supports (Scope 05): Case C is reachable **only** for gate-4 denials; gates 2 and 3 return method-not-found with no
     --- PASS: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
     --- PASS: TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02 (0.00s)
     --- PASS: TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02 (0.00s)
     --- PASS: TestGraphGrantedReturnsServiceOutput (0.00s)
     RED (adversarial mutation: StepUpChallenge made to fire on every denial; go test ./internal/mcp/authz -run TP_05_02):
-    --- FAIL: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
-        graph_authz_test.go:69: gate-2 denial of smackerel_graph_neighbors carries a challenge "Bearer realm=\"smackerel-mcp\", error=\"insufficient_scope\", scope=\"mcp:egress-remote-inference\"": existence oracle
-        graph_authz_test.go:84: gate-3 denial of smackerel_graph_neighbors carries a challenge ...
-        graph_authz_test.go:88: granted smackerel_graph_neighbors: {Disposition:0 ...} challenge="Bearer realm=..."
-        graph_authz_test.go:106: remote client without graph-read got {Disposition:1 ...}: gate 4 ran before gate 2
-    FAIL	github.com/smackerel/smackerel/internal/mcp/authz
-    mutation reverted (authz.go diff vs commit is the original +17 lines only)
+    graph_authz_test.go:69: gate-2 denial of smackerel_graph_neighbors carries a challenge "Bearer realm=\"smackerel-mcp\", error=\"insufficient_scope\", scope=\"mcp:egress-remote-inference\"": existence oracle
+    graph_authz_test.go:84: gate-3 denial of smackerel_graph_neighbors carries a challenge ...
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-05-01` unit test passes — descriptor shape and explicit hints correct
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L856-L874 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L856-L874 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 05): TP-05-01 unit test passes — descriptor shape and explicit hints correct
     --- PASS: TestGraphDescriptors_OptInNoDataScopeExplicitHints_TP_05_01 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.015s
     --- PASS: TestGraphTypesAreClosed_TP_05_01 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.005s
-    ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.016s
-    --- PASS: TestGraphNeighborsHandler_ServiceBackedAndVariesWithData (0.00s)
-    --- PASS: TestGraphTopicHandler_ServiceBackedNotFoundAndErrors (0.00s)
-    --- PASS: TestNewGraph_RequiresDatabase (0.00s)
-    --- PASS: TestGraphRefusesBadQueriesBeforeAnyDatabaseAccess (0.00s)
-    --- PASS: TestGraphSQL_ReadOnlyAndNoContentColumns (0.00s)
-    --- PASS: TestMCPSST_LiveFiles (0.03s)
-    --- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
-    --- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-05-02` unit test passes — challenge emitted only at gate 4
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L875-L893 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L875-L893 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 05): TP-05-02 unit test passes — challenge emitted only at gate 4
-    GREEN (./smackerel.sh test unit):
     --- PASS: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
     --- PASS: TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02 (0.00s)
     --- PASS: TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02 (0.00s)
     RED (adversarial mutation: StepUpChallenge made to fire on every denial; go test ./internal/mcp/authz -run TP_05_02):
     --- FAIL: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
-    FAIL	github.com/smackerel/smackerel/internal/mcp/authz
-    --- PASS: TestGraphGrantedReturnsServiceOutput (0.00s)
-        graph_authz_test.go:69: gate-2 denial of smackerel_graph_neighbors carries a challenge "Bearer realm=\"smackerel-mcp\", error=\"insufficient_scope\", scope=\"mcp:egress-remote-inference\"": existence oracle
-        graph_authz_test.go:84: gate-3 denial of smackerel_graph_neighbors carries a challenge ...
-        graph_authz_test.go:88: granted smackerel_graph_neighbors: {Disposition:0 ...} challenge="Bearer realm=..."
-        graph_authz_test.go:106: remote client without graph-read got {Disposition:1 ...}: gate 4 ran before gate 2
-    mutation reverted (authz.go diff vs commit is the original +17 lines only)
+    graph_authz_test.go:69: gate-2 denial of smackerel_graph_neighbors carries a challenge "Bearer realm=\"smackerel-mcp\", error=\"insufficient_scope\", scope=\"mcp:egress-remote-inference\"": existence oracle
+    graph_authz_test.go:84: gate-3 denial of smackerel_graph_neighbors carries a challenge ...
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-05-03` integration test passes — gate-4 challenge names exactly `mcp:egress-remote-inference`; none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` appears anywhere in the response
+- [x] `TP-05-03` integration test passes — gate-4 challenge names exactly `mcp:egress-remote-inference`; none of `graph-read`, `memory-read`, `person-context`, `corpus`, `hospitality-read` appears anywhere in the response (SCN-109-010)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L894-L910 (raw output lines; nothing added)
     ```text
     # DoD item this excerpt supports (Scope 05): TP-05-03 integration test passes — gate-4 challenge names exactly mcp:egress-remote-inference; 
@@ -2327,49 +1347,29 @@ And each list is byte-identical across repeated calls with the same credential
     --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
     ```
 - [x] `TP-05-04` e2e-api test passes — real graph output with `lifecycle_state`, clean byte scan, one `authorized` row
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L938-L958 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L938-L958 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 05): TP-05-04 e2e-api test passes — real graph output with lifecycle_state, clean byte scan, one aut
     # Command: `./smackerel.sh remote-run test e2e` from clean main (snapshot 033f9f66), log /private/tmp/claude-501/s/199904697215/scratchpad/e2e-run.log (6163 lines).
     --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.205s
-    Shell E2E Test Results: Total 40, Passed 39, Failed 1 (FAIL: test_timeout_process_cleanup.sh exit=1), Skipped 0
-    go test: 517 PASS lines, 33 SKIP, 0 "--- FAIL"; all tests/e2e packages ok
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)   (4 subtests PASS)
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 / FullSessionEmitsNoServerInitiatedMessages_TP_01_07
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 / NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 / MemoryReadRegression_TP_03_09
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 / PersonContextRegression_TP_04_05
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-05-05` regression e2e-api test passes — the gate-4-only, single-scope challenge and the Case A no-challenge denial are permanently protected against becoming a scope-enumeration oracle; no `graph-read` grant is implied by any response
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L938-L958 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** test · **Claim Source:** executed · refreshed 2027-01-02: excerpt of the green `./smackerel.sh remote-run test e2e` on commit `e2a4a943` from report.md L2018-L2050 and L2079 (raw lines; nothing added). It replaces the earlier excerpt of the 2027-01-01 `033f9f66` run, which carried a stale, since-fixed shell-lane failure line (`test_timeout_process_cleanup.sh`); that run remains in report.md L938-L958 as history.
     ```text
-    # DoD item this excerpt supports (Scope 05): TP-05-05 regression e2e-api test passes — the gate-4-only, single-scope challenge and the Case 
-    # Command: `./smackerel.sh remote-run test e2e` from clean main (snapshot 033f9f66), log /private/tmp/claude-501/s/199904697215/scratchpad/e2e-run.log (6163 lines).
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.02s)
-    ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.205s
-    Shell E2E Test Results: Total 40, Passed 39, Failed 1 (FAIL: test_timeout_process_cleanup.sh exit=1), Skipped 0
-    go test: 517 PASS lines, 33 SKIP, 0 "--- FAIL"; all tests/e2e packages ok
-    --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)   (4 subtests PASS)
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 / FullSessionEmitsNoServerInitiatedMessages_TP_01_07
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 / NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 / MemoryReadRegression_TP_03_09
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 / PersonContextRegression_TP_04_05
+    # DoD item this excerpt supports (Scope 05): TP-05-05 regression e2e-api test passes (gate-4-only, single-scope challenge; Case A no-challenge denial)
+    # command: ./smackerel.sh remote-run test e2e   (commit e2a4a943, report.md L2018-L2050)
+    test e2e exit=0
+    | e2e | `remote-run test e2e` | exit 0; `--- PASS` 496, `--- FAIL` 0, `--- SKIP` 33; `ok tests/e2e/mcp 2.353s` |
+    | 05-04, 05-05 | e2e `TestE2E_MCP_GraphReadFullSession_TP_05_04`, `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` |
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-05-05`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L938-L958 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** test · **Claim Source:** executed · refreshed 2027-01-02: excerpt from report.md L2030 and L2079 (green `remote-run test e2e` on commit `e2a4a943`; raw lines, nothing added). Replaces the stale excerpt of the `033f9f66` run.
     ```text
-    # DoD item this excerpt supports (Scope 05): Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regres
-    # Command: `./smackerel.sh remote-run test e2e` from clean main (snapshot 033f9f66), log /private/tmp/claude-501/s/199904697215/scratchpad/e2e-run.log (6163 lines).
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.02s)
-    ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.205s
-    Shell E2E Test Results: Total 40, Passed 39, Failed 1 (FAIL: test_timeout_process_cleanup.sh exit=1), Skipped 0
-    go test: 517 PASS lines, 33 SKIP, 0 "--- FAIL"; all tests/e2e packages ok
-    --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)   (4 subtests PASS)
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 / FullSessionEmitsNoServerInitiatedMessages_TP_01_07
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 / NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 / MemoryReadRegression_TP_03_09
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 / PersonContextRegression_TP_04_05
+    # DoD item this excerpt supports (Scope 05): scenario-specific E2E regression (TP-05-05)
+    test e2e exit=0
+    | 05-04, 05-05 | e2e `TestE2E_MCP_GraphReadFullSession_TP_05_04`, `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` |
     ```
 - [x] `TP-05-06` integration test passes — SCN-109-016 Case A: method-not-found, no challenge, no envelope, bytes identical to a nonexistent name, ledger `outcome=unauthorized-toolset` with `denial_reason` asserted (asserted in `tests/integration/mcp_graph_toolset_test.go`)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L996-L1019 (raw output lines; nothing added)
@@ -2393,55 +1393,12 @@ And each list is byte-identical across repeated calls with the same credential
     remote-run exit of CLI: 1   (lane exit from the two pre-existing failures above)
     ```
 - [x] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 05): Broader E2E regression suite passes — **Phase:** regression (./smackerel.sh test e2e exits 0; n
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-    === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
-    Observed Go E2E runner container: 46d0320b2c8f
-    Observed nested runner log marker: === RUN   TestDrive
-    Interrupting nested Dockerized E2E runner pid 712799
-    Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
-    PASS: BUG-031-009-SCN-001
-    PASS: BUG-031-009-SCN-002
-    PASS: BUG-031-004 timeout process cleanup regression
-      Shell E2E Test Results
-    =========================================
-      PASS: test_timeout_process_cleanup.sh
-
-      Total:  40
-      Passed: 40
-      Failed: 0
-      Skipped: 0
-    2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
-    2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
-    2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
-    2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
-    2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
-    2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
-    2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
-    2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
-    2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
-    2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
-        spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
-    --- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
-    === RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
-    --- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
     pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
-    === RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
-    # command: grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55
-    $ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
-    10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
-    $ git log -1 --format="%h %s" e2e8cf55
-    e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
-    # BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
-    Nested E2E runner (pid 3660690) exited before starting a Go runner container
-    FAIL: nested E2E did not start exactly one Go runner container
-    # AFTER the fix (this run, e2e2.log lines 32-39):
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L837-L855 (raw output lines; nothing added)
@@ -2487,6 +1444,7 @@ serving it is deliverable only after BUG-019-003 is fixed. This scope does **not
 **SCN-109-012 — `hospitality-read` is honestly unavailable**
 
 ```gherkin
+Scenario: SCN-109-012 — hospitality-read is honestly unavailable
 Given BUG-019-003 is unresolved and artifacts.source_ref is never persisted
 When the operator grants hospitality-read to a client
 Then the toolset is reported unavailable with the BUG-019-003 reason
@@ -2514,19 +1472,19 @@ And no fabricated external reference is emitted
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
 | TP-06-01 | unit | `internal/mcp/capability` readiness test (**T9a**) | The descriptor is registered with `Readiness.Available=false` and a **non-empty** `Reason` naming BUG-019-003; the manifest-registration check rejects an unavailable descriptor carrying an empty reason | `./smackerel.sh test unit` |
-| TP-06-02 | unit | `internal/mcp/authz` discovery test (**T9b**) | With the grant recorded, `tools/list` omits `hospitality.*` and invocation returns method-not-found byte-identical to a never-existing name. Adversarial: "present but returning an error" is the easy implementation and violates §12's never-present-but-fake rule (SCN-109-012) | `./smackerel.sh test unit` |
+| TP-06-02 | unit | `internal/mcp/authz/authz_test.go` `internal/mcp/authz` discovery test (**T9b**) | With the grant recorded, `tools/list` omits `hospitality.*` and invocation returns method-not-found byte-identical to a never-existing name. Adversarial: "present but returning an error" is the easy implementation and violates §12's never-present-but-fake rule (SCN-109-012) | `./smackerel.sh test unit` |
 | TP-06-03 | integration | `internal/mcp` against the ephemeral test stack | Granting the toolset records the grant (`absent → granted`) **and** the operator surface reports `capability-unavailable` through the four-field envelope with the BUG-019-003 reason and a `docs/` reference; | `./smackerel.sh test integration` |
-| TP-06-04 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-012 against the live stack: `hospitality.*` stays omitted from `tools/list` even for a granted client, invocation stays method-not-found byte-identical to a never-existing name, and **no** `external_ref` appears on any MCP response. Fails the moment the toolset is quietly flipped to present-but-erroring, or a synthesized external reference is emitted before BUG-019-003 persists `artifacts.source_ref`; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-06-04 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-012 against the live stack: `hospitality.*` stays omitted from `tools/list` even for a granted client, invocation stays method-not-found byte-identical to a never-existing name, and **no** `external_ref` appears on any MCP response. Fails the moment the toolset is quietly flipped to present-but-erroring, or a synthesized external reference is emitted before BUG-019-003 persists `artifacts.source_ref`; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
 - [ ] `hospitality.get_guest_context` is registered with `Readiness.Available=false` and a non-empty BUG-019-003 reason; **no** retrieval handler body is implemented against the blocked dependency
 - [ ] The grant is recorded even while the toolset is unserved, so the operator's intent survives the eventual fix without a re-grant
 - [ ] `TP-06-01` unit test passes — unavailable descriptor requires a non-empty reason
-- [ ] `TP-06-02` unit test passes — omitted from `tools/list`; method-not-found byte-identical to nonexistent
+- [ ] `TP-06-02` unit test passes — omitted from `tools/list`; method-not-found byte-identical to nonexistent (SCN-109-012)
 - [ ] `TP-06-03` integration test passes — operator sees `capability-unavailable` with the reason; no `external_ref` on any response
 - [ ] `docs/API.md` — "MCP toolset availability" carries the honest unavailability statement (delivered in Scope 07)
 - [ ] `TP-06-04` regression e2e-api test passes — honest unavailability (omitted, method-not-found, zero `external_ref`) is permanently protected against a quiet flip to present-but-erroring
@@ -2539,7 +1497,8 @@ And no fabricated external reference is emitted
 
 ## Scope 07: Documentation, Release Packet, Configuration, And Flag Bundles
 
-**Status:** Implemented, 23/23 DoD (awaiting validate/audit). The OF-1..OF-5 runbook DoD item was **transferred to Scope 08** by the plan packet of 2027-01-01: the operator surface it documents does not exist (verified in code, see Scope 08 *Verified Gap*), so it cannot be written truthfully here. The transfer is not a deferral out of the plan: Scope 08 owns it, and `spec.md` §15's `docs/Operations.md` row stays unsatisfied until Scope 08 is Done.
+**Status:** In Progress (24/24 DoD ticked with inline evidence; not certified; awaiting validate/audit)
+**Status note:** The OF-1..OF-5 runbook DoD item was **transferred to Scope 08** by the plan packet of 2027-01-01: the operator surface it documents does not exist (verified in code, see Scope 08 *Verified Gap*), so it cannot be written truthfully here. The transfer is not a deferral out of the plan: Scope 08 owns it, and `spec.md` §15's `docs/Operations.md` row stays unsatisfied until Scope 08 is Done.
 **Depends On:** Scope 03, Scope 04, Scope 05 (all transitively on the Scope 01 capability foundation)
 **Sources:** `spec.md` §15 (documentation / configuration / flag contract), §16 (principle alignment), §17 (release train)
 **Surfaces:** `docs/`, `docs/releases/`, `config/`
@@ -2549,15 +1508,16 @@ And no fabricated external reference is emitted
 
 ### Use Cases (Gherkin)
 
-Scenarios below are **planning-derived** (`SCN-109-P01…P03`): `spec.md` §7 authors no documentation
+Scenarios below are **planning-derived** (`SCN-109-017…019`): `spec.md` §7 authors no documentation
 or release scenario, and this packet did not edit `spec.md` — `spec.md` is **`bubbles.analyst`-owned**,
 so authoring scenarios into it is that owner's call, not this planning packet's. Each names the exact
 `spec.md` requirement row it traces to. `SCN-109-004` is reused verbatim because the documentation obligation
 is the same no-fabricated-capability invariant, expressed on the docs surface.
 
-**SCN-109-P01 — Every `spec.md` §15 documentation row is satisfied (traces: §15 Documentation table)**
+**SCN-109-017 — Every `spec.md` §15 documentation row is satisfied (traces: §15 Documentation table)**
 
 ```gherkin
+Scenario: SCN-109-017 — Every spec.md §15 documentation row is satisfied
 Given spec.md section 15 lists the required documentation changes
 When the documentation surface is inspected after this scope
 Then docs/smackerel.md 17.2 carries the MCP boundary, the D2 injection-containment rationale, and the D3 no-token-passthrough rule
@@ -2566,9 +1526,10 @@ And docs/smackerel.md 22 lists MCP as a sibling integration capability, explicit
 And docs/API.md, docs/Operations.md, docs/Architecture.md, and docs/INVESTOR_OVERVIEW.md each carry their required section
 ```
 
-**SCN-109-P02 — The flag is default-ON in exactly one train (traces: §15 Flag contract, §17)**
+**SCN-109-018 — The flag is default-ON in exactly one train (traces: §15 Flag contract, §17)**
 
 ```gherkin
+Scenario: SCN-109-018 — The flag is default-ON in exactly one train
 Given config/release-trains.yaml declares the train "next"
 When the feature-flag bundles are inspected
 Then config/feature-flags.next.yaml sets mcpKnowledgeServer true
@@ -2577,9 +1538,10 @@ And no other train sets mcpKnowledgeServer true
 And the SST key mcp.knowledge_server carries no fallback default
 ```
 
-**SCN-109-P03 — Every documented claim about egress is honest (traces: D1, §15, §16)**
+**SCN-109-019 — Every documented claim about egress is honest (traces: D1, §15, §16)**
 
 ```gherkin
+Scenario: SCN-109-019 — Every documented claim about egress is honest
 Given D1 states Smackerel cannot verify a client's declared inference locality
 When any document mentions remote-inference egress
 Then it states that the control is an operator declaration, administrative and auditable, not cryptographic
@@ -2587,7 +1549,7 @@ And no document claims technical enforcement of inference locality
 And the local-first narrative states MCP ships and local-first is preserved by D1 plus D2
 ```
 
-**SCN-109-004 (documentation slice) — No fabricated capability is documented**
+**Slice of SCN-109-004 (documentation) — No fabricated capability is documented.** This block is a slice of SCN-109-004, which is authored once in Scope 02 and is not a separate scenario.
 
 ```gherkin
 Given hospitality-read is registered but unserved under BUG-019-003
@@ -2687,218 +1649,134 @@ And no document claims a capability the running server does not serve
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
-| TP-07-01 | unit | `internal/config` flag-bundle parity test | `mcpKnowledgeServer` is `true` in `config/feature-flags.next.yaml`, `false` in `config/feature-flags.mvp.yaml`, and `true` in **exactly one** train across every declared train in `config/release-trains.yaml` (SCN-109-P02) | `./smackerel.sh test unit` |
-| TP-07-02 | unit | `cmd/core` config-resolution test | `mcp.knowledge_server` resolves fail-loud: absent or malformed aborts startup with the named error. Adversarial: a `${VAR:-…}` or `os.Getenv`-with-default implementation silently boots and fails this test (SCN-109-P02) | `./smackerel.sh test unit` |
-| TP-07-03 | unit | `internal/docs` documentation-contract test | Every `spec.md` §15 target file exists and carries its required section anchor — `docs/smackerel.md` §17.1/§17.2/§21/§22, `docs/API.md` `/mcp` + "MCP toolset availability", `docs/Operations.md` MCP runbook, `docs/Architecture.md`, `docs/INVESTOR_OVERVIEW.md`, `docs/Product-Principles.md` alignment note, and the `next` release packet's `features.md`. **Also** (ratified §18 item 7, delivered 2026-07-29): `docs/Product-Principles.md` carries a `## Principle 11 — Local-First Data Ownership` heading with a `**Status**: Ratified` stamp, **and** `.github/instructions/product-principles.instructions.md` carries a matching `### Principle 11 — Local-First Data Ownership` enforcement block. Adversarial: adding the principle to the principles document but **not** to the BLOCKING companion enforcement file fails this test — an unenforced principle is the gap, not the fix (SCN-109-P01) | `./smackerel.sh test unit` |
+| TP-07-01 | unit | `internal/config/mcp_flag_bundle_contract_test.go` `internal/config` flag-bundle parity test | `mcpKnowledgeServer` is `true` in `config/feature-flags.next.yaml`, `false` in `config/feature-flags.mvp.yaml`, and `true` in **exactly one** train across every declared train in `config/release-trains.yaml` (SCN-109-018) | `./smackerel.sh test unit` |
+| TP-07-02 | unit | `cmd/core` config-resolution test | `mcp.knowledge_server` resolves fail-loud: absent or malformed aborts startup with the named error. Adversarial: a `${VAR:-…}` or `os.Getenv`-with-default implementation silently boots and fails this test (scenario 109-018) | `./smackerel.sh test unit` |
+| TP-07-03 | unit | `internal/docs/mcp_docs_contract_test.go` `internal/docs` documentation-contract test | Every `spec.md` §15 target file exists and carries its required section anchor — `docs/smackerel.md` §17.1/§17.2/§21/§22, `docs/API.md` `/mcp` + "MCP toolset availability", `docs/Operations.md` MCP runbook, `docs/Architecture.md`, `docs/INVESTOR_OVERVIEW.md`, `docs/Product-Principles.md` alignment note, and the `next` release packet's `features.md`. **Also** (ratified §18 item 7, delivered 2026-07-29): `docs/Product-Principles.md` carries a `## Principle 11 — Local-First Data Ownership` heading with a `**Status**: Ratified` stamp, **and** `.github/instructions/product-principles.instructions.md` carries a matching `### Principle 11 — Local-First Data Ownership` enforcement block. Adversarial: adding the principle to the principles document but **not** to the BLOCKING companion enforcement file fails this test — an unenforced principle is the gap, not the fix (SCN-109-017) (SCN-109-019) | `./smackerel.sh test unit` |
 | TP-07-04 | integration | doc/registry consistency check on the ephemeral stack | The toolsets documented as **delivered** equal the toolsets the running server actually serves, by two-way set equality; `hospitality-read` and `memory-write` appear as specified-not-delivered with their reasons and appear in **neither** served set. Adversarial: a docs-only assertion passes while the server serves a different set (SCN-109-004) | `./smackerel.sh test integration` |
 | TP-07-05 | e2e-api | `/mcp` on the ephemeral stack with the `next` bundle | **Test-side projection only (see OPD-109-FLAG-PROJECTION, decided by `design.md` §10.10; the parity guard is Scope 09):** the test feeds each bundle's value to the resolver; production `config generate` does not read the bundles. With `config/feature-flags.next.yaml` applied, `/mcp` is mounted and `initialize` succeeds; with the `mvp` bundle applied, `/mcp` is not served. | `./smackerel.sh test e2e` |
-| TP-07-06 | e2e-api | `/mcp` regression suite on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-004, SCN-109-P01, SCN-109-P02 and SCN-109-P03 against the live stack: the documented-delivered toolset set still equals the served set by two-way equality, `hospitality-read` and `memory-write` still appear in neither served set, and the flag still gates `/mcp` per train with no default. Fails if documentation drifts ahead of what the server actually serves — the exact dishonesty this feature exists to prevent; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-07-06 | e2e-api | `/mcp` regression suite on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-004, scenario 109-017, scenario 109-018 and scenario 109-019 against the live stack: the documented-delivered toolset set still equals the served set by two-way equality, `hospitality-read` and `memory-write` still appear in neither served set, and the flag still gates `/mcp` per train with no default. Fails if documentation drifts ahead of what the server actually serves — the exact dishonesty this feature exists to prevent; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
 - [x] `docs/smackerel.md` §17.2 carries the MCP boundary: D2 injection-containment rationale, why the "content is data, not instructions" defense does not transfer to a foreign agent, and the D3 no-token-passthrough rule
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): docs/smackerel.md §17.2 carries the MCP boundary: D2 injection-containment rationale, why the "
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     docs/smackerel.md            §17.1 confidence-signal tie                        -> 2495:| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an exter
     docs/smackerel.md            §17.1 names the StrategySelection fields           -> 2495:| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an exter
     docs/smackerel.md            §17.2 MCP boundary                                 -> 2631:#### MCP boundary (spec 109)
     docs/smackerel.md            §17.2 D2 rationale                                 -> 2635:- **D2, injection containment.** Everywhere else, "content is data, not instructions" is enforced by Smackerel's own system prompt, which wraps r
     docs/smackerel.md            §17.2 D3 rule                                      -> 2636:- **D3, no token passthrough.** MCP owns its credential. `/mcp` accepts only a token issued for the MCP audience (`mcp.audience`, verified by pos
     docs/smackerel.md            §21 parity record                                  -> 2977:**MCP row (spec 109).** Fabric.so already ships MCP (§21.1), so Smackerel's MCP server is a **parity** move. The differentiation is D1 plus D2: l
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
-    --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
     ok  	github.com/smackerel/smackerel/internal/docs	0.348s
     ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs/smackerel.md` §21 carries an MCP row: Fabric.so parity + D1/D2 differentiation + the honest "operator declaration, not verified" annotation
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): docs/smackerel.md §21 carries an MCP row: Fabric.so parity + D1/D2 differentiation + the honest
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     docs/smackerel.md            §21 MCP row                                        -> 2975:| MCP server (read surface for external agents) | ✅ read-only, local-inference default, no raw content | ✅ | not assessed | not assessed | not as
     docs/smackerel.md            §21 parity record                                  -> 2977:**MCP row (spec 109).** Fabric.so already ships MCP (§21.1), so Smackerel's MCP server is a **parity** move. The differentiation is D1 plus D2: l
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
     --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
     ok  	github.com/smackerel/smackerel/internal/docs	0.348s
     ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs/smackerel.md` §22 lists MCP as a **sibling integration capability**, explicitly not a connector and not an assistant transport
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): docs/smackerel.md §22 lists MCP as a **sibling integration capability**, explicitly not a conne
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
-    docs/smackerel.md            §22 sibling capability                             -> 3065:**Sibling integration capability: MCP (spec 109).** The MCP knowledge server is **not** a connector and is not counted in the inventory above. Co
     # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
+    docs/smackerel.md            §22 sibling capability                             -> 3065:**Sibling integration capability: MCP (spec 109).** The MCP knowledge server is **not** a connector and is not counted in the inventory above. Co
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
     ok  	github.com/smackerel/smackerel/internal/docs	0.348s
     ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs/smackerel.md` §17.1 carries the confidence-signal tie for R-109-UX15–UX18 (UX-F-002 recorded as a planning decision; the `spec.md` §15 amendment is routed, not silently applied)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): docs/smackerel.md §17.1 carries the confidence-signal tie for R-109-UX15–UX18 (UX-F-002 recorde
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     docs/smackerel.md            §17.1 confidence-signal tie                        -> 2495:| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an exter
     docs/smackerel.md            §17.1 names the StrategySelection fields           -> 2495:| **Confidence signals (MCP path)** | On the MCP read surface (§17.2, spec 109) the same mechanism is expressed as structured provenance an exter
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
     ok  	github.com/smackerel/smackerel/internal/docs	0.348s
     ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs/API.md` documents `/mcp`: transport, credential + audience, toolset inventory, Projection Contract incl. the never-emitted set, failure-semantics table, scope-challenge behavior, and "MCP toolset availability"
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201, report.md L1020-L1038 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201, report.md L1020-L1038 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): docs/API.md documents /mcp: transport, credential + audience, toolset inventory, Projection Con
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
+    # command: ./smackerel.sh remote-run test integration   (snapshot 07b28f1e)
     docs/API.md                  API /mcp section                                   -> 492:## MCP Knowledge Server (`/mcp`, spec 109)
     docs/API.md                  API availability section                           -> 546:### MCP toolset availability
     docs/API.md                  API projection contract                            -> 522:### Projection Contract
     docs/API.md                  API failure table                                  -> 528:### Failure semantics
     docs/API.md                  API scope challenge                                -> 542:### Scope-challenge behavior
     docs/API.md                  x                                                  -> 546:### MCP toolset availability
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
     --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/docs	0.348s
-    ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
-    # command: ./smackerel.sh remote-run test integration   (snapshot 07b28f1e)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=07b28f1efca7b61c4d97e97cf205d0904a618bec live=smackerel-home-lab
-    --- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs/Operations.md` carries the MCP section for what exists today: ledger reading with real SQL, the five §11 metrics, the flag and credential model, and the remote-inference policy; it states the missing operator surface honestly rather than documenting a command that does not exist (the OF-1…OF-5 step-by-step runbook, the `corpus` data-scope grant/revoke step and the `remote-inference` confirmation are **transferred to Scope 08 DoD**)
   - **Evidence** — **Phase:** plan · **Claim Source:** interpreted · re-scoped from the implement run's Uncertainty Declaration; see Scope 08 *Verified Gap*. The `docs/Operations.md` section is evidenced by `internal/docs` `TestMCPDocs_EverySection15AnchorPresent_TP_07_03` above.
 - [x] `docs/Architecture.md` places the MCP capability layer: `/mcp` on `smackerel-core`, direct domain-service consumption, no HTTP hop, no assistant `TransportAdapter`
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): docs/Architecture.md places the MCP capability layer: /mcp on smackerel-core, direct domain-ser
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     docs/Architecture.md         Architecture placement                             -> 84:## MCP Capability Layer (spec 109)
     docs/Architecture.md         Architecture records the spec 095 exposure         -> 98:**Spec 095 exposure.** MCP is spec 095's **first live consumer**: `smackerel_recall` is served by the spec-095 `routing.Executor`. F-095-E2E-LIVE i
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
     ok  	github.com/smackerel/smackerel/internal/docs	0.348s
     ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `docs/INVESTOR_OVERVIEW.md` records MCP shipped **and** local-first preserved by D1+D2, with the D1 limitation stated honestly in the same passage
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 07): docs/INVESTOR_OVERVIEW.md records MCP shipped **and** local-first preserved by D1+D2, with the 
+    # DoD item this excerpt supports (Scope 07): docs/INVESTOR_OVERVIEW.md records MCP shipped **and** local-first preserved by D1+D2, with the
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
-    docs/INVESTOR_OVERVIEW.md    investor local-first narrative                     -> 231:**MCP (spec 109).** Smackerel now ships a read-only Model Context Protocol server, so an assistant the operator already trusts can read the knowle
     # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
+    docs/INVESTOR_OVERVIEW.md    investor local-first narrative                     -> 231:**MCP (spec 109).** Smackerel now ships a read-only Model Context Protocol server, so an assistant the operator already trusts can read the knowle
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/docs	0.348s
-    ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] The capability-ledger surface records the honest delivery state (`hospitality-read` and `memory-write` specified-not-delivered with reasons); if no ledger file exists, the same inventory lands in `docs/API.md` and the placement is stated in the release packet
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1020-L1038 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1020-L1038 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): The capability-ledger surface records the honest delivery state (hospitality-read and memory-wr
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
-    docs/API.md                  API /mcp section                                   -> 492:## MCP Knowledge Server (`/mcp`, spec 109)
-    docs/API.md                  API availability section                           -> 546:### MCP toolset availability
-    docs/API.md                  API projection contract                            -> 522:### Projection Contract
-    docs/API.md                  API failure table                                  -> 528:### Failure semantics
-    docs/API.md                  API scope challenge                                -> 542:### Scope-challenge behavior
-    docs/API.md                  x                                                  -> 546:### MCP toolset availability
     # command: ./smackerel.sh remote-run test integration   (snapshot 07b28f1e)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=07b28f1efca7b61c4d97e97cf205d0904a618bec live=smackerel-home-lab
-    remote-run: args=test integration
-    preflight OK: project=smackerel-test ports: 45001 45002 47001 47002 47003 47004 47005 47006
-    == remote-run: ./smackerel.sh test integration ==
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.73s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
-    --- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
-    --- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.02s)
     pass=2100 fail=2 skip=21   (counted from the log; +1 over the TP-05-06 run = TP-07-04)
-    live stack unchanged and healthy
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] The `next` release packet under `docs/releases/` and its `features.md` carry the MCP entry, the flag name, the owning train, the honest delivery state, and the `remote-inference` egress opt-in
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
-    # DoD item this excerpt supports (Scope 07): The next release packet under docs/releases/ and its features.md carry the MCP entry, the flag 
+    # DoD item this excerpt supports (Scope 07): The next release packet under docs/releases/ and its features.md carry the MCP entry, the flag
     # command: grep -nF <anchor> <file>` for every anchor asserted by `internal/docs/mcp_docs_contract_test.go
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     docs/releases/next/features.md release packet entry                               -> 125:### MCP Knowledge Server (spec 109): delivery state
     docs/releases/next/features.md release packet flag name                           -> 131:| Feature flag | `mcpKnowledgeServer` (`config/feature-flags.next.yaml`: `true`; `config/feature-flags.mvp.yaml`: `false`) |
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
     === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/docs	0.348s
-    ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `config/release-trains.yaml` confirms `next` is declared and records spec 109's targeting
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1202-L1247, report.md L1151-L1201 (raw output lines; nothing added)
@@ -2949,10 +1827,11 @@ And no document claims a capability the running server does not serve
     29:**Two tracks, not one carrier.** **Principle 11** is the product-track carrier of the
     ```
 - [x] **Verification (§18 item 7 delivered 2026-07-29).** `docs/Product-Principles.md` carries `## Principle 11 — Local-First Data Ownership` with a `**Status**: Ratified 2026-07-29 (owner-delegated; recorded via spec 109 §18 decision 7)` stamp, placed after Principle 10 and before `## Surfacing Process`, and its body carries the binding honesty constraint — that Smackerel cannot technically verify client-side inference locality, and the only permitted claim shape is *"Smackerel never sends your knowledge anywhere; a client you explicitly authorize may."* **Local-First Data Ownership** is the shipped and settled title; every spec 109 artifact cites it, and `spec.md` §18 item 7 records the working title put to the owner only as a labelled historical note
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1248-L1285, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1248-L1285, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): **Verification (§18 item 7 delivered 2026-07-29).** docs/Product-Principles.md carries ## Princ
     # command: grep` over docs/Product-Principles.md, .github/instructions/product-principles.instructions.md and specs/109-mcp-knowledge-server/spec.md (section 16 rows 1412-1450)
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     $ grep -n "^## Principle 11\|Status\*\*: Ratified 2026-07-29\|^## Surfacing Process\|^## Principle 10" docs/Product-Principles.md
     166:## Principle 10 — QF Companion Boundary (NON-NEGOTIABLE Cross-Product Surface)
     185:## Principle 11 — Local-First Data Ownership
@@ -2960,59 +1839,24 @@ And no document claims a capability the running server does not serve
     240:## Surfacing Process (How This File Got Built)
     $ grep -n "^### Principle 11" .github/instructions/product-principles.instructions.md
     189:### Principle 11 — Local-First Data Ownership
-    $ sed -n "/^### Principle 11/,/^### Principle 12\|^## /p" .github/instructions/product-principles.instructions.md | grep -n "BLOCKING\|grep -" 
-    45:- [x] This file's "Status: advisory until ratified" markers are removed and replaced with "BLOCKING"
     $ grep -n "P11\|Principle 11\|Constitution C1\|engineering-track" specs/109-mcp-knowledge-server/spec.md | sed -n "1,12p"
-    29:**Two tracks, not one carrier.** **Principle 11** is the product-track carrier of the
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
-    --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] **Verification (same change set).** `.github/instructions/product-principles.instructions.md` — the **BLOCKING** companion enforcement file — carries a matching `### Principle 11 — Local-First Data Ownership` block whose grep checks are runnable against this repo's layout and whose action rows read `BLOCKING (enforced via grep in PR review + pre-push)`, consistent with P1–P10. A principle present in the principles document but absent from the enforcement companion is the gap, not the fix
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1248-L1285, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1248-L1285, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): **Verification (same change set).** .github/instructions/product-principles.instructions.md — t
     # command: grep` over docs/Product-Principles.md, .github/instructions/product-principles.instructions.md and specs/109-mcp-knowledge-server/spec.md (section 16 rows 1412-1450)
-    $ grep -n "^## Principle 11\|Status\*\*: Ratified 2026-07-29\|^## Surfacing Process\|^## Principle 10" docs/Product-Principles.md
+    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
     185:## Principle 11 — Local-First Data Ownership
     $ grep -n "^### Principle 11" .github/instructions/product-principles.instructions.md
     189:### Principle 11 — Local-First Data Ownership
-    $ grep -rniE "verified local|verifies local|enforces local|guaranteed local|locally verified|attests? local|guarantees local" internal/ ml/ web/ docs/ (excluding docs/archive)
-    $ sed -n "/^### Principle 11/,/^### Principle 12\|^## /p" .github/instructions/product-principles.instructions.md | grep -n "BLOCKING\|grep -" 
-    6:# 1. FALSE-CLAIM DEFECT — copy asserting VERIFIED/ENFORCED client-side locality (BLOCKING).
-    9:grep -rniE 'verified local|verifies local|enforces local|guaranteed local|locally verified|attests? local|guarantees local' internal/ ml/ web/ docs/
-    11:# 2. CLOUD/REMOTE PROCESSING DEFAULT in the SST config (BLOCKING).
-    14:grep -rniE '^[[:space:]]*(provider|routing|inference_mode)[[:space:]]*:[[:space:]]*["'"'"']?(cloud|remote|openai|anthropic)' config/*.yaml
-    16:# 3. REMOTE-EGRESS GRANT WITHOUT AN AUDIT RECORD (BLOCKING).
-    21:# 4. EXIT GATED BEHIND AN ENTITLEMENT (BLOCKING) — export/delete/purge must stay unconditional.
+    $ sed -n "/^### Principle 11/,/^### Principle 12\|^## /p" .github/instructions/product-principles.instructions.md | grep -n "BLOCKING\|grep -"
     29:| Cloud/remote processing MUST NOT be the shipped default in the SST config or in code; local inference is the default and cloud is an opt-in helper | BLOCKING (enforced via grep in PR review + pre
     31:| Every remote-egress path MUST emit an audit record naming the granted client | BLOCKING (enforced via grep in PR review + pre-push) |
     32:| Corpus export, relocation, and deletion MUST remain unconditional; accumulated value MUST NOT become a switching barrier | BLOCKING (enforced via grep in PR review + pre-push) |
     33:| A feature that requires a hosted service for core function MUST be rejected | BLOCKING (enforced via grep in PR review + pre-push) |
-    45:- [x] This file's "Status: advisory until ratified" markers are removed and replaced with "BLOCKING"
-    47:(Ratified 2026-06-03 by owner.) This file is now BLOCKING; the constitution remains the sole NON-NEGOTIABLE engineering authority on its own track.
-    $ grep -n "until it lands, this spec continues to cite only the ten" specs/109-mcp-knowledge-server/spec.md; echo "exit=$?"
-    $ grep -n "P11\|Principle 11\|Constitution C1\|engineering-track" specs/109-mcp-knowledge-server/spec.md | sed -n "1,12p"
-    29:**Two tracks, not one carrier.** **Principle 11** is the product-track carrier of the
-    # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
-    --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
-    --- PASS: TestMCPDocs_Principle11PresentAndEnforced_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03
-    --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
-    === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
-    --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] **Verification (`spec.md` §16 alignment, refreshed).** `spec.md` §16 cites **Principle 11 — Local-First Data Ownership** as the product-track carrier of the local-first claim, retains **Constitution C1** as the **engineering-track** cross-reference rather than as the sole carrier, carries a **P11 row** in its alignment table, and no longer contains the pre-delivery sentence "until it lands, this spec continues to cite only the ten existing ratified principles". The delivered `docs/Product-Principles.md` alignment note (bullet above) must match this citation — a doc that cites P8 alone while §16 cites P8 **and** P11 is drift, not a fix
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1248-L1285 (raw output lines; nothing added)
@@ -3032,7 +1876,7 @@ And no document claims a capability the running server does not serve
     29:**Two tracks, not one carrier.** **Principle 11** is the product-track carrier of the
     30:local-first claim; **Constitution C1** remains in force as the **engineering-track**
     ```
-- [x] `TP-07-01` unit test passes — flag default-ON in exactly one train, default-OFF elsewhere
+- [x] `TP-07-01` unit test passes — flag default-ON in exactly one train, default-OFF elsewhere (SCN-109-018)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1151-L1201 (raw output lines; nothing added)
     ```text
     # DoD item this excerpt supports (Scope 07): TP-07-01 unit test passes — flag default-ON in exactly one train, default-OFF elsewhere
@@ -3104,13 +1948,14 @@ And no document claims a capability the running server does not serve
     [go-unit] go test ./... finished OK
     == remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
     ```
-- [x] `TP-07-03` unit test passes — every §15 target file and section anchor present
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1151-L1201, report.md L1112-L1150 (raw output lines; nothing added)
+- [x] `TP-07-03` unit test passes — every §15 target file and section anchor present (SCN-109-017, SCN-109-019)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1151-L1201, report.md L1112-L1150 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): TP-07-03 unit test passes — every §15 target file and section anchor present
     # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
-    ok  	github.com/smackerel/smackerel/internal/config	0.555s
-    ok  	github.com/smackerel/smackerel/cmd/core	0.494s
+    # command: ./smackerel.sh remote-run test unit ; remote-run check ; remote-run lint ; remote-run format --check ; ./smackerel.sh config generate
+    # first unit run FAILED honestly: TestDocFreshness_AllInternalPackagesDocumented: "46 packages on disk, 1 undocumented: docs" (the new internal/docs package);
+    # fixed by adding the internal/docs row to docs/Development.md; re-run:
     === RUN   TestMCPDocs_EverySection15AnchorPresent_TP_07_03
     --- PASS: TestMCPDocs_EverySection15AnchorPresent_TP_07_03 (0.00s)
     === RUN   TestMCPDocs_Principle11PresentAndEnforced_TP_07_03
@@ -3119,16 +1964,7 @@ And no document claims a capability the running server does not serve
     --- PASS: TestMCPDocs_NoDocumentClaimsVerifiedLocality_TP_07_03 (0.03s)
     === RUN   TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03
     --- PASS: TestMCPDocs_EgressDocsStateTheD1Limit_TP_07_03 (0.00s)
-    === RUN   TestMCPDocs_Adversarial_TP_07_03
-    --- PASS: TestMCPDocs_Adversarial_TP_07_03 (0.00s)
-    ok  	github.com/smackerel/smackerel/internal/docs	0.348s
-    ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	0.317s
-    # command: ./smackerel.sh remote-run test unit ; remote-run check ; remote-run lint ; remote-run format --check ; ./smackerel.sh config generate
-    # first unit run FAILED honestly: TestDocFreshness_AllInternalPackagesDocumented: "46 packages on disk, 1 undocumented: docs" (the new internal/docs package);
-    # fixed by adding the internal/docs row to docs/Development.md; re-run:
-    ok  	github.com/smackerel/smackerel/internal/docfreshness	0.004s
-    ok  	github.com/smackerel/smackerel/internal/docs	(cached)
-    ok  	github.com/smackerel/smackerel/internal/docs/mcpdocs	(cached)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1287-L1337 (repo lane `./smackerel.sh remote-run test unit --go --go-run ... -v`)
     ```text
@@ -3162,40 +1998,26 @@ And no document claims a capability the running server does not serve
     == remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
     ```
 - [x] `TP-07-04` integration test passes — documented-delivered set equals served set by two-way equality
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1020-L1038 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1020-L1038 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): TP-07-04 integration test passes — documented-delivered set equals served set by two-way equali
     # command: ./smackerel.sh remote-run test integration   (snapshot 07b28f1e)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=07b28f1efca7b61c4d97e97cf205d0904a618bec live=smackerel-home-lab
-    remote-run: args=test integration
-    preflight OK: project=smackerel-test ports: 45001 45002 47001 47002 47003 47004 47005 47006
-    == remote-run: ./smackerel.sh test integration ==
-    --- FAIL: TestSelfHostedDoesNotHardcodeModels (3.73s)
-    --- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
     --- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
-    --- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.02s)
     pass=2100 fail=2 skip=21   (counted from the log; +1 over the TP-05-06 run = TP-07-04)
-    live stack unchanged and healthy
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] `TP-07-05` e2e-api test passes — the flag actually gates the `/mcp` surface per train
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1151-L1201 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1151-L1201 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): TP-07-05 e2e-api test passes — the flag actually gates the /mcp surface per train
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-      Total:  40
-      Passed: 40
-      Failed: 0
-    pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
     # command: go test -count=1 -v ./internal/config ./cmd/core ./internal/docs/...   (host toolchain)
+    # RED (adversarial mutation: config/feature-flags.next.yaml mcpKnowledgeServer flipped true -> false, then restored byte-for-byte):
     === RUN   TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05
     --- PASS: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
-    ok  	github.com/smackerel/smackerel/cmd/core	0.494s
-    # RED (adversarial mutation: config/feature-flags.next.yaml mcpKnowledgeServer flipped true -> false, then restored byte-for-byte):
-    2027/01/01 21:54:36 INFO mcp knowledge server not mounted env_var=SMACKEREL_MCP_KNOWLEDGE_SERVER enabled=false
     --- FAIL: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
-        wiring_mcp_flag_bundle_test.go:68: train next (mcpKnowledgeServer=false): /mcp = 404, want 200; body=404 page not found
+    wiring_mcp_flag_bundle_test.go:68: train next (mcpKnowledgeServer=false): /mcp = 404, want 200; body=404 page not found
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1287-L1337 (repo lane `./smackerel.sh remote-run test unit --go --go-run ... -v`)
     ```text
@@ -3220,79 +2042,28 @@ And no document claims a capability the running server does not serve
     == remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
     ```
 - [x] `TP-07-06` regression e2e-api test passes — documented-delivered equals served by two-way equality, and per-train flag gating is permanently protected against documentation drifting ahead of the served surface
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1039-L1085 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): TP-07-06 regression e2e-api test passes — documented-delivered equals served by two-way equalit
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-      Total:  40
-      Passed: 40
-      Failed: 0
-    pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
+    Failed: 0
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-07-06`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regres
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-      Total:  40
-      Passed: 40
-      Failed: 0
-    pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
+    Failed: 0
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-  - **Evidence** — **Phase:** regression · **Claim Source:** executed · copied verbatim from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added)
+  - **Evidence** — **Phase:** regression · **Claim Source:** executed · excerpt (lines selected for this item, unmodified) from report.md L1039-L1085, report.md L1086-L1111 (raw output lines; nothing added; the complete run output stays in report.md at the cited lines)
     ```text
     # DoD item this excerpt supports (Scope 07): Broader E2E regression suite passes — **Phase:** regression (./smackerel.sh test e2e exits 0; n
     # command: ./smackerel.sh remote-run test e2e   (snapshot a39ff4fd)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=a39ff4fd7e09af768f02cfe6cf02dc51e07ad73e live=smackerel-home-lab
-    remote-run: args=test e2e
-    === BUG-031-009-SCN-001/002: interrupted Docker Go runner is reaped before teardown ===
-    Observed Go E2E runner container: 46d0320b2c8f
-    Observed nested runner log marker: === RUN   TestDrive
-    Interrupting nested Dockerized E2E runner pid 712799
-    Observed nested runner log marker: Running project-scoped test stack teardown (exit cleanup
-    PASS: BUG-031-009-SCN-001
-    PASS: BUG-031-009-SCN-002
-    PASS: BUG-031-004 timeout process cleanup regression
-      Shell E2E Test Results
-    =========================================
-      PASS: test_timeout_process_cleanup.sh
-
-      Total:  40
-      Passed: 40
-      Failed: 0
-      Skipped: 0
-    2027/01/01 14:17:30 INFO applied migration version=046_legacy_retirement.sql
-    2027/01/01 14:17:30 INFO applied migration version=047_assistant_intent_traces.sql
-    2027/01/01 14:17:30 INFO applied migration version=048_legacy_retirement_residual.sql
-    2027/01/01 14:17:30 INFO applied migration version=050_assistant_transport_identities.sql
-    2027/01/01 14:17:30 INFO applied migration version=051_artifact_capture_policy.sql
-    2027/01/01 14:17:30 INFO applied migration version=052_capture_as_fallback_pending_clarify.sql
-    2027/01/01 14:17:30 INFO applied migration version=065_synthesis_output_kind.sql
-    2027/01/01 14:17:30 INFO applied migration version=066_synthesis_run_lifecycle.sql
-    2027/01/01 14:17:30 INFO applied migration version=067_synthesis_causal_event_truth.sql
-    2027/01/01 14:17:30 INFO applied migration version=068_mcp_audit_ledger.sql
-        spec_076_migrations_e2e_test.go:65: cleanup: drop schema spec076_f03_1798813050548990460: closed pool
-    --- PASS: TestSpec076MigrationsSurviveFreshStack (0.40s)
-    PASS
-    ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.404s
-    === RUN   TestRetirement_ClosedWindowReturnsCanonicalResponse
-    --- PASS: TestRetirement_ClosedWindowReturnsCanonicalResponse (0.00s)
     pass=494 fail=0 skip=33   (counted from the log: "--- PASS" / "--- FAIL" / "--- SKIP" lines)
-    === RUN   TestE2E_Spec108_CorpusEnforce_CompatibilityMatrix_TP_04_05
-    # command: grep -n SMACKEREL_GO_TOOLING_IMAGE= smackerel.sh ; git log -1 e2e8cf55
-    $ grep -n "SMACKEREL_GO_TOOLING_IMAGE=" smackerel.sh
-    10:SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
-    $ git log -1 --format="%h %s" e2e8cf55
-    e2e8cf55 R-DIR-07: single Go tooling image constant at golang 1.26.9, CI go-version 1.26
-    # BEFORE the fix (previous closure run, e2e-run.log lines 32-34):
-    Nested E2E runner (pid 3660690) exited before starting a Go runner container
-    FAIL: nested E2E did not start exactly one Go runner container
-    # AFTER the fix (this run, e2e2.log lines 32-39):
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check`, `./smackerel.sh config generate` clean with zero warnings; no TODO/stub/default/fallback introduced
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · copied verbatim from report.md L1112-L1150 (raw output lines; nothing added)
@@ -3336,7 +2107,8 @@ And no document claims a capability the running server does not serve
 
 ## Scope 08: Operator Client, Credential, And Grant Surface
 
-**Status:** [ ] Not started — **ready**. The design blocker is closed: `design.md` §10 (recorded 2027-01-01 by `bubbles.design`, commit `0ba4f6e4`) decides D-08-1..D-08-6 and adds D-08-7 and F-109-D3-REVERSE. Migration number confirmed against `origin/main` on 2027-01-01: `068_mcp_audit_ledger.sql` is the highest, so the new migration is `069_mcp_client_registry.sql`.
+**Status:** In Progress (20 of 25 DoD ticked, 5 open; not certified)
+**Status note:** The design blocker is closed: `design.md` §10 (recorded 2027-01-01 by `bubbles.design`, commit `0ba4f6e4`) decides D-08-1..D-08-6 and adds D-08-7 and F-109-D3-REVERSE. Migration number confirmed against `origin/main` on 2027-01-01: `068_mcp_audit_ledger.sql` is the highest, so the new migration is `069_mcp_client_registry.sql`.
 **Depends On:** Scope 01, Scope 02, Scope 03, Scope 05 (the authorizer, the three grant kinds, the ledger, `memory-read` and `graph-read` must exist for the surface to grant them). Scope 06 is not a dependency: `hospitality-read` is granted through the same surface and reports inert ("exports no tools in this build").
 **Sources:** `spec.md` §8.1 (`MCPClient`, `Grant`, lifecycle `registered → credentialed → granted → active → revoked`), §9A.3 OF-1..OF-5, F-109-OF2-AMEND, §2 Failure Condition (no flow may need a hand-edited config file), §15 (`docs/Operations.md` row); `design.md` §4, §5 (gate order), §10 (the decisions this scope implements), §11 (ledger).
 **Surfaces:** `cmd/core` (operator command), `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` and `internal/api` (first-party audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `scripts/commands/config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md`.
@@ -3365,16 +2137,17 @@ And no document claims a capability the running server does not serve
 | D-08-5 | `remote-inference` confirmation is a typed-back id: `--confirm-client-id` byte-equal to the positional id; without it, print the consequence and exit 3 with nothing persisted; no `--yes`, env var, stdin prompt or wildcard. Grant and ledger row in one transaction. | §10.5 |
 | D-08-6 | `mcp client effective` builds the credential with `authz.NewCredential(registry.Resolve(...))` and calls `authz.Effective`, which shares one exported `authz.Gate2` with `List`. Gate 3 readiness is server state and is not evaluated by the CLI (stated on the output's first line); equality with `tools/list` is defined at a pinned readiness state. | §10.8 |
 | D-08-7 | `AllowedSources` moves to `mcp_client_sources`, managed by `mcp source add\|remove`; no active row = unrestricted. It is a narrowing, not a fourth `GrantKind`. | §10.9 |
-| F-109-D3-REVERSE | First-party verification adds the positive allow-list `auth.FirstPartyAudienceAllowed(a) ⇔ a ∈ {"", AudienceAPIBearer, AudienceBrowserSession}` at `router.go` and `web_login.go`; anything else is a 401 with the existing generic body. | §10.3 |
+| F-109-D3-REVERSE | First-party verification adds the positive allow-list `auth.FirstPartyAudienceAllowed(a) ⇔ a ∈ {"", AudienceAPIBearer, AudienceBrowserSession}` at `internal/api/router.go` and `internal/api/web_login.go`; anything else is a 401 with the existing generic body. | §10.3 |
 | Ledger | Operator decisions reuse the eight columns: `tool` carries the reserved `operator.` prefix, `outcome=authorized`. `audit.Writer.RecordOperator(ctx, ex Execer, e OperatorEntry)` accepts a `pgx.Tx`, validates the prefix, and does **not** touch the invocation or remote-egress counters. | §10.6 |
 
 ### Use Cases (Gherkin)
 
-Plan-derived (`SCN-109-P06…P09`); `spec.md` §7 authors no operator-surface scenario. Each traces to OF rows in `spec.md` §9A.3 or to `design.md` §10. Four scenarios is over the 1-3 guidance by one: `SCN-109-P09` is a single-assertion companion that the issuance command makes reachable, so it must land in the same scope as the command rather than after it.
+Plan-derived (`SCN-109-022…025`); `spec.md` §7 authors no operator-surface scenario. Each traces to OF rows in `spec.md` §9A.3 or to `design.md` §10. Four scenarios is over the 1-3 guidance by one: `SCN-109-025` is a single-assertion companion that the issuance command makes reachable, so it must land in the same scope as the command rather than after it.
 
-**SCN-109-P06 — An operator can register a client, mint its MCP credential, and revoke it with next-request effect (traces: OF-1, OF-5, D3, F-109-004)**
+**SCN-109-022 — An operator can register a client, mint its MCP credential, and revoke it with next-request effect (traces: OF-1, OF-5, D3, F-109-004)**
 
 ```gherkin
+Scenario: SCN-109-022 — An operator can register a client, mint its MCP credential, and revoke it with next-request effect
 Given an operator with no MCP client registered
 When the operator registers a client with a display name, a declared inference locality and requested toolsets
 And the operator issues that client's credential through the operator command
@@ -3386,9 +2159,10 @@ Then the client's very next request is rejected with no reconnect
 And a revocation row is written, and registering again creates a new client id that inherits no grants
 ```
 
-**SCN-109-P07 — Grant and revoke a toolset and the corpus data scope, and see the effective result (traces: OF-2, F-109-OF2-AMEND, R-109-UX12)**
+**SCN-109-023 — Grant and revoke a toolset and the corpus data scope, and see the effective result (traces: OF-2, F-109-OF2-AMEND, R-109-UX12)**
 
 ```gherkin
+Scenario: SCN-109-023 — Grant and revoke a toolset and the corpus data scope, and see the effective result
 Given a registered client holding only the context toolset
 When the operator grants memory-read without the corpus data scope
 Then the operator surface reports memory-read as granted but inert for want of the corpus data scope and names the remediation
@@ -3400,9 +2174,10 @@ When the operator revokes the corpus data scope
 Then the memory tools disappear on the client's next request while every other granted toolset is intact
 ```
 
-**SCN-109-P08 — remote-inference is granted only by explicit per-client confirmation and is audited (traces: OF-3, D1, R-109-UX8, R-109-UX9)**
+**SCN-109-024 — remote-inference is granted only by explicit per-client confirmation and is audited (traces: OF-3, D1, R-109-UX8, R-109-UX9)**
 
 ```gherkin
+Scenario: SCN-109-024 — remote-inference is granted only by explicit per-client confirmation and is audited
 Given a client that declares remote inference locality
 When the operator initiates a remote-inference grant and abandons the confirmation
 Then no grant exists and state is unchanged
@@ -3413,9 +2188,10 @@ When the operator revokes the grant
 Then a revocation row is written and the client's next request is denied with unauthorized-egress-class
 ```
 
-**SCN-109-P09 — An MCP-audience credential is not a first-party credential (traces: D3 mirror, F-109-D3-REVERSE, design §10.3)**
+**SCN-109-025 — An MCP-audience credential is not a first-party credential (traces: D3 mirror, F-109-D3-REVERSE, design §10.3)**
 
 ```gherkin
+Scenario: SCN-109-025 — An MCP-audience credential is not a first-party credential
 Given a credential issued for the MCP audience to a registered client
 When it is presented to a first-party /api route or the web-login verifier
 Then the request is rejected with the existing generic 401 body and no session is created
@@ -3432,32 +2208,33 @@ And a legacy token carrying no audience is still accepted at the same route
 - **Operator surface (D-08-4/5/6/7):** `cmd/core/cmd_mcp.go` implementing the `design.md` §10.4 command table, mirroring `cmd_auth.go` (`loadAuthCLIConfig`, `openReplayPool`, `smackerel-cli@<host>` identity); `./smackerel.sh mcp` passthrough (`require_docker`, `smackerel_generate_config`, `docker compose exec smackerel-core smackerel-core mcp "$@"`, no flag rewriting). Idempotence rule: a repeated `grant add` or `revoke` writes no second ledger row. Every mutation and its ledger row commit in one transaction.
 - **First-party audience allow-list (F-109-D3-REVERSE):** add `auth.FirstPartyAudienceAllowed` and call it at the `internal/api/router.go` and `internal/api/web_login.go` verifier sites. Nothing else in `internal/auth` changes.
 - **Docs:** `docs/Operations.md` OF-1..OF-5 runbook, including the `corpus` grant/revoke step, the `remote-inference` confirmation, the counter-parity query (`egress_class='remote-inference' AND (tool IS NULL OR tool NOT LIKE 'operator.%')`), the `tool LIKE 'operator.%'` listing query, and a heading that the `authz.go:346` reference resolves to; written only after the commands exist and from their real output. `docs/API.md` credential paragraph (currently "Grants are scope claims on the credential itself") rewritten to the registry model.
-- **Consumer Impact Sweep (required — grants move from claims to the registry, a contract change):**
+- **Consumer Impact Sweep (required — grants are now read from the registry instead of from token claims; the public API route is unchanged):**
   - `internal/mcp/mcptest.Mint` and every Scope 01-05 test that mints `mcp:*` scope claims (fixtures in `internal/mcp`, `internal/mcp/authz`, `internal/mcp/transport`, `tests/e2e/mcp`): migrate each to the registry-backed fixture (in-memory `ClientResolver` in unit lanes; Postgres in integration and e2e — never a mocked database) or retain it explicitly as an identity-only fixture. Stale-reference search: `grep` for `mcp:data-corpus`, `mcp:source-`, `mcp:egress-remote-inference`, `mcp:locality-` and `Mint(` with scope arguments returns zero grant uses.
   - `internal/mcp/authz/authz.go:346` reference text resolves to the real runbook heading.
   - `internal/mcp/importedge_test.go` `TestPackageTree_SixSubpackages` becomes seven sub-packages (`registry` added) and the `design.md` §2 table agrees.
   - The `authz.go` package comment and claim-borne vocabulary block (superseded, `design.md` §10.11).
   - `docs/API.md` credential paragraph (lines ~507-509); `internal/docs/mcp_docs_contract_test.go` anchors for `docs/Operations.md` and `docs/API.md`.
   - First-party consumers of the audience allow-list: both verifier call sites and their existing tests, to confirm `""`, `AudienceAPIBearer` and `AudienceBrowserSession` still pass.
-- **Shared Infrastructure Impact Sweep:** `internal/mcp/mcptest`, `authz.buildCredential`/`Verify`, `transport.initialize`, and the first-party bearer middleware (`router.go:1059`, `web_login.go:224`) are protected, high-fan-out surfaces. Canaries that must pass **unchanged** before any broad rerun: the Scope 01-05 Case A byte-identity, gate-order and step-up tests, TP-01-02 (legacy bearer rejected at `/mcp`), and the existing first-party auth tests. Rollback: revert gate 1b and the allow-list behind the unchanged `mcptest` fixture API; migration `069` is additive.
+- **Shared Infrastructure Impact Sweep:** `internal/mcp/mcptest`, `authz.buildCredential`/`Verify`, `transport.initialize`, and the first-party bearer middleware (`router.go:1059`, `web_login.go:224`) are protected, high-fan-out surfaces. Canary assertions stay unchanged and fixture construction moved to the registry (`mcptest.Mint` to `credFor`/`h.mint`/`MintClient`), because the claims model and the registry model cannot coexist in `authz`. The canaries are the Scope 01-05 Case A byte-identity, gate-order and step-up tests, TP-01-02 (legacy bearer rejected at `/mcp`), and the existing first-party auth tests; they are run independently (TP-08-11) before the broad rerun. Rollback: revert gate 1b (restore the claims-borne `buildCredential`), the two `FirstPartyAudienceAllowed` call sites and migration `069` together; the tables are additive.
 - **Change Boundary (amended by `design.md` §10):**
-  - **Allowed:** `cmd/core/cmd_mcp.go` (new), `cmd/core/wiring_mcp.go` (resolver wiring and the credential TTL read), `internal/mcp/registry` (new), `internal/mcp/authz`, `internal/mcp/audit` (`RecordOperator`), `internal/mcp/transport` (`initialize` takes the credential and writes an `authorized` row; 401/503 mapping), `internal/mcp/mcptest`, `internal/mcp/importedge_test.go`, `internal/auth` (`FirstPartyAudienceAllowed` only), `internal/api` (`router.go` and `web_login.go` call sites only), `internal/db/migrations/069_mcp_client_registry.sql`, `config/smackerel.yaml` and `scripts/commands/config.sh` (`mcp.credential_ttl_hours` only), `internal/config/mcp_sst_default_free_contract_test.go`, `smackerel.sh` (`mcp)` passthrough only), `docs/Operations.md`, `docs/API.md`.
-  - **Excluded, must stay untouched:** `cmd/core/cmd_auth.go` issuance behaviour (`auth enroll|rotate` keep emitting no-audience tokens), the rest of `internal/auth` (issuance, verification and persistence), the spec-060/108 corpus-grant path, `internal/agent`, projection types, refusal vocabulary, the `068` ledger schema, and specs 114-118.
+  - **Allowed file families:** `cmd/core/cmd_mcp.go` (new), `cmd/core/wiring_mcp.go` (resolver wiring and the credential TTL read), `internal/mcp/registry` (new), `internal/mcp/authz`, `internal/mcp/audit` (`RecordOperator`), `internal/mcp/transport` (`initialize` takes the credential and writes an `authorized` row; 401/503 mapping), `internal/mcp/mcptest`, `internal/mcp/importedge_test.go`, `internal/auth` (`FirstPartyAudienceAllowed` only), `internal/api` (`router.go` and `web_login.go` call sites only), `internal/db/migrations/069_mcp_client_registry.sql`, `config/smackerel.yaml` and `scripts/commands/config.sh` (`mcp.credential_ttl_hours` only), `internal/config/mcp_sst_default_free_contract_test.go`, `smackerel.sh` (`mcp)` passthrough only), `docs/Operations.md`, `docs/API.md`.
+  - **Excluded surfaces (must stay untouched):** `cmd/core/cmd_auth.go` issuance behaviour (`auth enroll|rotate` keep emitting no-audience tokens), the rest of `internal/auth` (issuance, verification and persistence), the spec-060/108 corpus-grant path, `internal/agent`, projection types, refusal vocabulary, the `068` ledger schema, and specs 114-118.
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
-| TP-08-01 | unit | `internal/mcp/registry` lifecycle test | The `MCPClient` state machine admits only `registered → credentialed → revoked` and `registered → revoked`; a revoked id can never be credentialed or granted again; re-registering yields a **new** client id with **zero** grants (SCN-109-P06). Adversarial: a re-register that reuses the id or copies grants passes a shallow "client exists" check and fails this one. | `./smackerel.sh test unit` |
-| TP-08-02 | unit | `cmd/core` operator-command test | The issuance command sets `aud` to the resolved `mcp.audience`, refuses an empty audience, sets `jti` equal to the stored `credential_token_id`, emits no `scope` claim, takes its TTL from `mcp.credential_ttl_hours` (absent key fails loud), and a legacy `auth enroll` token is still rejected at gate 1 (SCN-109-P06, F-109-004). Adversarial: a command that silently falls back to a default audience or TTL, or reuses `auth enroll`'s no-audience path, is caught. | `./smackerel.sh test unit` |
-| TP-08-03 | integration | `internal/mcp` against the ephemeral test stack (Postgres) | A client `initialize`d on a live connection, then revoked, is rejected on its next request with no reconnect, and a revocation row exists; an already-issued token cannot regain a grant revoked in the registry; **a token carrying `mcp:*` scope claims but no registry grant sees nothing that requires a grant** (no granted-toolset tool, no data-scope or egress effect, only the grant-free baseline `spec.md` D5 defines), and the same claims never widen a client that does have grants (SCN-109-P06, OF-5 steps 1-2). Adversarial: a claims-only authorizer (today's code) passes every other test and fails this one. | `./smackerel.sh test integration` |
-| TP-08-04 | unit | `internal/mcp/authz` + operator-view test | Toolset grant, data-scope grant and revoke produce exactly the OF-2 observables, including `memory-read` without `corpus` reported inert while the client sees Case A byte-identical to a nonexistent name. **Property over every grant combination** (each toolset present/absent × `corpus` × `remote-inference` × declared locality), with readiness pinned to available: the operator effective list (gates 2 and 4) equals the client's `tools/list`, and every listed-but-refused tool carries the matching `Decision.Operator` reason, because both sides call `NewCredential` and `Gate2`. Adversarial: an operator view computed from toolset grants alone breaks on the `memory-read`-without-`corpus` row. | `./smackerel.sh test unit` |
-| TP-08-05 | integration | `internal/mcp` against the ephemeral test stack | `remote-inference`: an abandoned confirmation (exit 3) and a wrong `client_id` (exit 2) leave state unchanged and write no ledger row; a confirmed grant writes exactly one `authorized`/`remote-inference` operator row in the same transaction as the grant; a later invocation writes one remote-egress row. **Counter-parity filter:** `smackerel_mcp_remote_egress_total` equals the count of ledger rows matching `egress_class='remote-inference' AND (tool IS NULL OR tool NOT LIKE 'operator.%')` — operator rows excluded on both sides, and the `tool IS NULL` unknown-name rows included — and `RecordOperator` increments neither counter. Revocation writes a row and the next request yields `unauthorized-egress-class` (SCN-109-P08). | `./smackerel.sh test integration` |
+| TP-08-01 | unit | `internal/mcp/registry` lifecycle test | The `MCPClient` state machine admits only `registered → credentialed → revoked` and `registered → revoked`; a revoked id can never be credentialed or granted again; re-registering yields a **new** client id with **zero** grants (scenario 109-022). Adversarial: a re-register that reuses the id or copies grants passes a shallow "client exists" check and fails this one. | `./smackerel.sh test unit` |
+| TP-08-02 | unit | `cmd/core` operator-command test | The issuance command sets `aud` to the resolved `mcp.audience`, refuses an empty audience, sets `jti` equal to the stored `credential_token_id`, emits no `scope` claim, takes its TTL from `mcp.credential_ttl_hours` (absent key fails loud), and a legacy `auth enroll` token is still rejected at gate 1 (scenario 109-022, F-109-004). Adversarial: a command that silently falls back to a default audience or TTL, or reuses `auth enroll`'s no-audience path, is caught. | `./smackerel.sh test unit` |
+| TP-08-03 | integration | `tests/integration/mcp_registry_operator_test.go` `internal/mcp` against the ephemeral test stack (Postgres) | A client `initialize`d on a live connection, then revoked, is rejected on its next request with no reconnect, and a revocation row exists; an already-issued token cannot regain a grant revoked in the registry; **a token carrying `mcp:*` scope claims but no registry grant sees nothing that requires a grant** (no granted-toolset tool, no data-scope or egress effect, only the grant-free baseline `spec.md` D5 defines), and the same claims never widen a client that does have grants (SCN-109-022, OF-5 steps 1-2). Adversarial: a claims-only authorizer (today's code) passes every other test and fails this one. | `./smackerel.sh test integration` |
+| TP-08-04 | unit | `internal/mcp/authz/registry_gate_test.go` `internal/mcp/authz` + operator-view test | Toolset grant, data-scope grant and revoke produce exactly the OF-2 observables, including `memory-read` without `corpus` reported inert while the client sees Case A byte-identical to a nonexistent name. **Property over every grant combination** (each toolset present/absent × `corpus` × `remote-inference` × declared locality), with readiness pinned to available: the operator effective list (gates 2 and 4) equals the client's `tools/list`, and every listed-but-refused tool carries the matching `Decision.Operator` reason, because both sides call `NewCredential` and `Gate2`. Adversarial: an operator view computed from toolset grants alone breaks on the `memory-read`-without-`corpus` row. (SCN-109-023) | `./smackerel.sh test unit` |
+| TP-08-05 | integration | `tests/integration/mcp_registry_operator_test.go` `internal/mcp` against the ephemeral test stack | `remote-inference`: an abandoned confirmation (exit 3) and a wrong `client_id` (exit 2) leave state unchanged and write no ledger row; a confirmed grant writes exactly one `authorized`/`remote-inference` operator row in the same transaction as the grant; a later invocation writes one remote-egress row. **Counter-parity filter:** `smackerel_mcp_remote_egress_total` equals the count of ledger rows matching `egress_class='remote-inference' AND (tool IS NULL OR tool NOT LIKE 'operator.%')` — operator rows excluded on both sides, and the `tool IS NULL` unknown-name rows included — and `RecordOperator` increments neither counter. Revocation writes a row and the next request yields `unauthorized-egress-class` (SCN-109-024). | `./smackerel.sh test integration` |
 | TP-08-06 | e2e-api | live stack via the operator command and `/mcp` | End-to-end OF-1..OF-5 using only `./smackerel.sh mcp …` and the ledger: register, issue (shown once), `initialize` (writes an `authorized` row), legacy bearer rejected, grant `memory-read` then `corpus`, grant and confirm `remote-inference`, read the ledger with the counter-parity filter, revoke and observe next-request denial. No hand-edited config and no hand-built token anywhere in the test. | `./smackerel.sh test e2e` |
-| TP-08-07 | e2e-api | `/mcp` regression suite on the live stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-P06, SCN-109-P07, SCN-109-P08, SCN-109-P09 plus SCN-109-002, SCN-109-005 and SCN-109-006 under registry-backed grants: legacy bearer still rejected at `/mcp`, MCP credential rejected at `/api`, gate-4 denial still precedes dispatch, Case A still byte-identical, and the broader e2e suite shows no green-to-red drift. | `./smackerel.sh test e2e` |
-| TP-08-08 | unit | `internal/api` (`router.go` bearer middleware) and `internal/api` web-login verifier tests, plus `internal/auth` allow-list test | **F-109-D3-REVERSE.** An MCP-audience credential is rejected with the generic 401 body at a first-party route and at the web-login verifier; a **legacy token with no `aud`** is still accepted at both; `AudienceAPIBearer` and `AudienceBrowserSession` tokens are still accepted; an arbitrary unknown audience is rejected (closed positive set, not a negative `aud != "smackerel-mcp"` filter) (SCN-109-P09). Adversarial: a negative-form check passes the MCP-audience case and the legacy case but admits an unknown audience, and an allow-list that drops `""` locks out every existing session. | `./smackerel.sh test unit` |
+| TP-08-07 | e2e-api | `/mcp` regression suite on the live stack | **Regression E2E** — persistent scenario-specific regression for scenario 109-022, scenario 109-023, scenario 109-024, scenario 109-025 plus SCN-109-002, SCN-109-005 and SCN-109-006 under registry-backed grants: legacy bearer still rejected at `/mcp`, MCP credential rejected at `/api`, gate-4 denial still precedes dispatch, Case A still byte-identical, and the broader e2e suite shows no green-to-red drift. | `./smackerel.sh test e2e` |
+| TP-08-08 | unit | `internal/auth/first_party_audience_test.go` (allow-list), `internal/api/first_party_audience_test.go` (bearer middleware in `internal/api/router.go` and web-login verifier in `internal/api/web_login.go`) | **F-109-D3-REVERSE.** An MCP-audience credential is rejected with the generic 401 body at a first-party route and at the web-login verifier; a **legacy token with no `aud`** is still accepted at both; `AudienceAPIBearer` and `AudienceBrowserSession` tokens are still accepted; an arbitrary unknown audience is rejected (closed positive set, not a negative `aud != "smackerel-mcp"` filter) (SCN-109-025). Adversarial: a negative-form check passes the MCP-audience case and the legacy case but admits an unknown audience, and an allow-list that drops `""` locks out every existing session. | `./smackerel.sh test unit` |
 | TP-08-09 | integration | `internal/mcp/transport` against the ephemeral test stack | **Registry unavailable → 503.** With the registry read failing, `/mcp` returns HTTP 503 with no `WWW-Authenticate` challenge, no tool executes, no stale grant is served from any cache, and the slog reason is `registry-unavailable`; when the registry recovers the next request succeeds with no restart. Also: unknown client, revoked client and `jti` mismatch each return the **same** 401 challenge as a bad signature, byte-identical (no oracle). | `./smackerel.sh test integration` |
-| TP-08-10 | integration | `cmd/core` operator command against the ephemeral test stack, with captured logs | **Show-once.** After `mcp client issue`, the wire token is present in stdout exactly once; it is absent from every `mcp_clients` column (only `credential_hash` and `credential_token_id` are stored), from every ledger row, and from the captured process and `slog` output; `mcp client show|list` never print it; a second `issue` on a non-`registered` client is refused with exit 1 and prints no token. Adversarial: logging the token at debug level or storing it for "reprint" passes every functional test and fails this one. | `./smackerel.sh test integration` |
+| TP-08-10 | integration | `cmd/core` operator command against the ephemeral test stack, with captured logs | **Show-once.** After `mcp client issue`, the wire token is present in stdout exactly once; it is absent from every `mcp_clients` column (only `credential_hash` and `credential_token_id` are stored), from every ledger row, and from the captured process and `slog` output; `mcp client show\|list` never print it; a second `issue` on a non-`registered` client is refused with exit 1 and prints no token. Adversarial: logging the token at debug level or storing it for "reprint" passes every functional test and fails this one. | `./smackerel.sh test integration` |
+| TP-08-11 | unit | `internal/mcp/authz/authz_test.go` | **Canary:** the Scope 01-05 canaries run on their own before any broad rerun. Case A byte-identity, gate order, step-up and TP-01-02 (legacy bearer rejected at `/mcp`) keep their assertions unchanged while fixture construction moves to the registry; first-party bearer tests keep passing. Adversarial: a canary whose assertion was weakened to accommodate the registry fixtures fails the byte-identity comparison. | `./smackerel.sh test unit` |
 
 ### Definition of Done
 
@@ -3647,7 +2424,7 @@ And a legacy token carrying no audience is still accepted at the same route
     === RUN   TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08
     --- PASS: TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08 (0.00s)
     ```
-- [x] `TP-08-01` through `TP-08-05` pass (unit and integration), each with inline raw-output evidence
+- [x] `TP-08-01` through `TP-08-05` pass (unit and integration), each with inline raw-output evidence (SCN-109-022, SCN-109-023, SCN-109-024)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
     ```text
     # unit (local go -v)
@@ -3703,44 +2480,20 @@ And a legacy token carrying no audience is still accepted at the same route
     101:	tok := m[1]
     ```
 - [x] `TP-08-07` regression e2e-api test passes — operator surface, next-request revocation and first-party audience rejection permanently protected
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output excerpt (lines selected for this item, nothing added; the complete output is in report.md under this item's section)
     ```text
     # remote-run test e2e (committed tree ff8b25df)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
-    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.03s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
-    --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
-    --- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
-    --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
-    --- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.03s)
-    EXIT=0
     # the registry-backed Scope 01-05 e2e suite
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
     --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
-    --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
     --- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
     --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
+    --- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+    --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
-- [x] `TP-08-08` unit test passes — first-party routes reject the MCP audience and still accept legacy tokens (F-109-D3-REVERSE)
+- [x] `TP-08-08` unit test passes — first-party routes reject the MCP audience and still accept legacy tokens (F-109-D3-REVERSE) (SCN-109-025)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
     ```text
     # go test -v
@@ -3808,34 +2561,14 @@ And a legacy token carrying no audience is still accepted at the same route
     368:	_ = s.pool.QueryRow(context.Background(), `SELECT count(*) FROM auth_users WHERE user_id = $1`, id).Scan(&users)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — (`TP-08-07`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output excerpt (lines selected for this item, nothing added; the complete output is in report.md under this item's section)
     ```text
     # remote-run test e2e (committed tree ff8b25df)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
-    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.03s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
-    --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
-    --- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
-    --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
-    --- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.03s)
-    EXIT=0
     # TP-08-06 + TP-08-07
-    === RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
-    --- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+    --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
     === RUN   TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07
     --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes (`./smackerel.sh test e2e`), including the unchanged Scope 01-05 canaries
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
@@ -3883,9 +2616,13 @@ And a legacy token carrying no audience is still accepted at the same route
     internal/mcp/transport/transport_test.go:140:	legacy := h.fx.MintWithScopes(t, "first-party", "", "corpus:read
     internal/mcp/authz/authz_test.go:40:	legacy := fx.MintWithScopes(t, "first-party-user", "", "corpus:read")
     ```
-- [ ] Shared Infrastructure Impact Sweep complete: the named canaries pass unchanged before the broad rerun, and the rollback path (revert gate 1b and the allow-list) is stated in the report
-  - **Uncertainty Declaration** — **Claim Source:** not-run · The plan asked the Scope 01-05 canaries to be green UNCHANGED before the broad rerun. That was not possible: the claims model and the registry model cannot coexist in `authz`, so fixtures moved to the registry in the same change. Canary ASSERTIONS are unchanged (only credential construction moved, `mcptest.Mint` to `credFor`/`h.mint`/`MintClient`) and all pass, but the literal precondition was not met. Rollback path: revert gate 1b (restore the claims-borne `buildCredential`), the two `FirstPartyAudienceAllowed` call sites and migration 069 together; the tables are additive.
-- [x] Change Boundary respected: zero excluded file families changed (`cmd_auth.go` issuance behaviour, the rest of `internal/auth`, spec-060/108 path, `internal/agent`, projection types, refusal vocabulary, the `068` schema, specs 114-118)
+- [ ] Independent canary suite for shared fixture/bootstrap contracts passes before broad suite reruns (`TP-08-11`)
+  - **Open — no tick.** The canary assertions were executed and pass; the evidence is in `report.md` sections "Scope 08 DoD left open: Shared Infrastructure Impact Sweep complete" and "bubbles.test independent pass (2027-01-02 ...)". What is not evidenced is the literal ordering (canary suite run on its own before the broad rerun), so the item stays unticked for `bubbles.test` to run `TP-08-11` in isolation and record it.
+- [ ] Rollback or restore path for shared infrastructure changes is documented and verified (revert gate 1b, both `FirstPartyAudienceAllowed` call sites and migration `069` together)
+  - **Open — no tick.** The rollback path is documented (Shared Infrastructure Impact Sweep above and `report.md` "Scope 08 DoD left open: Shared Infrastructure Impact Sweep complete"); it has not been exercised, so it is not verified. `bubbles.implement` owns the verification run.
+- [ ] Shared Infrastructure Impact Sweep complete: canary assertions unchanged, fixture construction moved to the registry, and the rollback steps (revert gate 1b and the allow-list) are stated in the report
+  - **Uncertainty Declaration** — **Claim Source:** not-run · The earlier plan wording asked for the Scope 01-05 canaries to be green with fixtures UNCHANGED before the broad rerun. The claims model and the registry model cannot coexist in `authz`, so fixtures moved to the registry in the same change; the clause is reworded accordingly. Canary ASSERTIONS are unchanged (only credential construction moved, `mcptest.Mint` to `credFor`/`h.mint`/`MintClient`) and all pass, but the literal precondition was not met. Rollback steps: revert gate 1b (restore the claims-borne `buildCredential`), the two `FirstPartyAudienceAllowed` call sites and migration 069 together; the tables are additive.
+- [x] Change Boundary is respected and zero excluded file families were changed (`cmd_auth.go` issuance behaviour, the rest of `internal/auth`, spec-060/108 path, `internal/agent`, projection types, refusal vocabulary, the `068` schema, specs 114-118)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
     ```text
     # excluded families (git diff --stat f387383e HEAD)
@@ -3904,37 +2641,19 @@ And a legacy token carrying no audience is still accepted at the same route
 - [ ] `docs/Operations.md` carries the OF-1…OF-5 runbook **including the `corpus` data-scope grant/revoke step** (F-109-OF2-AMEND), the mandatory explicit per-`client_id` `remote-inference` confirmation, and the counter-parity query; every command shown was executed and its real output captured; no flow requires hand-editing a config file (**transferred from Scope 07**)
   - **Uncertainty Declaration** — **Claim Source:** not-run · The runbook is written (`#### OF-1` .. `#### OF-5`, `#### Grant or revoke remote-inference`, the corpus step, the counter-parity query). Executed through the engine against a real database: register, issue, grant/revoke toolset, remote-inference unconfirmed (exit 3), wrong confirmation, confirmed grant, revoke grant, client revoke, counter-parity SQL. NOT executed: `data-scope corpus`, `source add|remove`, `client list|show|effective` against a live stack, and none of the commands via the `./smackerel.sh mcp` wrapper. Output blocks in the runbook come from the command format strings, and the issue block from the captured integration output, not from a wrapper run, so the item stays open.
 - [x] Build Quality Gate: `./smackerel.sh check`, `lint`, `format --check`, `config generate` clean; no TODO, stub, default or fallback introduced
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output excerpt (lines selected for this item, nothing added; the complete output is in report.md under this item's section)
     ```text
     # remote-run check
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=6236c29deddb396aa9cec779280db7e0371abf9e live=smackerel-home-lab
-    remote-run: args=check
-    == remote-run: live stack 'smackerel-home-lab' before ==
-    /smackerel-home-lab-alertmanager-1 status=running started=2026-12-18T08:27:33.703229449Z health=healthy restarts=0
-    /smackerel-home-lab-alertmanager-ntfy-bridge-1 status=running started=2026-12-18T08:27:33.628201794Z health=healthy restarts=0
-    /smackerel-home-lab-nats-1 status=running started=2026-12-18T08:27:33.658800277Z health=healthy restarts=0
-    EXIT=0
     # remote-run lint
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=60b2aad116e4671955b71633023d82a6afa05025 live=smackerel-home-lab
-    remote-run: args=lint
-    == remote-run: live stack 'smackerel-home-lab' before ==
-    EXIT=0
-    # remote-run format --check
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=868669b4866e9711591f1f3b908c34df74d2fd7d live=smackerel-home-lab
-    remote-run: args=format --check
-    == remote-run: live stack 'smackerel-home-lab' before ==
-    EXIT=0
-    # config generate
     ./smackerel.sh config generate exit 0
-    # remote-run test unit
-    EXIT=0
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 
 ---
 
 ## Scope 09: Flag-Projection Parity Guard (no production change)
 
-**Status:** [ ] Not started — **ready**.
+**Status:** In Progress (8/8 DoD ticked with inline evidence; not certified; awaiting validate/audit)
 **Depends On:** none (it reads live files only; it may run before, after or beside Scope 08).
 **Sources:** `design.md` §10.10 (OPD-109-FLAG-PROJECTION, conservative default (b)); `spec.md` §15 flag contract, §17 release train; the spec 108 precedent `internal/config/corpus_grant_flag_contract_test.go`.
 **Surfaces:** `internal/config` (one new test file), `docs/Operations.md`.
@@ -3942,9 +2661,10 @@ And a legacy token carrying no audience is still accepted at the same route
 
 ### Use Cases (Gherkin)
 
-**SCN-109-P10 — The intent/runtime gap for `mcpKnowledgeServer` is bounded and cannot drift silently (traces: OPD-109-FLAG-PROJECTION, spec.md §15, §17, smackerel-no-defaults)**
+**SCN-109-026 — The intent/runtime gap for `mcpKnowledgeServer` is bounded and cannot drift silently (traces: OPD-109-FLAG-PROJECTION, spec.md §15, §17, smackerel-no-defaults)**
 
 ```gherkin
+Scenario: SCN-109-026 — The intent/runtime gap for mcpKnowledgeServer is bounded and cannot drift silently
 Given the release-train bundles and the SST config as committed
 Then every train bundle declares mcpKnowledgeServer and exactly the spec's release train has it true
 And the SST base value is true only if every train bundle is true
@@ -3955,7 +2675,13 @@ And neither config.sh nor smackerel.sh reads a feature-flags file outside commen
 ### Implementation Plan
 
 - New `internal/config/mcp_flag_bundle_contract_test.go`, modelled on `corpus_grant_flag_contract_test.go` (live files plus adversarial fixtures through the **same** validator). Production code, SST, bundles and scripts are **not** changed.
-- Assertions, against the live `config/release-trains.yaml`, both `config/feature-flags.<train>.yaml` bundles and `config/smackerel.yaml`: (1) every train bundle declares `mcpKnowledgeServer`; (2) exactly the `releaseTrain` named in `spec.md` §17 (`next`) is `true`; (3) the SST `mcp.knowledge_server` base value may be `true` only if every train's bundle is `true` (the dangerous direction: an edit to the shared key switching `/mcp` on in `mvp`); (4) the current divergence (`next` bundle `true`, SST base `false`) is an explicitly named recorded state that cites OPD-109-FLAG-PROJECTION, so it fails on drift in either direction; (5) truth-pin: `scripts/commands/config.sh` and `smackerel.sh` contain no code reference to `feature-flags.` other than comments. When projection (a) lands this assertion fails by design and is replaced by the projection's own test (a `next` render sets `SMACKEREL_MCP_KNOWLEDGE_SERVER=true`, an `mvp` render sets `false`).
+- Assertions, against the live `config/release-trains.yaml`, both `config/feature-flags.<train>.yaml` bundles and `config/smackerel.yaml`:
+  - (1) every train bundle declares `mcpKnowledgeServer`;
+  - (2) exactly the `releaseTrain` named in `spec.md` §17 (`next`) is `true`;
+  - (3) the SST `mcp.knowledge_server` base value may be `true` only if every train's bundle is `true` (the dangerous direction: an edit to the shared key switching `/mcp` on in `mvp`);
+  - (4) the current divergence (`next` bundle `true`, SST base `false`) is an explicitly named recorded state that cites OPD-109-FLAG-PROJECTION, so it fails on drift in either direction;
+  - (5) truth-pin: `scripts/commands/config.sh` and `smackerel.sh` contain no code reference to `feature-flags.` other than comments.
+  - When projection (a) lands this assertion fails by design and is replaced by the projection's own test (a `next` render sets `SMACKEREL_MCP_KNOWLEDGE_SERVER=true`, an `mvp` render sets `false`).
 - `docs/Operations.md`: state without hedging that the `next` bundle is intent only, that mounting `/mcp` in a deployed slot currently requires the `mcp.knowledge_server` SST change plus regenerate and redeploy, and that release evidence for a `next` promotion must include a `/mcp` reachability check. `internal/docs` contract anchors are extended only if the existing test pins this section.
 - Clarify `TP-07-05` (Scope 07 Test Plan row) as test-side projection; done in this planning revision.
 - **Consumer Impact Sweep:** none — nothing is renamed or removed. **Shared Infrastructure Impact Sweep:** none — read-only test over live files.
@@ -3964,15 +2690,15 @@ And neither config.sh nor smackerel.sh reads a feature-flags file outside commen
 
 ### Test Plan
 
-| ID | Category | Location | What it proves | Command |
+| ID | Type | File/Location | What it proves | Command |
 |---|---|---|---|---|
-| TP-09-01 | unit | `internal/config/mcp_flag_bundle_contract_test.go` against the live files | Assertions (1)-(5) above hold on the committed configuration, including the named recorded divergence (SCN-109-P10). | `./smackerel.sh test unit` |
+| TP-09-01 | unit | `internal/config/mcp_flag_bundle_contract_test.go` against the live files | Assertions (1)-(5) above hold on the committed configuration, including the named recorded divergence (SCN-109-026). | `./smackerel.sh test unit` |
 | TP-09-02 | unit | same file, adversarial fixtures through the same validator | The validator **rejects**: a bundle missing `mcpKnowledgeServer`; `true` in two trains; SST base `true` while `mvp` is `false`; the divergence state changed in either direction without the record; and a `config.sh` fixture that reads `feature-flags.` in code. Adversarial: an assertion that only ever sees the correct shape cannot prove it would reject the wrong one. | `./smackerel.sh test unit` |
-| TP-09-03 | e2e-api | `/mcp` flag regression on the ephemeral stack (Scope 07 `TP-07-05` run unchanged) | **Regression E2E** — `TP-07-05` still passes unchanged, proving Scope 09 changed no production behavior; the flag still gates `/mcp` per the test-side projection (SCN-109-P02, SCN-109-P10). | `./smackerel.sh test e2e` |
+| TP-09-03 | e2e-api | `/mcp` flag regression on the ephemeral stack (Scope 07 `TP-07-05` run unchanged) | **Regression E2E** — `TP-07-05` still passes unchanged, proving Scope 09 changed no production behavior; the flag still gates `/mcp` per the test-side projection (SCN-109-018, scenario 109-026). | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
-- [x] `internal/config/mcp_flag_bundle_contract_test.go` exists and `TP-09-01` passes on the live files, with inline raw-output evidence
+- [x] `internal/config/mcp_flag_bundle_contract_test.go` exists and `TP-09-01` passes on the live files, with inline raw-output evidence (SCN-109-026)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
     ```text
     # go test -v -run TestMCPFlag ./internal/config (local go)
@@ -4019,54 +2745,18 @@ And neither config.sh nor smackerel.sh reads a feature-flags file outside commen
     230:// adversarial fixture drive this SAME function.
     ```
 - [x] `TP-09-03` regression e2e-api test passes — Scope 07 `TP-07-05` unchanged
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output excerpt (lines selected for this item, nothing added; the complete output is in report.md under this item's section)
     ```text
     # remote-run test e2e at the Scope-09-only tree
-    === RUN   TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05
-    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.00s)
-    === RUN   TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.00s)
-    === RUN   TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
-    EXIT=0
     # final run
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
-    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — (`TP-09-03`, `./smackerel.sh test e2e`)
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output excerpt (lines selected for this item, nothing added; the complete output is in report.md under this item's section)
     ```text
     # TP-07-05 is the persistent scenario regression, run unchanged
-    === RUN   TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05
-    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.00s)
-    === RUN   TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.00s)
-    EXIT=0
     # remote-run test e2e (committed tree ff8b25df)
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
-    --- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
-    --- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
-    --- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
-    --- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
-    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.03s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
-        --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
-    --- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
-    --- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
-    --- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
-    --- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
-    --- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
-    --- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
-    --- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
-    --- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
-    --- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.03s)
-    EXIT=0
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 - [x] Broader E2E regression suite passes (`./smackerel.sh test e2e`)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
@@ -4111,7 +2801,7 @@ And neither config.sh nor smackerel.sh reads a feature-flags file outside commen
      internal/config/mcp_flag_bundle_contract_test.go | 267 +++++++++++++++++++++++
      2 files changed, 269 insertions(+)
     ```
-- [x] Change Boundary respected: zero production, SST, script or bundle files changed
+- [x] Change Boundary is respected and zero excluded file families were changed: zero production, SST, script or bundle files changed
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
     ```text
     # git show --stat 56526583 (the Scope 09 commit)
@@ -4128,37 +2818,31 @@ And neither config.sh nor smackerel.sh reads a feature-flags file outside commen
     e2e TP-07-05 unchanged and green (see TP-09-03)
     ```
 - [x] Build Quality Gate: `./smackerel.sh check`, `lint`, `format --check` clean; no TODO, stub, default or fallback introduced
-  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output (nothing added)
+  - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output excerpt (lines selected for this item, nothing added; the complete output is in report.md under this item's section)
     ```text
     # remote-run check
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=6236c29deddb396aa9cec779280db7e0371abf9e live=smackerel-home-lab
-    remote-run: args=check
-    == remote-run: live stack 'smackerel-home-lab' before ==
-    /smackerel-home-lab-alertmanager-1 status=running started=2026-12-18T08:27:33.703229449Z health=healthy restarts=0
-    /smackerel-home-lab-alertmanager-ntfy-bridge-1 status=running started=2026-12-18T08:27:33.628201794Z health=healthy restarts=0
-    /smackerel-home-lab-nats-1 status=running started=2026-12-18T08:27:33.658800277Z health=healthy restarts=0
-    EXIT=0
     # remote-run lint
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=60b2aad116e4671955b71633023d82a6afa05025 live=smackerel-home-lab
-    remote-run: args=lint
-    == remote-run: live stack 'smackerel-home-lab' before ==
-    EXIT=0
-    # remote-run format --check
-    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=868669b4866e9711591f1f3b908c34df74d2fd7d live=smackerel-home-lab
     remote-run: args=format --check
-    == remote-run: live stack 'smackerel-home-lab' before ==
-    EXIT=0
+    # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
 
 ---
 
 ## Open Planning Decisions (routed, not resolved here)
 
-**OPD-109-FLAG-PROJECTION — DECIDED by `design.md` §10.10; shipped state is Scope 09.** The facts stand: `scripts/commands/config.sh:1976` reads `mcp.knowledge_server` from `config/smackerel.yaml` only, and nothing reads `config/feature-flags.<train>.yaml`, so a `next` deployment boots with `/mcp` unmounted unless its environment overrides the key. `design.md` §10.10 names option (a) (bundle authoritative, projected per train) as the long-term correct one and ships option (b) now: bundles are intent records, SST is the single runtime switch, and Scope 09's parity guard bounds the gap. Scope 07's `TP-07-05` is test-side projection only (clarified in its row); SCN-109-P02 stays as verified.
+**OPD-109-FLAG-PROJECTION — DECIDED by `design.md` §10.10; shipped state is Scope 09.** The facts stand: `scripts/commands/config.sh:1976` reads `mcp.knowledge_server` from `config/smackerel.yaml` only, and nothing reads `config/feature-flags.<train>.yaml`, so a `next` deployment boots with `/mcp` unmounted unless its environment overrides the key. `design.md` §10.10 names option (a)
+(bundle authoritative, projected per train) as the long-term correct one and ships option (b) now: bundles are intent records, SST is the single runtime switch, and Scope 09's parity guard bounds the gap. Scope 07's `TP-07-05` is test-side projection only (clarified in its row);
+SCN-109-018 stays as verified.
 
-**OD-109-OWNER-1 — explicit owner decision, not a scope item. Nothing in this plan depends on it.** The owner is asked to (1) authorize projection (a) **platform-wide** for all four bundle flags (it changes a pipeline shared by specs 083, 085, 108 and 109, `bubbles.train` cut/promote and the knb deploy adapter), and (2) state the **train-to-deploy-bundle mapping**: one bundle emission per train versus per slot, and whether `self-hosted` is split per train (today `release-trains.yaml` maps `next → staging`, `mvp → prod` while `config generate` knows only `dev`, `test`, `self-hosted`). If authorized, the implementation is owed by `bubbles.devops` with `bubbles.train` and becomes a new scope at that time; Scope 09's truth-pin assertion then fails by design and is replaced by the projection's own test. Until decided, Scope 09 is the shipped state.
+**OD-109-OWNER-1 — explicit owner decision, not a scope item. Nothing in this plan depends on it.** The owner is asked to (1) authorize projection (a)
+**platform-wide** for all four bundle flags (it changes a pipeline shared by specs 083, 085, 108 and 109, `bubbles.train` cut/promote and the knb deploy adapter), and (2) state the **train-to-deploy-bundle mapping**: one bundle emission per train versus per slot, and whether `self-hosted` is split per train (today `release-trains.yaml` maps `next → staging`, `mvp → prod` while `config generate` knows only `dev`, `test`, `self-hosted`).
+If authorized, the implementation is owed by `bubbles.devops` with `bubbles.train` and becomes a new scope at that time; Scope 09's truth-pin assertion then fails by design and is replaced by the projection's own test. Until decided, Scope 09 is the shipped state.
 
 **Analyst-owned spec tensions — routed to `bubbles.analyst`; `spec.md` is not edited here.** None of these blocks Scope 08, whose design works within the spec as written.
-1. **OF-4 step 3 "row count".** The spec equates `smackerel_mcp_remote_egress_total` with the count of `remote-inference` ledger rows, while OF-3 step 3 requires the operator grant row to carry `egress_class=remote-inference`. They agree only if operator rows are excluded; `design.md` §10.6 resolves it with the `tool` filter, and Scope 08 (`TP-08-05`) tests that filter. The spec wording should be tightened.
+1. **OF-4 step 3 "row count".** The spec equates `smackerel_mcp_remote_egress_total` with the count of `remote-inference` ledger rows, while OF-3 step 3 requires the operator grant row to carry `egress_class=remote-inference`. They agree only if operator rows are excluded;
+   `design.md` §10.6 resolves it with the `tool` filter, and Scope 08 (`TP-08-05`) tests that filter. The spec wording should be tightened.
 2. **SCN-109-011 "and nothing else".** Read by `design.md` §10.2 as "no session and no connection state" because grants now come from a registry row; the phrase should say so.
-3. **D-08-7 source allow-list (optional).** `mcp_client_sources` and `mcp source add|remove` are derived from existing `AllowedSources` behavior and are not an OF-1..OF-5 flow. The owner may instead declare source restriction test-only, in which case `AllowedSources` is deleted from `Credential` and the table and commands are dropped from Scope 08. Scope 08 plans the table as designed until that is decided.
+3. **D-08-7 source allow-list (optional).** `mcp_client_sources` and `mcp source add|remove` are derived from existing `AllowedSources` behavior and are not an OF-1..OF-5 flow.
+   The owner may instead declare source restriction test-only, in which case `AllowedSources` is deleted from `Credential` and the table and commands are dropped from Scope 08. Scope 08 plans the table as designed until that is decided.
+4. **SCN-109-013 / SCN-109-014 acceptance status.** `spec.md` §7 authors both as acceptance scenarios, while D5 sets `memory-write` to `off (later)` and §13 (Non-Goals) does not name it. The plan follows D5, so no scope delivers them (see the Scope Table note).
+   The spec should either exclude both scenarios from this release's acceptance or name a re-open trigger for `memory-write`, as D4b does for OAuth. Routed to `bubbles.analyst`; `spec.md` is not edited here.
