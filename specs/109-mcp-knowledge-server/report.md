@@ -282,6 +282,126 @@ operator delegation** under the instruction *"pick the best option for long term
 
 ---
 
+## RED -> GREEN Ordering Evidence (G060, bubbles.test, 2027-01-02)
+
+**Claim Source:** executed for every raw block in this section; the index rows say which blocks are quoted from an earlier run and where. Nothing here is invented: a scope without a genuine earlier RED has a fresh mutation run (failing proof first, then a byte-for-byte restore, then the re-run) recorded below, run at HEAD `012419a4` on the Air with `GOPROXY=off go test` (unit tests only, no stack).
+
+### RED stage / GREEN stage index
+
+| Scope | Test | RED stage (failing proof) | GREEN stage (passing proof) |
+|---|---|---|---|
+| 01 | TP-01-02 `TestVerify_LegacyNoAudBearerRejected_TP_01_02` | Mutation S01 below: gate 1 audience check replaced by `parsed.Audience == "legacy"`; test FAILS | Same block, after byte-identical restore: test PASSES |
+| 02 | TP-02-07 `TestContextTools_WireNamesMatchInventory_TP_02_07` | Mutation S02 below: a tool name changed to a dotted name outside the D5 inventory; test FAILS | Same block, after restore: test PASSES |
+| 03 | TP-03-02 `TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02` | Mutation S03 below: the corpus data-scope check in Gate2 disabled; test FAILS | Same block, after restore: test PASSES |
+| 04 | TP-04-02 `TestPersonContext_OptInOmittedAndCaseA_TP_04_02` | Mutation S04 below: Gate2 stops requiring the person-context grant; test FAILS | Same block, after restore: test PASSES |
+| 05 | TP-05-02 `TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02` | Quoted from the earlier implement run, section "DoD 2, 4 — TP-05-02 unit, with RED proof by mutation": `--- FAIL` with the mutation `StepUpChallenge` firing on every denial; mutation reverted | Same section, `--- PASS` block from `./smackerel.sh test unit` |
+| 07 | TP-07-01 `TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01` | Quoted from section "Scope 07 unit tests, verbose, with RED mutation proof": `config/feature-flags.next.yaml` flipped true to false, `--- FAIL`, restored byte-for-byte | Same section, the `ok` lines of the repo lane after restore |
+| 08 | TP-08-08 `TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08`, `TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08` | Quoted from section "Scope 08 DoD: `auth.FirstPartyAudienceAllowed` is applied" (`# RED (router.go/web_login.go change stashed)`), and the same raw output preserved as the D3-REVERSE capture `red-d3-reverse.txt`, reproduced below | Same section, `ok github.com/smackerel/smackerel/internal/api` after the change is restored |
+| 09 | TP-09-01 | The report states "TP-09-01 failed on the Operations.md assertions" before the docs edit (section "Scope 09 DoD: `TP-09-02` passes" neighbourhood, a comment line) but the raw failing output was NOT kept. It is therefore cited as an unevidenced statement, not counted as RED proof | `ok github.com/smackerel/smackerel/internal/config` and `internal/docs` after the docs edit, in the same section |
+
+### D3-REVERSE failing capture (`red-d3-reverse.txt`, RED stage for TP-08-08, quoted verbatim)
+
+```text
+=== RUN   TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08
+    first_party_audience_test.go:51: mcp audience: status 200, want 401
+    first_party_audience_test.go:54: mcp audience: body "" differs from the generic bad-token body "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Valid authentication required\"}}\n"
+    first_party_audience_test.go:51: unknown future audience: status 200, want 401
+    first_party_audience_test.go:54: unknown future audience: body "" differs from the generic bad-token body "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Valid authentication required\"}}\n"
+    first_party_audience_test.go:58: a non-first-party audience reached the handler 2 time(s)
+--- FAIL: TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08 (0.00s)
+=== RUN   TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08
+    first_party_audience_test.go:81: mcp audience at web login: 200 {"user_id":"mcp-client","expires_at":"2027-01-01T16:17:16Z"}
+        , want the existing 401 invalid_token
+--- FAIL: TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08 (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/api	0.470s
+FAIL
+```
+
+### Fresh mutation runs for Scopes 01-04 (RED stage, restore, GREEN stage)
+
+Harness: `/private/tmp/claude-501/s/199904697215/scratchpad/mut.sh` (copy of the file to the scratchpad, `perl` substitution, RED test run, copy back, sha256 compare, `git diff --stat`, GREEN test run). Each block prints the sha256 before and after and the `git diff --stat` after restore; the working tree was clean (`git status --short` empty) after all four.
+
+```text
+##### S01  file=internal/mcp/authz/authz.go  test=TestVerify_LegacyNoAudBearerRejected_TP_01_02
+sha256 before: d013a39bdea5711ce6b73026c7b80af5fdfe5f64381a217046d0011dce8b61f2
+ internal/mcp/authz/authz.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+-	if parsed.Audience != v.audience {
++	if parsed.Audience == "legacy" {
+--- RED run (mutated): go test -count=1 -run 'TestVerify_LegacyNoAudBearerRejected_TP_01_02' ./internal/mcp/authz
+    authz_test.go:58: legacy bearer: err=mcp authz: credential does not name an active client, want ErrWrongAudience (positive equality must reject a no-aud token)
+--- FAIL: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/authz	0.380s
+FAIL
+sha256 after restore: d013a39bdea5711ce6b73026c7b80af5fdfe5f64381a217046d0011dce8b61f2  (byte-identical)
+git diff --stat -- internal/mcp/authz/authz.go after restore: []
+--- GREEN run (restored): go test -count=1 -run 'TestVerify_LegacyNoAudBearerRejected_TP_01_02' ./internal/mcp/authz
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.349s
+##### S02  file=internal/mcp/capability/context.go  test=TestContextTools_WireNamesMatchInventory_TP_02_07
+sha256 before: 733887b86d684534ecee8eead4e1a042bd2ad2a7b2a5b20560efae524e81940a
+ internal/mcp/capability/context.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+-	ToolDailyBrief    ToolID = "smackerel_daily_brief"
++	ToolDailyBrief    ToolID = "smackerel.daily.brief"
+--- RED run (mutated): go test -count=1 -run 'TestContextTools_WireNamesMatchInventory_TP_02_07' ./internal/mcp/capability
+    context_test.go:309: capability: tool name "smackerel.daily.brief" is absent from the D5 Tool Inventory; a name is introduced by amending the spec, not by writing a handler
+--- FAIL: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/capability	0.385s
+FAIL
+sha256 after restore: 733887b86d684534ecee8eead4e1a042bd2ad2a7b2a5b20560efae524e81940a  (byte-identical)
+git diff --stat -- internal/mcp/capability/context.go after restore: []
+--- GREEN run (restored): go test -count=1 -run 'TestContextTools_WireNamesMatchInventory_TP_02_07' ./internal/mcp/capability
+--- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.320s
+##### S03  file=internal/mcp/authz/authz.go  test=TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
+sha256 before: d013a39bdea5711ce6b73026c7b80af5fdfe5f64381a217046d0011dce8b61f2
+ internal/mcp/authz/authz.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+-		if !c.HasData(need) {
++		if false && !c.HasData(need) {
+--- RED run (mutated): go test -count=1 -run 'TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02' ./internal/mcp/authz
+    memory_authz_test.go:57: memory tools listed for a client WITHOUT the corpus data scope: [{smackerel_get_artifact One artifact's processed Projection by id (never its raw content). An id the credential may not read is indistinguishable from an id that does not exist. memory-read map[additionalPr [... line truncated for the report, 2732 chars in /private/tmp/claude-501/s/199904697215/scratchpad/mutations.log]
+--- FAIL: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02 (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/authz	0.388s
+FAIL
+sha256 after restore: d013a39bdea5711ce6b73026c7b80af5fdfe5f64381a217046d0011dce8b61f2  (byte-identical)
+git diff --stat -- internal/mcp/authz/authz.go after restore: []
+--- GREEN run (restored): go test -count=1 -run 'TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02' ./internal/mcp/authz
+--- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.340s
+##### S04  file=internal/mcp/authz/authz.go  test=TestPersonContext_OptInOmittedAndCaseA_TP_04_02
+sha256 before: d013a39bdea5711ce6b73026c7b80af5fdfe5f64381a217046d0011dce8b61f2
+ internal/mcp/authz/authz.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+-	if !c.HasToolset(d.Toolset) {
++	if !c.HasToolset(d.Toolset) && d.Toolset != capability.ToolsetPersonContext {
+--- RED run (mutated): go test -count=1 -run 'TestPersonContext_OptInOmittedAndCaseA_TP_04_02' ./internal/mcp/authz
+    person_authz_test.go:48: client A (context only) was shown smackerel_person_context
+--- FAIL: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/authz	0.409s
+FAIL
+sha256 after restore: d013a39bdea5711ce6b73026c7b80af5fdfe5f64381a217046d0011dce8b61f2  (byte-identical)
+git diff --stat -- internal/mcp/authz/authz.go after restore: []
+--- GREEN run (restored): go test -count=1 -run 'TestPersonContext_OptInOmittedAndCaseA_TP_04_02' ./internal/mcp/authz
+--- PASS: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.326s
+```
+
+Result: all four RED stages FAIL on the named tests and all four GREEN stages PASS after a byte-identical restore (sha256 equal, `git diff --stat` empty for each restored file).
+
+---
+
+
 ## Execution Evidence — SCOPE-01 (MCP Foundation) — 2026-12-23, `bubbles.implement`
 
 **Environment note (honest):** this host has no `docker compose` plugin and no network throughput to
@@ -2117,3 +2237,314 @@ None in spec-109 code or tests; no test was weakened or edited. Traceability nit
 - Command to run on a host with docker and a running dev stack (`./smackerel.sh up` already done): `./smackerel.sh mcp client register --name demo --locality remote-inference; ./smackerel.sh mcp client issue <client_id>; ./smackerel.sh mcp grant add <client_id> toolset person-context; ./smackerel.sh mcp grant add <client_id> egress-class remote-inference` (expect exit 3), repeat with `--confirm-client-id <client_id>` (exit 0), `./smackerel.sh mcp client revoke <client_id> --reason demo`, and capture each real output for the `docs/Operations.md` runbook item.
 - Shared Infrastructure Impact Sweep: cannot be ticked. The existing Uncertainty Declaration stands: the canaries could not stay unchanged because the claims and registry models cannot coexist in `authz`, so the "unchanged canaries" clause is false as written.
 - `docs/Operations.md` runbook "every command executed": depends on the wrapper item above.
+
+
+---
+
+## bubbles.test closure run for routed items (2027-01-02, HEAD 012419a4)
+
+**Claim Source:** executed. Unit tests ran on the Air with `GOPROXY=off go test -count=1 -v` (no stack, no container). Integration ran only through `./smackerel.sh remote-run test integration --go-run ...` on the shared build host against snapshot `012419a42c87cb2ace365cf484ed8bb2263b1f3c` (clean tree at HEAD), log `/private/tmp/claude-501/s/199904697215/scratchpad/int-s04-s08.log`. Nothing was cleaned, downed or deployed on the host beyond the wrapper's own teardown of the disposable `smackerel-test` project; the wrapper reported "live stack unchanged and healthy".
+
+Guard baseline before this run: `traceability-guard.sh` RESULT: FAILED (6 failures); `state-transition-guard.sh` 26 failures (logs `/private/tmp/claude-501/s/199904697215/scratchpad/trace-before.txt`, `/private/tmp/claude-501/s/199904697215/scratchpad/stg-before.txt`).
+
+### Scope 02 evidence: internal/mcp/capability/context_test.go
+
+```text
+$ go test -count=1 -v -run 'TestContextTools_|TestContextManifest_|TestServerContext_|TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03' ./internal/mcp/capability
+=== RUN   TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01
+--- PASS: TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01 (0.00s)
+=== RUN   TestContextTools_HonestEmptyAndFailureStates
+--- PASS: TestContextTools_HonestEmptyAndFailureStates (0.00s)
+=== RUN   TestContextManifest_UnwiredSourceIsNotReadyNotFabricated
+--- PASS: TestContextManifest_UnwiredSourceIsNotReadyNotFabricated (0.00s)
+=== RUN   TestContextManifest_NoDefaultsRefusals
+--- PASS: TestContextManifest_NoDefaultsRefusals (0.00s)
+=== RUN   TestServerContext_IsPerCredentialStateNotAConstant
+--- PASS: TestServerContext_IsPerCredentialStateNotAConstant (0.00s)
+=== RUN   TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03
+--- PASS: TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03 (0.00s)
+=== RUN   TestContextTools_WireNamesMatchInventory_TP_02_07
+--- PASS: TestContextTools_WireNamesMatchInventory_TP_02_07 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.397s
+```
+
+### Scope 04 evidence: internal/mcp/authz/person_authz_test.go and internal/mcp/authz/registry_gate_test.go (Scope 08)
+
+```text
+$ go test -count=1 -v -run 'TestPersonContext_OptInOmittedAndCaseA_TP_04_02|TestGate1b_|TestScopeClaimsAreNeverGrants_TP_08_03|TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04|TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04' ./internal/mcp/authz
+=== RUN   TestPersonContext_OptInOmittedAndCaseA_TP_04_02
+--- PASS: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
+=== RUN   TestGate1b_NotActiveIsIndistinguishableFromBadToken_TP_08_09
+--- PASS: TestGate1b_NotActiveIsIndistinguishableFromBadToken_TP_08_09 (0.00s)
+=== RUN   TestGate1b_RegistryFailureIsUnavailableNotUnauthorized_TP_08_09
+--- PASS: TestGate1b_RegistryFailureIsUnavailableNotUnauthorized_TP_08_09 (0.00s)
+=== RUN   TestScopeClaimsAreNeverGrants_TP_08_03
+--- PASS: TestScopeClaimsAreNeverGrants_TP_08_03 (0.00s)
+=== RUN   TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04
+--- PASS: TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04 (0.00s)
+=== RUN   TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04
+--- PASS: TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.371s
+```
+
+### Scope 04 evidence: tests/integration/mcp_person_toolset_test.go, and Scope 08 evidence: tests/integration/mcp_registry_operator_test.go (remote host)
+
+```text
+$ ./smackerel.sh remote-run test integration --go-run 'TestMCPPerson|TestMCPRegistry'
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=012419a42c87cb2ace365cf484ed8bb2263b1f3c live=smackerel-home-lab
+remote-run: args=test integration --go-run TestMCPPerson|TestMCPRegistry
+== remote-run: live stack 'smackerel-home-lab' before ==
+== remote-run: preflight (disposable test stack) ==
+config-validate: /root/smackerel-dev/main-ops/config/generated/test.env.tmp.82296 OK
+preflight OK: project=smackerel-test ports: 45001 45002 47001 47002 47003 47004 47005 47006
+== remote-run: ./smackerel.sh test integration --go-run TestMCPPerson|TestMCPRegistry ==
+(Reading database ... 25%
+(Reading database ... 30%
+(Reading database ... 35%
+(Reading database ... 40%
+(Reading database ... 45%
+(Reading database ... 50%
+(Reading database ... 55%
+(Reading database ... 60%
+(Reading database ... 65%
+(Reading database ... 70%
+(Reading database ... 75%
+(Reading database ... 80%
+(Reading database ... 85%
+(Reading database ... 90%
+(Reading database ... 95%
+(Reading database ... 100%
+(Reading database ... 15625 files and directories currently installed.)
+Downloading rpds_py-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (370 kB)
+Downloading starlette-1.11.2-py3-none-any.whl (81 kB)
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+ Container smackerel-test-smackerel-core-1 Removed 
+ Container smackerel-test-postgres-1 Stopping 
+ Container smackerel-test-postgres-1 Stopped 
+ Container smackerel-test-postgres-1 Removing 
+ Container smackerel-test-postgres-1 Removed 
+ Container smackerel-test-intent-compiler-provider-1 Stopped 
+ Container smackerel-test-intent-compiler-provider-1 Removing 
+ Container smackerel-test-intent-compiler-provider-1 Removed 
+ Container smackerel-test-smackerel-ml-1 Stopped 
+ Container smackerel-test-smackerel-ml-1 Removing 
+ Container smackerel-test-smackerel-ml-1 Removed 
+ Container smackerel-test-nats-1 Stopping 
+```
+
+(Lines elided between the blocks are the image build and the other packages' `[no tests to run]` results; the full log is the file named above. The five tests, `TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03` and four `TestMCPRegistry_*` tests, all printed `--- PASS`; the focused selector means the lane's full-run acceptance gate was not enforced, as the lane's own NOTICE says.)
+
+### TP-08-11 canary suite, run in isolation (Scope 01-05 canaries)
+
+Run on its own, before any broad rerun, with only the canary tests selected: TP-01-02 (legacy bearer rejected), Case A byte-identity for Scope 03 (`TP_03_02`) and Scope 04 (`TP_04_02`, authz and transport), gate order, and the step-up challenge (`TP_05_02`). Assertions are the committed ones; no test file was edited in this run.
+
+```text
+$ git rev-parse HEAD
+012419a42c87cb2ace365cf484ed8bb2263b1f3c
+$ go test -count=1 -v -run 'TestVerify_LegacyNoAudBearerRejected_TP_01_02|TestAuthorize_GateOrder|TestPersonContext_OptInOmittedAndCaseA_TP_04_02|TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02|TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02|TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02' ./internal/mcp/authz ./internal/mcp/transport
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+--- PASS: TestAuthorize_GateOrder (0.00s)
+--- PASS: TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02 (0.00s)
+--- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02 (0.00s)
+--- PASS: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.406s
+--- PASS: TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.403s
+```
+
+Adversarial relevance: the same canaries FAIL under the S01, S03 and S04 mutations in "RED -> GREEN Ordering Evidence" above, so they do discriminate; they are not passing vacuously.
+
+### Scope 08 rollback verification (NOT exercised, item left open)
+
+The repository has no migration down lane: `internal/db/migrations` holds forward-only files (`068_mcp_audit_ledger.sql`, `069_mcp_client_registry.sql`) and `smackerel.sh` exposes no migration-down or rollback command, so no real non-destructive rollback exercise exists in the repo's tooling and none was run. The documented rollback is to revert gate 1b (restore the claims-borne `buildCredential`), the two `FirstPartyAudienceAllowed` call sites and migration `069` together (the tables are additive). Exact command an operator would run to exercise it on a disposable checkout, then verify with the lanes: `git revert --no-commit <the Scope 08 implementation commits> && ./smackerel.sh remote-run test unit --go && ./smackerel.sh remote-run test integration`. The DoD item stays `[ ]`.
+
+### Code Diff Evidence
+
+**Claim Source:** executed. Commands below were run at HEAD `012419a4` from the repository root. The range starts at the parent of `5d656638` (SCOPE-01, the first spec 109 implementation commit) so that commit is included; 47 commits are in the range. The range is not exclusive to spec 109: it also contains other landed work (for example the `remote-run` wrapper, `tests/unit/cli/unit_lane_no_host_node_test.sh`, gateway/desk commits), so the totals are an upper bound for the spec 109 delta, not a per-spec attribution. Spec paths are excluded (`':(exclude)specs'`).
+
+```text
+$ git log --oneline 5d656638^..HEAD
+012419a4 docs(109): make design package table match the tree, move Superseded section to end (G052)
+9a489f0b plan(109): make scopes.md and the scenario manifest parse under the guards
+8223bf5a validate(109): reconcile certification state, certify no scope Done, route findings
+5acbd42b test(109): bubbles.test independent pass over scopes 01-05, 07-09
+e2a4a943 docs(109): record Scope 09 and Scope 08 execution evidence
+b2954671 test(mcp): drive the registry outage through the real transport in TP-08-09
+ff8b25df feat(mcp): operator client registry, per-request grants and the mcp command
+56526583 test(mcp): guard the flag-projection gap between release-train bundles and the SST
+f387383e plan(109): ready Scope 08 from design section 10, add Scope 09 flag-parity guard
+0ba4f6e4 design(109): decide Scope 08 registry, per-request grants, operator CLI and flag projection
+1f5dce40 plan(109): add Scope 08 operator client/credential/grant surface, fix stale TP-05-06, record flag-projection decision
+1366b1cb docs(109): close TP-05-06, broader e2e and scope 07 with inline evidence
+fd6c9b3d docs(109): MCP documentation set, release packet state, and doc-vs-served tests
+681bd8ee feat(109): mcpKnowledgeServer flag bundles, default-ON in next only
+5618ee10 fix(e2e): read the Go tooling image from smackerel.sh in the runner-cleanup test
+c97fbb3b test(109): assert denial_reason on the gate-2 ledger rows (TP-05-06)
+4adbc9a8 docs(spec-109): plan SCN-109-010 gate-4 rewrite, add SCN-109-016, repair fused test rows
+2f7bb8b1 docs(109): scope minimization in spec, gate-4 is the only step-up challenge
+c9569015 docs(109): resolve F-109-SC05-A, step-up challenge is gate-4 only
+9cb8b600 test(109): record SCOPE-05 remote e2e pass for TP-05-04/05
+033f9f66 spec(109): scope 05 graph-read execution evidence - 6 of 10 DoD closed
+f0c8c90f feat(mcp): add the graph-read toolset and scope-minimized step-up challenge (spec 109 scope 05)
+b80b01d5 spec(109): scope 04 person-context execution evidence - 9 of 10 DoD closed
+7a051ec8 feat(mcp): add the person-context toolset (spec 109 scope 04)
+929cf709 fix(e2e): align synthesis tests with cadence-aware read model
+b1e18f5d spec(109): remote-host integration and e2e evidence; close named TP items, file open-work R-021/R-022
+af12edd1 fix(test): run the Node unit step in a pinned container, not host node
+362bf796 spec(109): scope 03 execution evidence - 7 of 17 DoD closed, integration/e2e open
+a292a8ca test(mcp): memory-read integration and e2e tests; fix float32 momentum fixture
+aa31d651 feat(mcp): memory-read toolset over the routing executor (spec 109 scope 03)
+559468b3 feat(routing): carry a source predicate and limit through the retrieval request
+27b9f361 feat(devops): remote-run wrapper to build and test on the remote build host
+5253d26b spec(109): scope 02 execution evidence - 8 of 12 DoD closed, integration/e2e open
+f193c0cc feat(mcp): context toolset - three service-backed tools, per-request discovery state (spec 109 scope 02)
+33782aca feat(mcp): SST keys for the context toolset tool timeout and active-topics bound (spec 109 scope 02)
+bb594cfd spec(109): record blocked integration/e2e retry (network egress), DoD item stays open
+5c88cc97 spec(109): close SCOPE-01 Build Quality Gate DoD (13/14)
+d9533531 open-work: fix register lint defects (R-011 pipe escape, R-016-SUPERSEDED tombstone)
+edf01958 open-work: close R-DIR-05 and R-DIR-06 (specs 114-118 design+plan complete)
+6063625c R-DIR-08: close register row (both parts resolved)
+a08ef98f R-DIR-08: exclude planning-only specs from scopes drift guard; ratchet 270->229
+6f31031c R-DIR-08: correct muse-glimmer:30b /api/ps capture date citations
+e3e243fc spec(117): OD-117-4 references Ozhiva spec 032 input controls (after v1)
+65ea38e9 ml: transformers fixed pin 5.5.0 -> 5.10.0 to match live lock
+0c2d9321 R-DIR-08: measured muse-glimmer:30b profile; ollama envelope 8G->20G
+e7c83971 spec 109 SCOPE-01: record lint/format results and integration/e2e blocker (ML image pip network)
+5d656638 spec 109 SCOPE-01: MCP foundation (aud-bound credential, authorizer, projection, refusal, audit ledger, /mcp transport)
+$ git diff --name-status 5d656638^..HEAD -- . ':(exclude)specs' | awk '{print $1}' | sort | uniq -c
+  92 A
+  34 M
+$ git diff --stat=140 5d656638^..HEAD -- . ':(exclude)specs'
+ .smackerel.local.env.example                                          |  20 ++
+ .specify/memory/open-work.md                                          |   8 +-
+ cmd/core/cmd_mcp.go                                                   |  96 ++++++++
+ cmd/core/cmd_mcp_test.go                                              | 121 ++++++++++
+ cmd/core/main.go                                                      |  53 +++++
+ cmd/core/mcp_registry_fake_test.go                                    |  73 +++++++
+ cmd/core/wiring_mcp.go                                                | 296 +++++++++++++++++++++++++
+ cmd/core/wiring_mcp_flag_bundle_test.go                               |  77 +++++++
+ cmd/core/wiring_mcp_test.go                                           | 124 +++++++++++
+ config/feature-flags.mvp.yaml                                         |   6 +
+ config/feature-flags.next.yaml                                        |   6 +
+ config/release-trains.yaml                                            |   3 +
+ config/smackerel.yaml                                                 |  56 ++++-
+ docs/API.md                                                           |  68 ++++++
+ docs/Architecture.md                                                  |  20 ++
+ docs/Development.md                                                   |  63 +++++-
+ docs/INVESTOR_OVERVIEW.md                                             |   2 +
+ docs/Operations.md                                                    | 136 ++++++++++++
+ docs/Product-Principles.md                                            |  19 ++
+ docs/releases/next/features.md                                        |  18 ++
+ docs/smackerel.md                                                     |  14 ++
+ internal/api/first_party_audience_test.go                             | 106 +++++++++
+ internal/api/router.go                                                |   6 +
+ internal/api/web_login.go                                             |   5 +
+ internal/auth/audience_issue_test.go                                  |  58 +++++
+ internal/auth/first_party_audience.go                                 |  27 +++
+ internal/auth/first_party_audience_test.go                            |  27 +++
+ internal/auth/issue.go                                                |  13 ++
+ internal/auth/scopes.go                                               |   6 +-
+ internal/auth/verify.go                                               |  15 ++
+ internal/config/mcp_flag_bundle_contract_test.go                      | 409 ++++++++++++++++++++++++++++++++++
+ internal/config/mcp_sst_default_free_contract_test.go                 | 177 +++++++++++++++
+ internal/db/migrations/068_mcp_audit_ledger.sql                       |  61 ++++++
+ internal/db/migrations/069_mcp_client_registry.sql                    | 127 +++++++++++
+ internal/docs/mcp_docs_contract_test.go                               | 176 +++++++++++++++
+ internal/docs/mcpdocs/mcpdocs.go                                      | 153 +++++++++++++
+ internal/docs/mcpdocs/mcpdocs_test.go                                 |  53 +++++
+ internal/mcp/audit/audit.go                                           | 169 ++++++++++++++
+ internal/mcp/audit/audit_test.go                                      | 159 ++++++++++++++
+ internal/mcp/authz/authz.go                                           | 472 +++++++++++++++++++++++++++++++++++++++
+ internal/mcp/authz/authz_test.go                                      | 356 ++++++++++++++++++++++++++++++
+ internal/mcp/authz/fake_registry_test.go                              |  63 ++++++
+ internal/mcp/authz/graph_authz_test.go                                | 137 ++++++++++++
+ internal/mcp/authz/memory_authz_test.go                               | 121 ++++++++++
+ internal/mcp/authz/person_authz_test.go                               |  89 ++++++++
+ internal/mcp/authz/registry_gate_test.go                              | 191 ++++++++++++++++
+ internal/mcp/capability/capability.go                                 | 284 ++++++++++++++++++++++++
+ internal/mcp/capability/capability_test.go                            |  77 +++++++
+ internal/mcp/capability/context.go                                    | 289 ++++++++++++++++++++++++
+ internal/mcp/capability/context_test.go                               | 350 +++++++++++++++++++++++++++++
+ internal/mcp/capability/graph.go                                      | 261 ++++++++++++++++++++++
+ internal/mcp/capability/graph_test.go                                 | 233 ++++++++++++++++++++
+ internal/mcp/capability/memory.go                                     | 332 ++++++++++++++++++++++++++++
+ internal/mcp/capability/memory_test.go                                | 218 ++++++++++++++++++
+ internal/mcp/capability/person.go                                     | 127 +++++++++++
+ internal/mcp/capability/person_test.go                                | 171 +++++++++++++++
+ internal/mcp/doc.go                                                   |   5 +
+ internal/mcp/importedge_test.go                                       |  91 ++++++++
+ internal/mcp/mcptest/mcptest.go                                       | 160 ++++++++++++++
+ internal/mcp/mcptest/memreg/memreg.go                                 | 114 ++++++++++
+ internal/mcp/mcptest/pgreg/pgreg.go                                   | 101 +++++++++
+ internal/mcp/projection/artifact.go                                   | 167 ++++++++++++++
+ internal/mcp/projection/artifact_test.go                              | 270 +++++++++++++++++++++++
+ internal/mcp/projection/graph.go                                      |  76 +++++++
+ internal/mcp/projection/person.go                                     |  33 +++
+ internal/mcp/projection/resource.go                                   | 119 ++++++++++
+ internal/mcp/projection/resource_test.go                              | 100 +++++++++
+ internal/mcp/refusal/outcome.go                                       |  44 ++++
+ internal/mcp/refusal/refusal.go                                       | 177 +++++++++++++++
+ internal/mcp/refusal/refusal_test.go                                  | 188 ++++++++++++++++
+ internal/mcp/registry/lifecycle.go                                    |  74 +++++++
+ internal/mcp/registry/lifecycle_test.go                               | 130 +++++++++++
+ internal/mcp/registry/opcli/mint.go                                   |  70 ++++++
+ internal/mcp/registry/opcli/opcli.go                                  | 741 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ internal/mcp/registry/opcli/opcli_test.go                             | 337 ++++++++++++++++++++++++++++
+ internal/mcp/registry/registry.go                                     | 689 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ internal/mcp/transport/context_test.go                                | 138 ++++++++++++
+ internal/mcp/transport/graph_test.go                                  | 153 +++++++++++++
+ internal/mcp/transport/memory_test.go                                 | 206 +++++++++++++++++
+ internal/mcp/transport/person_test.go                                 |  87 ++++++++
+ internal/mcp/transport/registry_test.go                               | 134 ++++++++++++
+ internal/mcp/transport/transport.go                                   | 476 ++++++++++++++++++++++++++++++++++++++++
+ internal/mcp/transport/transport_test.go                              | 442 +++++++++++++++++++++++++++++++++++++
+ internal/mcpdomain/corpus.go                                          | 178 +++++++++++++++
+ internal/mcpdomain/graph.go                                           | 208 ++++++++++++++++++
+ internal/mcpdomain/graph_test.go                                      |  61 ++++++
+ internal/mcpdomain/memory.go                                          | 153 +++++++++++++
+ internal/mcpdomain/memory_test.go                                     | 287 ++++++++++++++++++++++++
+ internal/mcpdomain/person.go                                          |  82 +++++++
+ internal/mcpdomain/person_test.go                                     |  39 ++++
+ internal/mcpdomain/sources.go                                         | 120 ++++++++++
+ internal/metrics/mcp.go                                               |  70 ++++++
+ internal/retrieval/routing/strategies/vaguerecall/vaguerecall.go      |  12 +-
+ internal/retrieval/routing/strategies/vaguerecall/vaguerecall_test.go |  44 ++++
+ internal/retrieval/routing/strategy.go                                |  26 +++
+ internal/scopesdriftguard/scopes_drift_guard_test.go                  |  49 ++++-
+ internal/topics/lifecycle.go                                          |  47 ++++
+ ml/tests/test_build_surface_pins.py                                   |   6 +-
+ scripts/commands/config.sh                                            |  54 +++++
+ scripts/commands/remote-run.sh                                        | 312 ++++++++++++++++++++++++++
+ scripts/commands/remote_run_test.sh                                   | 124 +++++++++++
+ scripts/lib/node-tooling.sh                                           |  40 ++++
+ smackerel.sh                                                          |  37 ++++
+ tests/e2e/mcp/mcp_context_e2e_test.go                                 | 146 +++++++++++++
+ tests/e2e/mcp/mcp_docs_flag_e2e_test.go                               | 161 ++++++++++++++
+ tests/e2e/mcp/mcp_foundation_e2e_test.go                              | 283 ++++++++++++++++++++++++
+ tests/e2e/mcp/mcp_graph_e2e_test.go                                   | 249 +++++++++++++++++++++
+ tests/e2e/mcp/mcp_memory_e2e_test.go                                  | 300 +++++++++++++++++++++++++
+ tests/e2e/mcp/mcp_operator_flows_e2e_test.go                          | 178 +++++++++++++++
+ tests/e2e/mcp/mcp_person_e2e_test.go                                  | 230 +++++++++++++++++++
+ tests/e2e/mcp/mcp_registry_e2e_test.go                                | 103 +++++++++
+ tests/e2e/synthesis_api_e2e_test.go                                   |  13 +-
+ tests/e2e/synthesis_restart_durability_e2e_test.sh                    |   9 +-
+ tests/e2e/synthesis_state_matrix_e2e_test.sh                          |  18 +-
+ tests/e2e/test_timeout_process_cleanup.sh                             |  18 +-
+ tests/integration/mcp_audit_ledger_test.go                            | 128 +++++++++++
+ tests/integration/mcp_context_toolset_test.go                         | 234 ++++++++++++++++++++
+ tests/integration/mcp_docs_registry_test.go                           | 209 ++++++++++++++++++
+ tests/integration/mcp_graph_toolset_test.go                           | 332 ++++++++++++++++++++++++++++
+ tests/integration/mcp_memory_toolset_test.go                          | 406 ++++++++++++++++++++++++++++++++++
+ tests/integration/mcp_person_toolset_test.go                          | 225 +++++++++++++++++++
+ tests/integration/mcp_registry_fixture_test.go                        |  41 ++++
+ tests/integration/mcp_registry_operator_test.go                       | 381 ++++++++++++++++++++++++++++++++
+ tests/unit/cli/spec_077_playwright_config_fail_loud_test.sh           |  11 +-
+ tests/unit/cli/unit_lane_no_host_node_test.sh                         |  66 ++++++
+ tests/unit/web/bug_077_002_login_session_reuse_test.sh                |  11 +-
+ 126 files changed, 17776 insertions(+), 44 deletions(-)
+```
