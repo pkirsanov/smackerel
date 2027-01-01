@@ -407,12 +407,12 @@ And the response order equals the Tool Inventory row order
 - [x] `TP-02-01` unit test passes — descriptors resolve to real domain services, annotations explicit
 - [x] `TP-02-02` unit test passes — byte-identical `tools/list` at a pinned readiness state, adversarial against map iteration
 - [x] `TP-02-03` unit test passes — all 19 `agent.All()` non-capabilities absent; no passthrough
-- [ ] `TP-02-04` integration test passes — ungranted and nonexistent names byte-identical
-- [ ] `TP-02-05` integration test passes — real service output plus one `authorized` ledger row per call
+- [x] `TP-02-04` integration test passes — ungranted and nonexistent names byte-identical
+- [x] `TP-02-05` integration test passes — real service output plus one `authorized` ledger row per call
 - [x] `TP-02-07` unit test passes — served names equal the D5 inventory by two-way set equality, satisfy T1, and are served in the inventory row order
 - [x] `List` consults only the per-request credential — grep-verified absence of session/connection/cache reads on the discovery path
-- [ ] `TP-02-06` regression e2e-api test passes — deterministic discovery ordering and registry isolation from `agent.All()` are permanently protected
-- [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-02-06`, `./smackerel.sh test e2e`)
+- [x] `TP-02-06` regression e2e-api test passes — deterministic discovery ordering and registry isolation from `agent.All()` are permanently protected
+- [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-02-06`, `./smackerel.sh test e2e`)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 
@@ -542,20 +542,20 @@ And no resources/list capability is advertised and no resource-listing method is
 
 - [x] `memory.search` and `memory.get_artifact_projection` resolve through the injected `routing.Executor`; no internal HTTP hop and no call into `internal/api/search.go`
 - [x] `data-scope` exists as a third `GrantKind` with member `corpus`; the authorizer evaluates the full four-term intersection
-- [ ] The backing domain service applies the allowed-source predicate in SQL **before** ranking and **before** `LIMIT` (F-109-006); no post-filter path exists
+- [x] The backing domain service applies the allowed-source predicate in SQL **before** ranking and **before** `LIMIT` (F-109-006); no post-filter path exists
 - [x] `TP-03-01` unit test passes — all six provenance fields non-omittable
 - [x] `TP-03-02` unit test passes — corpus data-scope denial is Case A to the client, granular in the ledger
-- [ ] `TP-03-03` integration test passes — grant-varied discovery with no existence leak
-- [ ] `TP-03-04` integration test passes — injection marker absent from response bytes
-- [ ] `TP-03-05` integration test passes — spy executor records **zero** `Retrieve` calls on egress denial
-- [ ] `TP-03-06` integration test passes — one remote-egress row per invocation; counter equals row count
-- [ ] `TP-03-07` e2e-api test passes — fallback is `isError=false`/`degraded-fallback`; routing error is `isError=true`/`execution-failed` and never an empty result set
-- [ ] `TP-03-08` e2e-api test passes — byte-level `content_raw` scan clean; blocked-counter is 0
+- [x] `TP-03-03` integration test passes — grant-varied discovery with no existence leak
+- [x] `TP-03-04` integration test passes — injection marker absent from response bytes
+- [x] `TP-03-05` integration test passes — spy executor records **zero** `Retrieve` calls on egress denial
+- [x] `TP-03-06` integration test passes — one remote-egress row per invocation; counter equals row count
+- [x] `TP-03-07` e2e-api test passes — fallback is `isError=false`/`degraded-fallback`; routing error is `isError=true`/`execution-failed` and never an empty result set
+- [x] `TP-03-08` e2e-api test passes — byte-level `content_raw` scan clean; blocked-counter is 0
 - [x] `resource_link` URIs are built only by the single `projection.ResourceURI(kind, id)` constructor whose `id` is an `OpaqueID` newtype and whose `kind` is a closed enum over the five R-109-RES2 templates; no `resources/list` handler is registered and no resource-listing capability is advertised at `initialize` (§9B.2)
-- [ ] `TP-03-10` integration test passes — no resource URI carries a person name, an email address, or any external identifier, and every URI matches an R-109-RES2 template (R-109-RES3)
+- [x] `TP-03-10` integration test passes — no resource URI carries a person name, an email address, or any external identifier, and every URI matches an R-109-RES2 template (R-109-RES3)
 - [x] `docs`-visible statement recorded for Scope 07: MCP is spec 095's **first live consumer**; F-095-E2E-LIVE is discharged for the MCP path only, and no artifact claims 095 is generally proven
-- [ ] `TP-03-09` regression e2e-api test passes — raw-content containment, pre-dispatch egress gating, Case A corpus denial, and honest fallback rendering are permanently protected
-- [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-03-09`, `./smackerel.sh test e2e`)
+- [x] `TP-03-09` regression e2e-api test passes — raw-content containment, pre-dispatch egress gating, Case A corpus denial, and honest fallback rendering are permanently protected
+- [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-03-09`, `./smackerel.sh test e2e`)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 

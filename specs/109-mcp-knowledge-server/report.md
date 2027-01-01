@@ -649,3 +649,58 @@ OPEN, not run on this host (Uncertainty Declaration: unit tests prove the SQL sh
 - TP-03-03/04/05/06/10: `./smackerel.sh test integration`
 - TP-03-07/08/09 and the broader suite: `./smackerel.sh test e2e` (`tests/e2e/mcp/mcp_memory_e2e_test.go`)
 These move to the remote build host via the remote-run wrapper (27b9f361, now on origin/main); no stack was started on the Air.
+
+## Remote-host integration and e2e runs, baseline vs main (bubbles.test, 2027-01-01)
+
+Runs used `./smackerel.sh remote-run test integration` and `test e2e` on the shared build host; the live stack was reported unchanged and healthy after every run. Baseline = worktree at 5d656638^ (parent of spec 109 SCOPE-01 code) with only the remote-run wrapper files overlaid (smackerel.sh hunk, scripts/commands/remote-run.sh, remote_run_test.sh; tooling, not code under test). Main = clean tree at 362bf796. Counts are raw `--- PASS/FAIL/SKIP` lines including subtests.
+
+```
+base-int: pass=2086 fail=4 skip=21
+main-int: pass=2097 fail=2 skip=21
+base-e2e: pass=499 fail=4 skip=33
+main-e2e: pass=509 fail=4 skip=33
+
+Failures, main integration:
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (3.63s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+Failures, main e2e:
+FAIL: nested E2E did not start exactly one Go runner container
+FAIL: /digest rendered state 'never_run', want 'quiet'
+--- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
+--- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
+--- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
+--- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
+Failures, baseline integration:
+--- FAIL: TestAgentProviderDefaultModelTestOverride (0.00s)
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (3.84s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+--- FAIL: TestDriveConfigGenerateAndRuntimeValidationStayInSync (0.00s)
+Failures, baseline e2e:
+FAIL: nested E2E did not start exactly one Go runner container
+FAIL: /digest rendered state 'never_run', want 'quiet'
+--- FAIL: TestSynthesisAPI_LatestReportsAnExplicitState (0.00s)
+--- FAIL: TestSynthesisAPI_RecoveryFollowsPersistedReadBack (0.00s)
+--- FAIL: TestSynthesisAPI_QuietWindowReadsAsRunNotBroken (0.00s)
+--- FAIL: TestSynthesisAPI_TerminalEventFailureCannotProduceDeliveryOrSuccess (0.03s)
+
+Spec 109 tests, main logs:
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.01s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
+--- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
+--- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
+--- PASS: TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06 (0.01s)
+--- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.00s)
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.00s)
+--- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+--- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
+--- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
+--- PASS: TestMCPMemory_ResourceLinksCarryNoPII_TP_03_10 (0.01s)
+--- PASS: TestMCPMemory_SourcePredicateAppliedBeforeRankingAndLimit (0.01s)
+```
+
+Attribution: every failure on main also fails on the baseline without spec 109 (TestSelfHostedDoesNotHardcodeModels fails on both but for different reasons; neither touches mcp code). The two baseline-only integration failures (TestAgentProviderDefaultModelTestOverride, TestDriveConfigGenerateAndRuntimeValidationStayInSync: missing generated dev.env) pass on main. None is a spec 109 defect. TestSelfHostedDoesNotHardcodeModels (main: OLLAMA_MEMORY_LIMIT 20G vs 8G) and TestSynthesisBackfill (NATS 10100) are filed as open-work R-021 and R-022; the synthesis e2e failures (400 invalid_cadence) and /digest belong to the BUG-004-004 line and the nested-runner failure to BUG-031-009.
+
+DoD disposition: TP-01-06/07/08 already closed; TP-02-04/05/06, TP-03-03..10, the SQL-predicate test and the scenario-specific E2E items of SCOPE-02 and SCOPE-03 are closed by the named passing tests above. "Broader E2E regression suite passes" stays [ ] in SCOPE-01, 02 and 03: the item requires `./smackerel.sh test e2e` to exit 0 and it exits non-zero on main because of the pre-existing failures above (no previously passing test regressed: main e2e 509 pass vs baseline 499, same four failing tests plus two lane-level FAILs).
