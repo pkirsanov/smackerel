@@ -1072,6 +1072,9 @@ container, volume or network already exists (leftovers of another run).
 Nothing is removed automatically; clear a leftover manually, scoped to the
 `smackerel-test` project only.
 
-Host prerequisite: `test unit` also runs the PWA `node:test` files with the
-host's `node`, which needs `--experimental-strip-types` (Node 22.6 or newer).
-`test unit --go` and `--python` do not need it.
+Node: the `test unit` Node step (PWA `node:test` files) runs in the pinned
+container `SMACKEREL_NODE_TOOLING_IMAGE` (`scripts/lib/node-tooling.sh`), like
+the Go and Python steps, so the host needs no Node and every host (laptop,
+build host, CI) tests with the same runtime. Bump the image and the workflows'
+`node-version` together; `tests/unit/cli/unit_lane_no_host_node_test.sh` fails
+on a host `node` call or major drift.

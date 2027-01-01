@@ -83,20 +83,19 @@ grep -q 'SMACKEREL_BASE_URL' "$ENV_TS" \
 #############################################
 # B. Node behavioral test (node:test runner, strip-types).
 #############################################
-if ! command -v node >/dev/null 2>&1; then
-  fail "node is required to run the spec 077 SCOPE-1b fail-loud unit"
-fi
+# shellcheck source=../../../scripts/lib/node-tooling.sh
+source "$REPO_ROOT/scripts/lib/node-tooling.sh"
 
-NODE_VERSION="$(node --version)"
+NODE_VERSION="$(smackerel_run_node "$REPO_ROOT" -- --version) (container $SMACKEREL_NODE_TOOLING_IMAGE)"
 echo "[spec_077_playwright_config_fail_loud] node $NODE_VERSION"
 
 # Run with a clean env so SMACKEREL_BASE_URL is reliably unset for the
 # "throws when unset" case; the test re-sets it locally where needed.
 set +e
-env -u SMACKEREL_BASE_URL node \
+smackerel_run_node "$REPO_ROOT" -- \
   --experimental-strip-types \
   --no-warnings=ExperimentalWarning \
-  --test "$NODE_TEST" >"$TMP/node.out" 2>"$TMP/node.err"
+  --test "${NODE_TEST#"$REPO_ROOT"/}" >"$TMP/node.out" 2>"$TMP/node.err"
 RC=$?
 set -e
 if [[ "$RC" -ne 0 ]]; then

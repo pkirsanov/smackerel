@@ -27,19 +27,18 @@ fail() {
 
 [[ -f "$NODE_TEST" ]] || fail "BUG-002 regression test missing: $NODE_TEST"
 
-if ! command -v node >/dev/null 2>&1; then
-  fail "node is required to run the BUG-002 login-session-reuse regression test"
-fi
-echo "[bug_077_002_login_session_reuse] node $(node --version)"
+# shellcheck source=../../../scripts/lib/node-tooling.sh
+source "$REPO_ROOT/scripts/lib/node-tooling.sh"
+echo "[bug_077_002_login_session_reuse] node $(smackerel_run_node "$REPO_ROOT" -- --version) (container $SMACKEREL_NODE_TOOLING_IMAGE)"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 set +e
-SMACKEREL_AUTH_TOKEN="stub-dev-token-bug002" node \
+smackerel_run_node "$REPO_ROOT" -e SMACKEREL_AUTH_TOKEN=stub-dev-token-bug002 -- \
   --experimental-strip-types \
   --no-warnings=ExperimentalWarning \
-  --test "$NODE_TEST" >"$TMP/node.out" 2>"$TMP/node.err"
+  --test "${NODE_TEST#"$REPO_ROOT"/}" >"$TMP/node.out" 2>"$TMP/node.err"
 RC=$?
 set -e
 

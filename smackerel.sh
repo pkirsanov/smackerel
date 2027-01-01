@@ -14,6 +14,8 @@ SMACKEREL_GO_TOOLING_IMAGE="golang:1.26.9-bookworm"
 # the executor; the same helper is sourced directly by the Docker-free unit
 # harness (scripts/commands/clean_image_reclamation_test.sh) via `clean test`.
 source "$SCRIPT_DIR/scripts/lib/cleanup-image-reclamation.sh"
+# Pinned Node image + smackerel_run_node (unit lane never uses host node).
+source "$SCRIPT_DIR/scripts/lib/node-tooling.sh"
 
 # Spec 061 SCOPE-06c (Round 71d) — source per-machine hardware-tier overlay
 # (gitignored). Operator copies .smackerel.local.env.example → .smackerel.local.env
