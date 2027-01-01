@@ -63,6 +63,13 @@ view calls the same authorizer functions as `tools/list`. Flag projection: targe
 bundle-authoritative projection, interim is intent-only plus a parity guard, and the switch
 is an owner decision (OD-109-FLAG-PROJECTION, §10.10).
 
+**Audit-round decisions (recorded 2027-01-02, §11).** Recall matching is restricted to fields the
+projection already discloses (`content_raw` leaves the predicate and the ORDER BY: F-109-AUD-02);
+source-restricted credentials do not see derived cross-source data (AUD-03); recall query length,
+request rate, Origin and index support are bounded from SST keys whose values are PROPOSALS awaiting
+owner approval (AUD-07, AUD-15); the remaining low findings are decided or accepted as named residual
+risks (§11.5).
+
 **Open Questions.** One owner decision, not blocking Scope 08: OD-109-FLAG-PROJECTION (§10.10) — authorize platform-wide bundle-to-SST projection; the conservative interim ships without it. OQ-SC05-1 (owner `bubbles.analyst`, decision path
 operator): does the MCP authorization specification require an HTTP 403 `insufficient_scope`
 rather than the 200 tool-error-plus-header carriage chosen in §5? Not verifiable from this
@@ -243,7 +250,7 @@ per tool.
 
 | Capability | Backing domain service | Notes |
 |---|---|---|
-| `context.get_daily_brief`, `context.get_active_topics` | synthesis / lifecycle services | default-on, local, no data scope |
+| `context.get_daily_brief`, `context.get_active_topics` | synthesis / lifecycle services | default-on, local, no data scope; **withheld from source-restricted credentials (§11.2, F-109-AUD-03)** |
 | `context.get_server_context` | capability registry + authorizer (foundation) | default-on, local; pure function of `(manifest, credential, readiness)` — real per-credential state, never a constant |
 | `memory.search`, `memory.get_artifact_projection` | `internal/retrieval/routing.Executor` (§6) | requires `DataScopeCorpus` (§4) |
 | `person.get_context` | person/entity service | opt-in grant |
@@ -755,13 +762,13 @@ revocation (§4, SCN-109-011). Nothing here edits `spec.md`.
 | Fact | Evidence |
 |---|---|
 | Highest migration on `origin/main` is `068_mcp_audit_ledger.sql`; the next number is **069**. | `git ls-tree origin/main internal/db/migrations/` at `1f5dce40`. |
-| Grants are claims-borne today: `buildCredential` reads `mcp:*` scope claims. No registry exists. | `internal/mcp/authz/authz.go` `buildCredential`. |
+| **Historical (superseded by §10.2; corrected by F-109-AUD-09):** before Scope 08, grants were claims-borne (`buildCredential` read `mcp:*` scope claims). Today the registry is the source of truth and the credential carries identity only. | `internal/mcp/authz/authz.go`, `internal/mcp/registry`; migration `069_mcp_client_registry.sql`. |
 | `IssueAndPersistOptions` has **no** `Audience` field; `IssueOptions` does. `IssueAndPersistToken` writes `auth_tokens`, whose `user_id` is a **FK to `auth_users`**. | `internal/auth/issue.go`; `internal/db/migrations/033_auth_per_user_bearer.sql`. |
 | `BearerStore.CountUsers` over `auth_users` gates the production bootstrap-token check. | `internal/auth/bearer_store.go` `CountUsers`; `cmd/core/wiring.go`. |
 | The **first-party** middleware verifies with `auth.VerifyAndParse` and never inspects `parsed.Audience`; it does not look the subject up either. | `internal/api/router.go:1059` (and `internal/api/web_login.go:224`). |
 | No production code mints a token carrying `aud`. | `grep Audience:` over `internal cmd` — only `internal/auth/verify.go` (parse) and test fixtures. |
 | `audit.Writer.Record` increments `smackerel_mcp_remote_egress_total` for every `remote-inference` row whose outcome is `authorized`/`degraded-fallback`/`execution-failed`. | `internal/mcp/audit/audit.go` `emit`. |
-| `transport.initialize` takes no credential and writes no ledger row. | `internal/mcp/transport/transport.go:135`. |
+| **Historical (superseded; corrected by F-109-AUD-09):** `initialize` originally wrote no ledger row. Today `initialize` is credentialed and writes an `authorized` row; locate it by the `initialize` handler in `internal/mcp/transport/transport.go` (the audit cited line 208 on 2027-01-02; do not pin line numbers). | `internal/mcp/transport/transport.go`. |
 | `internal/mcp/importedge_test.go` `TestPackageTree_SixSubpackages` pins the sub-package set. | `internal/mcp/importedge_test.go`. |
 | Operator CLIs are `smackerel-core <group>` subcommands reached through a `./smackerel.sh <group>` passthrough that `docker compose exec`s into the running core container. | `cmd/core/main.go:53`, `smackerel.sh` `auth)` case. |
 | `config/smackerel.yaml` `mcp.knowledge_server` is the only runtime source of the flag; no code or script reads `config/feature-flags.*.yaml`. | `scripts/commands/config.sh:1976`; `grep feature-flags` over `scripts smackerel.sh cmd internal`. |
@@ -1184,6 +1191,247 @@ Scope 09 stands as the shipped state.
   `client_id`/`egress_class` encoding into SQL; deferred, recorded here.
 - A DB outage denies all `/mcp` traffic (fail closed by design, §10.2).
 
+## 11. Audit-Round Decisions (F-109-AUD-02, -03, -07, -09, -10, -11, -13, -15)
+
+**Recorded 2027-01-02 by `bubbles.design`** in response to the `bubbles.audit` final audit
+(`report.md`, section "bubbles.audit final audit"). Decisions only; no code. Every decision is
+derived from a spec invariant or from a fact read in the repository on that date. Values that
+have no repo fact behind them are marked **PROPOSED (owner approval required)**; they are SST
+keys with no code default (smackerel-no-defaults), so the implementation must not ship until
+the owner has set them in `config/smackerel.yaml`.
+
+### 11.0 Verified facts this section rests on
+
+| Fact | Evidence |
+|---|---|
+| `recallIDsSQL` matches on `title % $1`, `ILIKE` over `title`, `summary` **and `content_raw`**, and a `to_tsvector` over `title`, `summary`, `content_raw`; the ORDER BY tier ranks a `content_raw` hit (1) above no hit (0). | `internal/mcpdomain/corpus.go:46-62`. |
+| The closed `projection.Artifact` discloses `title`, `summary`, `entities`, `topics`, `kind`, `lifecycle_state`, `created_at`, `observed_at`, `source_kind`. It does not disclose `content_raw`. | `internal/mcp/projection/artifact.go:32-49`. |
+| The source predicate is applied in SQL before ORDER BY/LIMIT for recall, record fetch, graph neighbours and topic artifacts. | `corpus.go`, `graph.go` `nodeSQL`/`topicArtifactsSQL`. |
+| `topics.capture_count_30d`, `people.interaction_count` and `people.last_interaction` are stored, cross-source pre-aggregates with no `source_id`. `person.artifact_count` is computed over `edges` with no join to `artifacts`. | `migrations/001_initial_schema.sql:85-119`; `internal/mcpdomain/person.go:35-48`; `graph.go:71-76`. |
+| The only data scope is `corpus`; `daily_brief`, `active_topics`, `person_context`, `graph_*` declare none. Only the two `memory.*` descriptors carry `RequiredData`. | `internal/mcp/capability/*.go` (`grep DataScope`). |
+| `artifacts` has a title trigram GIN index (`idx_artifacts_title_trgm`) and no index on `summary` or on any `to_tsvector` expression. | `migrations/001_initial_schema.sql:67-76`; `grep` over all migrations. |
+| No `mcp.*` key bounds the recall query length or the request rate; existing bounds are `max_request_bytes` 1048576, `tool_timeout_seconds` 10, `recall_limit` 10, `graph_limit` 25. The repo already uses per-user-per-minute limits (`rate_limit.retrieval.requests_per_minute: 30`, assistant HTTP `rate_limit_per_user_per_minute: 60`) and an explicit empty origin list (`cors_allowed_origins: []`). | `config/smackerel.yaml`. |
+| `SupportedProtocolVersions = 2025-11-25, 2025-06-18, 2025-03-26`. The transport reads the body with `http.MaxBytesReader` and never inspects `Origin`. | `transport.go:30,131`. |
+| The ledger outcome vocabulary is closed by a CHECK constraint (7 values); ledger has `client_id`, no `client_id` index. | `migrations/068_mcp_audit_ledger.sql`. |
+
+### 11.1 F-109-AUD-02 — Recall matches only on fields the projection discloses
+
+**Decision: `content_raw` is removed from the recall predicate and from the ORDER BY. The owner's
+"ratify" option is rejected.**
+
+**Oracle analysis (explicit, not asserted).** Define the recall oracle `O(S)` as the set, and the
+order, of artifact ids a client receives for query `S` within its source filter. For one artifact
+`a`, "a is in `O(S)`" discloses the truth value of the match predicate `P(a, S)`. That is one bit
+about `a` per call; repeating with different `S` reads `a`'s content by substring search (binary
+or prefix-extension probing; `%` and `_` are escaped, but plain characters are enough).
+
+1. `P` depending on `content_raw` means the bit is a function of content the closed projection
+   never emits. The projection protects the bytes of the response; the oracle is a second
+   response channel whose content is the raw text. D2 is stated as absolute ("never returned ...
+   not to a client the operator trusts"), so a channel that reproduces raw content at one bit per
+   call is a D2 violation of the same kind as returning it, differing only in bandwidth.
+2. The ORDER BY tier using `content_raw` is a second, independent oracle. Even if membership were
+   forced to be raw-free, a tier of `1` for "raw contains S" changes the position of `a`, which
+   discloses the same bit through ordering. Both must go.
+3. The bandwidth argument does not rescue it. The adversary the spec names for D2 (injection
+   containment, justification 2) is an agent driven by attacker-controlled corpus text; it is
+   automated, cheap per call and bounded only by the rate limit added in §11.3 and the client's
+   own budget. A rate limit reduces the rate of the leak; it does not make it disclose nothing.
+4. **Permitted-predicate rule (the invariant to test).** The predicate `P` and the ordering key
+   may reference only columns whose value is disclosed **in full** by the closed projection to
+   the same client for every row the source filter lets it receive. Then "a is in `O(S)`"
+   reveals nothing the client could not read from `a`'s projection, and the oracle adds no
+   information. `title`, `summary`, and the entity/topic names inside the projection qualify;
+   `content_raw`, `embedding`, `participants`, `source_ref` and every contact column do not.
+5. Rows outside the source filter are excluded before the predicate is evaluated (already true:
+   `source_id = ANY(...)` is in the WHERE). The predicate therefore cannot become an existence
+   oracle for out-of-scope artifacts either.
+
+**Resulting predicate (contract, not SQL to copy).** A row matches when `title % $1`, or `title`
+or `summary` is `ILIKE` the escaped query, or `to_tsvector('simple', title || ' ' ||
+COALESCE(summary,'')) @@ websearch_to_tsquery('simple', $1)`. The ORDER BY keeps the tiers
+`title hit` (3), `summary hit` (2), `full-text hit` (1), then `similarity(title, $1) DESC,
+created_at DESC, id ASC`; the `content_raw` tier is deleted. Entity/topic-name matching is
+permitted by the rule but is **not** added (no requirement needs it; adding it is a later
+product decision). A comment in the SQL constant may mention `content_raw` only to say it is
+excluded; the guard test below strips comments before asserting.
+
+**Accepted consequence.** Recall quality falls to the processed fields: an artifact whose
+relevant words appear only in its raw body and not in its title or summary is not found by
+`smackerel_recall`. This follows D2 and Constitution C3 ("processed, not raw"). It is recorded
+as a product tradeoff, not a defect. The first-party search pipeline in `internal/api` is a
+different surface with its own authorizer and is unchanged.
+
+**Proof obligations (new Test Plan rows, Scope 03).**
+- **TP-03-11 (integration, live DB, adversarial).** Seed artifact A with a canary token
+  (`zq9-canary-7f3`) present only in `content_raw` (title and summary do not contain it, nor
+  any 3-character substring of it that would be trivially common; use a token built from
+  characters absent from the other fixtures). Seed control artifact B with the same token in
+  `summary`. For credentials unrestricted and restricted-to-A's-source, call recall with: the
+  full token, a 4-character infix, a prefix, the token with `%`/`_` wildcards, and
+  websearch forms (`"zq9-canary-7f3"`, `zq9 -other`). Assert A is **never** returned, B is
+  returned for the full token (so the test cannot pass on an empty corpus), and the response
+  for A's token is byte-identical (modulo trace token) to the response for a token that exists
+  nowhere.
+- **TP-03-12 (integration, ordering oracle).** Two artifacts identical in title, summary,
+  `created_at` differing only in whether `content_raw` contains the query; assert the order is
+  exactly `(similarity, created_at DESC, id ASC)` and is identical when the `content_raw` values
+  are swapped.
+- **TP-03-13 (unit, static guard).** For every SQL string constant in `internal/mcpdomain`,
+  after removing SQL and Go comments, the constants used by `Recall`/`Records`/graph/person
+  paths must not reference `content_raw` outside a `SELECT` exclusion (there is none today).
+  Fails if `content_raw` is re-added to any predicate. Existing `memory_test.go:203` is the
+  starting point; it currently asserts the tier shape and must be rewritten, not relaxed.
+- **Mutation (recorded by the implementer):** re-adding `OR content_raw ILIKE ...` must turn
+  TP-03-11 and TP-03-13 red.
+- **TP-03-14 (e2e-api).** The same canary over `/mcp` `tools/call smackerel_recall` returns an
+  empty result with the no-match envelope, not an error and not a distinguishable shape.
+
+### 11.2 F-109-AUD-03 — Derived and aggregate tools under a source restriction
+
+**Reasoning.** F-109-006 established that a source restriction must be enforced in SQL because
+a post-filter leaks existence through counts. The same argument applies to any aggregate that
+spans sources: a client the operator narrowed to source S must not learn derived facts about
+other sources. A pre-synthesized brief and pre-aggregated counter columns cannot be filtered
+after the fact, and re-synthesizing per source is a new feature. Two populations must be
+separated, because the spec ships the `context` toolset default-on with no data scope (§3,
+§4 line "no data scope") and this design does not move that.
+
+**Decisions.**
+
+| Surface | Unrestricted credential (no active source rows) | Source-restricted credential |
+|---|---|---|
+| `smackerel_daily_brief` | **Ratified**: unchanged; default-on, no data scope. The brief is the product's processed digest, not raw content; the `corpus` grant gates artifact-level retrieval, not the product's own derived summary. | **Not offered**: the descriptor is removed from the credential's effective manifest (`tools/list`) and a call is refused exactly as a name in no manifest (identical -32601 bytes, tool NULL in the ledger, no challenge). |
+| `smackerel_active_topics` | Ratified, as above. | Not offered, same mechanism. Topic names and `capture_count_30d` are cross-source. |
+| `smackerel_person_context` `artifact_count` | Ratified (opt-in `person-context` grant is the gate; the count is the tool's purpose). | **Recomputed in SQL** over `edges` joined to `artifacts` with `source_id = ANY($allowed)`; never the unrestricted count. |
+| `person_context` `interaction_count`, `last_interaction` | Ratified. | **Withheld**: returned as JSON `null` (pointer fields in the closed projection), not `0` and not a stale value, so the client is told the server does not know (R-109-UX20). The projection gains `aggregates_withheld: true`. |
+| `smackerel_graph_topic` `capture_count_30d` | Ratified. | Withheld: `null` plus `aggregates_withheld: true`; the linked-artifact list is already source-filtered in SQL. |
+
+**Mechanism (design-level).** A descriptor field `DerivedAcrossSources bool` (default `false`
+in the typed struct, set `true` on the two context tools) is consumed by the same manifest
+filter that already applies toolset and data-scope grants (§5); it composes with gate order
+(audience, manifest, readiness, egress) and adds no ledger outcome (the seven-value CHECK is
+untouched). No new gate number is introduced; it is a predicate inside gate 2. The projection
+change for person/topic is the only wire-contract change and is additive (new nullable field
+semantics); `docs/API.md` must say which fields are withheld for restricted credentials.
+
+**Accepted residual.** For an unrestricted client, derived aggregates span all sources. An
+unrestricted credential is, by construction, authorized for the whole corpus, so no
+restriction is crossed. A client with **no `corpus` grant** still receives the brief, topics,
+and (with the opt-in grant) person/graph aggregates; this is the shipped product contract
+(`context` default-on) and is recorded here as accepted, not silently assumed. If the owner
+wants those tools gated on `corpus`, that is a spec change (D5 manifest) routed to
+`bubbles.analyst`.
+
+**Proof obligations.**
+- **TP-02-08 (integration):** a credential restricted to source S (and another with the empty
+  allow-list row case) sees neither brief nor topics in `tools/list`; a direct call is
+  byte-identical to a call of a nonexistent tool name; no tool name appears in the ledger row.
+- **TP-04-06 / TP-05-07 (integration, live DB):** two people/topics linked to artifacts in
+  sources S and T; restricted-to-S `artifact_count` equals the S-linked count, never S+T;
+  `interaction_count`/`last_interaction`/`capture_count_30d` are `null` with
+  `aggregates_withheld: true`; the same call by an unrestricted credential returns the full
+  values (so the test cannot pass by always withholding).
+- **Mutation:** removing the source join from the `artifact_count` SQL must turn TP-04-06 red.
+
+### 11.3 F-109-AUD-07 — Bounds, index support, rate limit
+
+All numeric values below are **PROPOSED (owner approval required)**. The repo supplies the
+mechanisms and comparable figures, not a policy for these keys; the implementation must read
+them from the SST and fail loudly when absent (no code default, no `${VAR:-x}`).
+
+| SST key (new, REQUIRED) | Proposed value | Basis in the repo | Enforcement |
+|---|---|---|---|
+| `mcp.recall_query_max_chars` | **256** | No repo fact fixes it. Recall queries are short free text ("that pricing video"); the only comparable caps are far larger (`assistant.http.max_text_chars` 4096, `max_request_bytes` 1 MiB) and exist for different purposes. 256 is the proposal, not a fact. | Counted in runes after trimming; the recall input schema's `maxLength` is **generated from this key**, not hard-coded; the handler re-checks and refuses with the existing invalid-arguments path (schema violation; no new ledger outcome). A query over the bound never reaches SQL. |
+| `mcp.rate_limit_per_client_per_minute` | **30** | Mirrors `rate_limit.retrieval.requests_per_minute: 30`, the repo's existing figure for the same kind of read call. | Per `client_id`, counted after gate 1 (the client is known) and before body parsing and dispatch. In-process token bucket (core is one process; if it is ever scaled out, the bound becomes per-instance and this section must be revisited). Breach returns HTTP 429 with `Retry-After`, **no ledger row** (an unbounded refusal stream must not become an unbounded append-only write), a `slog.Warn` with client id, and a counter `smackerel_mcp_rate_limited_total` (no per-client label). |
+
+Statement-level cost is bounded by three existing facts plus one addition: the
+`tool_timeout_seconds` deadline (10, cooperative; the driver cancels the statement when the
+context ends), `recall_limit` (10), `max_request_bytes`, and the new query-length cap. Because
+removal of `content_raw` (§11.1) cuts the per-row work, the design also requires **index
+support** so the remaining predicate is not a sequential scan: a migration (proposed number
+**070**, next after `069`) adds `CREATE INDEX IF NOT EXISTS idx_artifacts_summary_trgm ON
+artifacts USING gin (summary gin_trgm_ops)` and a GIN index on exactly the expression the
+query uses, `to_tsvector('simple', title || ' ' || COALESCE(summary, ''))`. The index
+expression and the query expression must be textually identical or the planner will not use the
+index; TP-03-15 (integration, `EXPLAIN` on a seeded corpus large enough for the planner to
+prefer the index, or with `enable_seqscan=off` to prove the index is usable) asserts the plan
+contains a bitmap/index scan on those two indexes. Index creation takes a write lock in the
+migration transaction, consistent with `001`'s own index creation; on a large corpus the
+operator should run it in a maintenance window (recorded as a deploy note, not blocked on).
+The same migration adds `mcp_audit_ledger_client_idx ON mcp_audit_ledger (client_id, ts DESC)`
+(§11.4).
+
+**Proof obligations.** TP-01-09 (integration: oversize `query` refused, handler and SQL not
+invoked, proven by a counting fake), TP-01-10 (integration: the 31st call in a minute for one
+client gets 429 and a different client is unaffected; the bound is read from the test SST
+value, not a literal), TP-03-15 (plan). The config-generation test must fail when either key
+is missing.
+
+### 11.4 F-109-AUD-09, -10, -11, -13, -15
+
+**AUD-09 (stale design rows). Fixed in this revision.** The two premises-table rows in §10.0
+are now labeled Historical with the current truth and no pinned line numbers.
+
+**AUD-10 (trigger-only append-only enforcement). Split decision.**
+- *Decided, cheap, same mechanism:* migration 070 adds (a) the `mcp_audit_ledger (client_id, ts DESC)`
+  index the operator query needs; (b) a `BEFORE TRUNCATE` rejection on the three registry
+  tables; (c) a `BEFORE UPDATE` trigger on `mcp_client_grants` that rejects setting
+  `revoked_at` from non-NULL back to NULL (revocation is terminal; a re-grant is a new row,
+  consistent with §10.1 history-keeping). Tests: TP-08-08 (integration) asserts each rejection
+  and that the legitimate revoke (NULL to non-NULL) and re-grant paths still work.
+- *Accepted residual risk (owner may reopen):* the application role owns the tables and can
+  `DISABLE TRIGGER` or `DROP TRIGGER`. Closing it needs a separate INSERT-only ledger-writer
+  role, role provisioning in the deploy adapter, and a second connection pool; the repo
+  holds no facts for a role model, so it is not designed here. Rationale: the trust boundary of
+  the operator surface is host and database access (§10.12), a compromised core already holds
+  the bearer-signing key and can mint credentials, so the marginal protection of a role split
+  is small relative to its operational cost. Recorded in §10.12 terms.
+
+**AUD-11 (gate-1 denials invisible). Decision: add a counter, no ledger row.** The ledger
+stays a record of authenticated tool-call decisions (`client_id` is NOT NULL and an unverified
+subject must not be recorded), and an unauthenticated flood must not be able to write
+append-only rows. Add `smackerel_mcp_gate1_denied_total{reason}` with the closed reason set
+already produced by `gate1Reason` (`missing`, `wrong-audience`, `client-not-active`, `invalid`,
+`registry-unavailable`), plus `origin`; the existing `slog` line stays. `docs/Operations.md` OF-5 step 4 must
+say a refused revoked client is observed on this counter and in the log, not in the ledger.
+Proof: TP-01-11 (unit/integration) asserts one increment per reason and zero ledger rows.
+
+**AUD-13 (ambiguous person name). Decision: the server says it does not know which.** The
+name path queries `LIMIT 2` (`ORDER BY p.id`); two matches produce a typed result
+`status: "ambiguous"` with `candidates` (`person_id`, `display_name`, `organization`), capped
+by the existing `mcp.graph_limit`, and **no** person data beyond those three fields. The id
+path cannot be ambiguous (primary key). The client retries by `person_id`. `not-found` and
+`found` are unchanged; ambiguity is a tool result, not a new ledger outcome. TP-04-07
+(integration): two people with the same name differing in case; the name lookup returns
+`ambiguous` with both ids, never silently the lowest id; a unique name still returns `found`.
+
+**AUD-15 (transport conformance). Split decision.**
+- *Origin:* decided. If a request carries an `Origin` header it is rejected with HTTP 403
+  (before gate 1, no body detail, counted under `smackerel_mcp_gate1_denied_total{reason="origin"}`)
+  unless it is in the new REQUIRED SST list `mcp.allowed_origins`, **PROPOSED `[]`** (matches
+  the repo's `cors_allowed_origins: []` convention; every local agent client is non-browser
+  and sends no `Origin`). Rationale: DNS rebinding requires a browser-originated request, which
+  always carries `Origin`; this closes it independent of the bearer. TP-01-12 (integration):
+  request with `Origin: http://evil.example` refused before credential work; request with no
+  `Origin` unaffected; a listed origin is accepted.
+- *JSON-RPC batch arrays:* **accepted residual**. The negotiated versions include `2025-06-18`
+  and `2025-11-25`, which (per the MCP changelog, to be re-verified by the owner) removed
+  batching, and `2025-03-26` allows it; the server is pull-only and stateless per request
+  (D4), so a client that needs batching can send sequential requests. The -32700 reply to an
+  array is a documented limitation, not a security gap; `docs/API.md` must state it (routed to
+  `bubbles.docs`).
+
+### 11.5 Residual risks added by this round
+
+- Recall quality is bounded by processed fields (§11.1); accepted product tradeoff.
+- Unrestricted and no-`corpus` clients receive cross-source derived aggregates (§11.2); accepted
+  as the shipped contract, owner may convert to a spec change.
+- Application role can disable or drop ledger/registry triggers (§11.4 AUD-10); accepted.
+- The rate limiter is per-process (§11.3); revisit if core is scaled horizontally.
+- Proposed SST values (256, 30, `[]`) are not owner-approved; implementation is gated on the
+  owner setting them.
+
 ---
 
 ## Complexity Tracking
@@ -1198,6 +1446,8 @@ Scope 09 stands as the shipped state.
 | A third `Grant` kind (`data-scope`) rather than two | Fold the corpus grant into the `memory-read` toolset grant | Silently deletes a gate D5 and §8.2 both state, and leaves a future second data scope no axis to attach to (§4). |
 | A dedicated audit table rather than `agent_traces` | Reuse the existing trace table | Different semantics (no band, no scenario, no LLM turn) and it turns OF-4's one-filter question into a cross-semantic join (§9.1). |
 | Consuming `confirm.Machine` directly rather than registering a transport | Register MCP as a fourth `TransportAdapter` | Inherits the band-LOW capture-acknowledgement path, making the R-109-UX21 forbidden string reachable by construction (§8). |
+| Descriptors marked `derived-across-sources` are removed from the effective manifest of a source-restricted credential (§11.2) | Post-filter or re-synthesize the brief per source | A pre-synthesized digest and pre-aggregated counters cannot be source-filtered without leaking through the aggregate (F-109-006 applies); re-synthesis per source is a new product feature, not a fix. |
+| Recall matching excludes `content_raw` (§11.1) | Keep raw matching for recall quality and ratify the channel | Raw matching is a substring oracle over content D2 declares never leaves; recall quality is a product tradeoff the spec already resolved toward "processed, not raw". |
 | A closed projection struct with an explicit constructor | Marshal the domain row and omit `content_raw` via a struct tag | Omission-by-tag is a review property; a field added upstream tomorrow ships silently. The closed type makes the leak a compile/test failure (§7). |
 
 ---
