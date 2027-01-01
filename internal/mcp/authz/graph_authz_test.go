@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/mcp/mcptest"
 	"github.com/smackerel/smackerel/internal/mcp/refusal"
 )
 
@@ -60,7 +61,7 @@ func TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02(t *testing.T) {
 	m := fourToolsetManifest(t, true)
 	for _, name := range graphToolNames {
 		// Gate 2: context-only credential.
-		ctxOnly := credFor(t, "mcp:context")
+		ctxOnly := credFor(t, mcptest.Local(capability.ToolsetContext))
 		d2 := Authorize(ctx, m, ctxOnly, name)
 		if d2.Disposition != MethodNotFound || d2.Token != refusal.UnauthorizedToolset {
 			t.Fatalf("gate 2 %s: %+v", name, d2)
@@ -75,7 +76,7 @@ func TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02(t *testing.T) {
 		}
 		// Gate 3: granted, but the graph service is not wired.
 		nr := fourToolsetManifest(t, false)
-		granted := credFor(t, "mcp:context", "mcp:graph-read")
+		granted := credFor(t, mcptest.Local(capability.ToolsetContext, capability.ToolsetGraphRead))
 		d3 := Authorize(ctx, nr, granted, name)
 		if d3.Disposition != MethodNotFound || d3.Token != refusal.CapabilityUnavailable {
 			t.Fatalf("gate 3 %s: %+v", name, d3)
@@ -88,7 +89,7 @@ func TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02(t *testing.T) {
 			t.Errorf("granted %s: %+v challenge=%q", name, a, StepUpChallenge(a))
 		}
 		// Gate 4: graph-read granted, remote locality, no remote grant.
-		remote := credFor(t, "mcp:context", "mcp:graph-read", ScopeLocalityRemote)
+		remote := credFor(t, mcptest.Local(capability.ToolsetContext, capability.ToolsetGraphRead).Remote())
 		d4 := Authorize(ctx, m, remote, name)
 		if d4.Disposition != EgressDenied || d4.Token != refusal.UnauthorizedEgressClass {
 			t.Fatalf("gate 4 %s: %+v", name, d4)
@@ -101,13 +102,13 @@ func TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02(t *testing.T) {
 			t.Errorf("challenge %q must name exactly one scope (%s)", c, ScopeEgressRemoteGrant)
 		}
 		// Gate order: a remote client WITHOUT the toolset still gets Case A.
-		bare := credFor(t, "mcp:context", ScopeLocalityRemote)
+		bare := credFor(t, mcptest.Local(capability.ToolsetContext).Remote())
 		if d := Authorize(ctx, m, bare, name); d.Disposition != MethodNotFound || StepUpChallenge(d) != "" {
 			t.Errorf("remote client without graph-read got %+v challenge=%q: gate 4 ran before gate 2", d, StepUpChallenge(d))
 		}
 	}
 	// No registered scope name appears in the challenge (no catalogue).
-	remote := credFor(t, "mcp:context", "mcp:graph-read", ScopeLocalityRemote)
+	remote := credFor(t, mcptest.Local(capability.ToolsetContext, capability.ToolsetGraphRead).Remote())
 	c := StepUpChallenge(Authorize(ctx, m, remote, graphToolNames[0]))
 	for _, other := range []string{"memory-read", "person-context", "corpus", "hospitality-read", "graph-read", "context"} {
 		if strings.Contains(c, other) {
@@ -115,13 +116,13 @@ func TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02(t *testing.T) {
 		}
 	}
 	// Visibility: graph tools appear only for a credential holding the grant.
-	for _, d := range List(ctx, m, credFor(t, "mcp:context")) {
+	for _, d := range List(ctx, m, credFor(t, mcptest.Local(capability.ToolsetContext))) {
 		if d.Toolset == capability.ToolsetGraphRead {
 			t.Fatalf("context-only credential is shown %s", d.ID)
 		}
 	}
 	seen := 0
-	for _, d := range List(ctx, m, credFor(t, "mcp:context", "mcp:graph-read")) {
+	for _, d := range List(ctx, m, credFor(t, mcptest.Local(capability.ToolsetContext, capability.ToolsetGraphRead))) {
 		if d.Toolset == capability.ToolsetGraphRead {
 			seen++
 		}
@@ -130,7 +131,7 @@ func TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02(t *testing.T) {
 		t.Fatalf("graph-read holder sees %d graph tools, want 2", seen)
 	}
 	// The data scope alone grants nothing.
-	if d := Authorize(ctx, m, credFor(t, "mcp:context", "mcp:data-corpus"), graphToolNames[0]); d.Disposition != MethodNotFound {
+	if d := Authorize(ctx, m, credFor(t, mcptest.Local(capability.ToolsetContext).WithCorpus()), graphToolNames[0]); d.Disposition != MethodNotFound {
 		t.Fatalf("corpus data scope must not open graph-read: %+v", d)
 	}
 }

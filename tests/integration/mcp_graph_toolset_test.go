@@ -46,7 +46,7 @@ func newMCPGraphStack(t *testing.T, graphLimit int) mcpGraphStack {
 		t.Fatalf("db.Migrate: %v", err)
 	}
 	fx := mcptest.NewFixture(t, mcpCtxAudience)
-	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience)
+	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience, mcpRegistryStore(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 	topic, topicName, artA, artB, person := seedGraph(t, s.pool, x)
 
 	client := "tp0503-g-" + x
-	tok := s.fx.Mint(t, client, mcpCtxAudience, "mcp:context", "mcp:graph-read")
+	client, tok := s.fx.MintClient(t, mcpProvisioner(s.pool), client, mcptest.Local(capability.ToolsetContext, capability.ToolsetGraphRead))
 
 	nb, raw1 := s.call(t, tok, 1, "smackerel_graph_neighbors", map[string]any{"node_type": "topic", "node_id": topic})
 	node, _ := nb["node"].(map[string]any)
@@ -259,7 +259,7 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 
 	// A source-restricted credential sees only its source's artifact (SQL-level
 	// predicate); an excluded artifact is not a neighbour at all.
-	rtok := s.fx.Mint(t, "tp0503-r-"+x, mcpCtxAudience, "mcp:graph-read", "mcp:source-tp0503-src-b-"+x)
+	_, rtok := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0503-r-"+x, mcptest.Local(capability.ToolsetGraphRead).OnlySources("tp0503-src-b-"+x))
 	rt, _ := s.call(t, rtok, 5, "smackerel_graph_topic", map[string]any{"topic_id": topic})
 	ra, _ := rt["topic"].(map[string]any)["artifacts"].([]any)
 	if len(ra) != 1 || ra[0].(map[string]any)["artifact_id"] != artB {
@@ -281,7 +281,7 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 
 	// Truncation is reported, not silent.
 	small := newMCPGraphStack(t, 1)
-	stok := small.fx.Mint(t, "tp0503-s-"+x, mcpCtxAudience, "mcp:graph-read")
+	_, stok := small.fx.MintClient(t, mcpProvisioner(small.pool), "tp0503-s-"+x, mcptest.Local(capability.ToolsetGraphRead))
 	tr, _ := small.call(t, stok, 1, "smackerel_graph_neighbors", map[string]any{"node_type": "topic", "node_id": topic})
 	if ns, _ := tr["neighbors"].([]any); len(ns) != 1 || tr["truncated"] != true {
 		t.Fatalf("limit 1 over 3 neighbours: %v", tr)
@@ -293,7 +293,7 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 
 	// Gate 4: graph-read held, declared remote, no remote grant.
 	g4client := "tp0503-g4-" + x
-	g4 := s.fx.Mint(t, g4client, mcpCtxAudience, "mcp:context", "mcp:graph-read", authz.ScopeLocalityRemote)
+	g4client, g4 := s.fx.MintClient(t, mcpProvisioner(s.pool), g4client, mcptest.Local(capability.ToolsetContext, capability.ToolsetGraphRead).Remote())
 	ab, _ := json.Marshal(map[string]any{"node_type": "topic", "node_id": topic})
 	callBody := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"smackerel_graph_neighbors","arguments":` + string(ab) + `}}`
 	w4, b4 := s.post(t, g4, callBody)
@@ -316,7 +316,7 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 
 	// Gate 2: context-only. No challenge, no envelope, identical to a ghost name.
 	other := "tp0503-ctx-" + x
-	otok := s.fx.Mint(t, other, mcpCtxAudience, "mcp:context")
+	other, otok := s.fx.MintClient(t, mcpProvisioner(s.pool), other, mcptest.Local(capability.ToolsetContext))
 	wa, ra2 := s.post(t, otok, callBody)
 	wb, rb := s.post(t, otok, strings.Replace(callBody, "smackerel_graph_neighbors", "totally.nonexistent", 1))
 	if string(ra2) != string(rb) || !strings.Contains(string(ra2), `"code":-32601`) || wa.Header().Get("WWW-Authenticate") != "" || wb.Header().Get("WWW-Authenticate") != "" {

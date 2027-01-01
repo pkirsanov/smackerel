@@ -44,6 +44,7 @@ var mcpSSTKeys = []mcpSSTKey{
 	{"mcp.active_topics_limit", "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT", "required_value mcp.active_topics_limit", "!!int"},
 	{"mcp.recall_limit", "SMACKEREL_MCP_RECALL_LIMIT", "required_value mcp.recall_limit", "!!int"},
 	{"mcp.graph_limit", "SMACKEREL_MCP_GRAPH_LIMIT", "required_value mcp.graph_limit", "!!int"},
+	{"mcp.credential_ttl_hours", "SMACKEREL_MCP_CREDENTIAL_TTL_HOURS", "required_value mcp.credential_ttl_hours", "!!int"},
 }
 
 type mcpSSTDoc struct {
@@ -55,6 +56,7 @@ type mcpSSTDoc struct {
 		ActiveTopics    yaml.Node `yaml:"active_topics_limit"`
 		RecallLimit     yaml.Node `yaml:"recall_limit"`
 		GraphLimit      yaml.Node `yaml:"graph_limit"`
+		CredentialTTL   yaml.Node `yaml:"credential_ttl_hours"`
 	} `yaml:"mcp"`
 }
 
@@ -71,6 +73,7 @@ func assertMCPSSTHasNoDefault(sstYAML, resolution string) error {
 		"mcp.active_topics_limit":  doc.MCP.ActiveTopics,
 		"mcp.recall_limit":         doc.MCP.RecallLimit,
 		"mcp.graph_limit":          doc.MCP.GraphLimit,
+		"mcp.credential_ttl_hours": doc.MCP.CredentialTTL,
 	}
 	for _, k := range mcpSSTKeys {
 		n := nodes[k.yamlPath]
@@ -112,6 +115,7 @@ const mcpSSTBaselineYAML = `mcp:
   active_topics_limit: 20
   recall_limit: 10
   graph_limit: 25
+  credential_ttl_hours: 8760
 `
 
 const mcpSSTBaselineResolution = `SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
@@ -121,6 +125,7 @@ SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS="$(required_value mcp.tool_timeout_seconds)"
 SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT="$(required_value mcp.active_topics_limit)"
 SMACKEREL_MCP_RECALL_LIMIT="$(required_value mcp.recall_limit)"
 SMACKEREL_MCP_GRAPH_LIMIT="$(required_value mcp.graph_limit)"
+SMACKEREL_MCP_CREDENTIAL_TTL_HOURS="$(required_value mcp.credential_ttl_hours)"
 SMACKEREL_MCP_KNOWLEDGE_SERVER=${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}
 SMACKEREL_MCP_AUDIENCE=${SMACKEREL_MCP_AUDIENCE:?resolved empty}
 SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}
@@ -128,6 +133,7 @@ SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS=${SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS:?resolve
 SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=${SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT:?resolved empty}
 SMACKEREL_MCP_RECALL_LIMIT=${SMACKEREL_MCP_RECALL_LIMIT:?resolved empty}
 SMACKEREL_MCP_GRAPH_LIMIT=${SMACKEREL_MCP_GRAPH_LIMIT:?resolved empty}
+SMACKEREL_MCP_CREDENTIAL_TTL_HOURS=${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?resolved empty}
 `
 
 func TestMCPSST_LiveFiles(t *testing.T) {
@@ -159,6 +165,10 @@ func TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused(t *testing.T) 
 		"null flag":                  {mut(mcpSSTBaselineYAML, "knowledge_server: false", "knowledge_server:"), mcpSSTBaselineResolution},
 		"empty audience":             {mut(mcpSSTBaselineYAML, `audience: "smackerel-mcp"`, `audience: ""`), mcpSSTBaselineResolution},
 		"string bound":               {mut(mcpSSTBaselineYAML, "max_request_bytes: 1048576", `max_request_bytes: "big"`), mcpSSTBaselineResolution},
+		"ttl colon-dash default":     {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?resolved empty}", "${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:-8760}")},
+		"ttl key removed from yaml":  {mut(mcpSSTBaselineYAML, "  credential_ttl_hours: 8760\n", ""), mcpSSTBaselineResolution},
+		"ttl string value":           {mut(mcpSSTBaselineYAML, "credential_ttl_hours: 8760", `credential_ttl_hours: "a year"`), mcpSSTBaselineResolution},
+		"ttl || fallback read":       {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_value mcp.credential_ttl_hours)"`, `"$(yaml_get mcp.credential_ttl_hours)" || X=8760`)},
 	} {
 		if err := assertMCPSSTHasNoDefault(c.yaml, c.res); err == nil {
 			t.Errorf("%s: contract accepted a defaulted/degraded shape", name)

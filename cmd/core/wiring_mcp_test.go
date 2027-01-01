@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +8,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/smackerel/smackerel/internal/config"
 )
@@ -26,14 +24,15 @@ func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 		mcpActiveTopicsLimitEnvVar: "13",
 		mcpRecallLimitEnvVar:       "9",
 		mcpGraphLimitEnvVar:        "11",
+		mcpCredentialTTLEnvVar:     "24",
 	}
 	s, err := resolveMCPSettings(good)
 	if err != nil || !s.Enabled || s.Audience != "smackerel-mcp-test" || s.MaxRequestBytes != 1048576 ||
-		s.ToolTimeout != 7*time.Second || s.ActiveTopicsLimit != 13 || s.RecallLimit != 9 || s.GraphLimit != 11 {
+		s.ToolTimeout != 7*time.Second || s.ActiveTopicsLimit != 13 || s.RecallLimit != 9 || s.GraphLimit != 11 || s.CredentialTTL != 24*time.Hour {
 		t.Fatalf("good env: %+v err=%v", s, err)
 	}
 	off := map[string]string{mcpKnowledgeServerEnvVar: "false", mcpAudienceEnvVar: "a", mcpMaxRequestBytesEnvVar: "10",
-		mcpToolTimeoutEnvVar: "1", mcpActiveTopicsLimitEnvVar: "1", mcpRecallLimitEnvVar: "1", mcpGraphLimitEnvVar: "1"}
+		mcpToolTimeoutEnvVar: "1", mcpActiveTopicsLimitEnvVar: "1", mcpRecallLimitEnvVar: "1", mcpGraphLimitEnvVar: "1", mcpCredentialTTLEnvVar: "1"}
 	if s, err := resolveMCPSettings(off); err != nil || s.Enabled {
 		t.Fatalf("explicit false must resolve to disabled: %+v %v", s, err)
 	}
@@ -75,6 +74,9 @@ func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 		"recall absent":    {clone(mcpRecallLimitEnvVar, nil), mcpRecallLimitEnvVar},
 		"recall zero":      {clone("", map[string]string{mcpRecallLimitEnvVar: "0"}), mcpRecallLimitEnvVar},
 		"recall not num":   {clone("", map[string]string{mcpRecallLimitEnvVar: "many"}), mcpRecallLimitEnvVar},
+		"ttl absent":       {clone(mcpCredentialTTLEnvVar, nil), mcpCredentialTTLEnvVar},
+		"ttl zero":         {clone("", map[string]string{mcpCredentialTTLEnvVar: "0"}), mcpCredentialTTLEnvVar},
+		"ttl not num":      {clone("", map[string]string{mcpCredentialTTLEnvVar: "a year"}), mcpCredentialTTLEnvVar},
 		"graph absent":     {clone(mcpGraphLimitEnvVar, nil), mcpGraphLimitEnvVar},
 		"graph zero":       {clone("", map[string]string{mcpGraphLimitEnvVar: "0"}), mcpGraphLimitEnvVar},
 		"graph not num":    {clone("", map[string]string{mcpGraphLimitEnvVar: "wide"}), mcpGraphLimitEnvVar},
@@ -107,7 +109,7 @@ func TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP(t *testing.T) {
 	// Enabled with no signing key must REFUSE to mount, not mount a verifier
 	// that can never succeed (or worse, one that skips verification).
 	valid := mcpSettings{Enabled: true, Audience: "a", MaxRequestBytes: 10, ToolTimeout: time.Second, ActiveTopicsLimit: 5, RecallLimit: 5, GraphLimit: 5}
-	err := mountMCP(mux, valid, cfg, nopExec{}, "t", mcpContextSources{})
+	err := mountMCP(mux, valid, cfg, &fakeRegistryDB{}, "t", mcpContextSources{})
 	if err == nil || !strings.Contains(err.Error(), "signing") {
 		t.Fatalf("enabled without signing material must refuse: %v", err)
 	}
@@ -116,13 +118,7 @@ func TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP(t *testing.T) {
 	// refuses to build and /mcp is not mounted.
 	noTimeout := valid
 	noTimeout.ToolTimeout = 0
-	if err := mountMCP(mux, noTimeout, cfg, nopExec{}, "t", mcpContextSources{}); err == nil || !strings.Contains(err.Error(), "ToolTimeout") {
+	if err := mountMCP(mux, noTimeout, cfg, &fakeRegistryDB{}, "t", mcpContextSources{}); err == nil || !strings.Contains(err.Error(), "ToolTimeout") {
 		t.Fatalf("zero tool timeout must refuse to mount: %v", err)
 	}
-}
-
-type nopExec struct{}
-
-func (nopExec) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
-	return pgconn.CommandTag{}, nil
 }

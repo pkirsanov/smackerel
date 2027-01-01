@@ -22,14 +22,18 @@ func memoryManifest(t *testing.T) []capability.Descriptor {
 
 type nopMemory struct{ capability.MemorySource }
 
-func credFor(t *testing.T, scopes ...string) Credential {
+// credFor builds a Credential the way the request path does: a real MCP
+// audience token, gate 1, then gate 1b against a registry holding the spec.
+func credFor(t *testing.T, spec mcptest.ClientSpec) Credential {
 	t.Helper()
 	fx := mcptest.NewFixture(t, testAudience)
-	v, err := NewVerifier(fx.VerifyOptions(), testAudience)
+	reg := newTestRegistry()
+	v, err := NewVerifier(fx.VerifyOptions(), testAudience, reg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := v.Verify(reqWithBearer(fx.Mint(t, "client-x", testAudience, scopes...)))
+	_, tok := fx.MintClient(t, reg, "client-x", spec)
+	c, err := v.Verify(reqWithBearer(tok))
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
@@ -44,10 +48,10 @@ func credFor(t *testing.T, scopes ...string) Credential {
 func TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02(t *testing.T) {
 	ctx := context.Background()
 	m := memoryManifest(t)
-	noCorpus := credFor(t, "mcp:memory-read")                 // toolset, no data scope
-	noToolset := credFor(t, "mcp:context", "mcp:data-corpus") // data scope, no toolset
-	both := credFor(t, "mcp:memory-read", "mcp:data-corpus")  // the full intersection
-	neither := credFor(t, "mcp:context")                      // nothing
+	noCorpus := credFor(t, mcptest.Local(capability.ToolsetMemoryRead))            // toolset, no data scope
+	noToolset := credFor(t, mcptest.Local(capability.ToolsetContext).WithCorpus()) // data scope, no toolset
+	both := credFor(t, mcptest.Local(capability.ToolsetMemoryRead).WithCorpus())   // the full intersection
+	neither := credFor(t, mcptest.Local(capability.ToolsetContext))                // nothing
 
 	if got := List(ctx, m, noCorpus); len(got) != 0 {
 		t.Fatalf("memory tools listed for a client WITHOUT the corpus data scope: %v", got)
@@ -88,7 +92,7 @@ func TestGrantKinds_ThirdKindDataScope(t *testing.T) {
 	if len(GrantKinds) != 3 {
 		t.Fatalf("GrantKinds = %v, want exactly toolset, data-scope, egress-class", GrantKinds)
 	}
-	c := credFor(t, "mcp:memory-read", "mcp:data-corpus", "mcp:egress-remote-inference")
+	c := credFor(t, mcptest.Local(capability.ToolsetMemoryRead).WithCorpus().Granted())
 	seen := map[GrantKind]string{}
 	for _, g := range c.Grants() {
 		seen[g.Kind] = g.Value
@@ -103,14 +107,14 @@ func TestGrantKinds_ThirdKindDataScope(t *testing.T) {
 
 // F-109-006: source narrowing comes only from the presented credential.
 func TestSourceFilter_FromCredentialClaimsOnly(t *testing.T) {
-	if f := credFor(t, "mcp:memory-read", "mcp:data-corpus").SourceFilter(); f.Restrict || len(f.Allowed) != 0 {
+	if f := credFor(t, mcptest.Local(capability.ToolsetMemoryRead).WithCorpus()).SourceFilter(); f.Restrict || len(f.Allowed) != 0 {
 		t.Fatalf("no source claim must be unrestricted, got %+v", f)
 	}
-	f := credFor(t, "mcp:memory-read", "mcp:data-corpus", "mcp:source-gmail", "mcp:source-keep").SourceFilter()
+	f := credFor(t, mcptest.Local(capability.ToolsetMemoryRead).WithCorpus().OnlySources("gmail", "keep")).SourceFilter()
 	if !f.Restrict || len(f.Allowed) != 2 || f.Allowed[0] != "gmail" || f.Allowed[1] != "keep" {
 		t.Fatalf("source claims = %+v", f)
 	}
-	c := credFor(t, "mcp:memory-read", "mcp:source-gmail")
+	c := credFor(t, mcptest.Local(capability.ToolsetMemoryRead).OnlySources("gmail"))
 	if c.HasToolset("source-gmail") {
 		t.Fatal("a source claim must not be parsed as a toolset grant")
 	}

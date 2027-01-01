@@ -149,12 +149,7 @@ func TestE2E_MCP_GraphReadFullSession_TP_05_04(t *testing.T) {
 			t.Fatalf("response %d carries a content_raw key: %s", i, b)
 		}
 	}
-	authorized := 0
-	for _, o := range ledgerRows(t, pool, client) {
-		if o == "authorized" {
-			authorized++
-		}
-	}
+	authorized := authorizedToolRows(t, pool, client)
 	if authorized != 3 {
 		t.Fatalf("authorized ledger rows = %d, want 3 (neighbours, topic, unknown topic); rows=%v", authorized, ledgerRows(t, pool, client))
 	}

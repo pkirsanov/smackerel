@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/smackerel/smackerel/internal/mcp/authz"
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/mcp/mcptest"
 	"github.com/smackerel/smackerel/internal/mcp/projection"
 	"github.com/smackerel/smackerel/internal/mcp/refusal"
 	"github.com/smackerel/smackerel/internal/retrieval/routing"
@@ -62,7 +62,7 @@ const recallCall = `{"name":"smackerel_recall","arguments":{"query":"phishing"}}
 func TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches(t *testing.T) {
 	sm := &spyMemory{res: capability.MemoryResult{Artifacts: []projection.Artifact{oneArt("a1", "")}}}
 	h := memHarness(t, sm)
-	tok := h.fx.Mint(t, "remote-1", aud, "mcp:memory-read", "mcp:data-corpus", authz.ScopeLocalityRemote)
+	tok := h.mint(t, "remote-1", mcptest.Local(capability.ToolsetMemoryRead).WithCorpus().Remote())
 	w, out := h.post(t, tok, rpc(1, "tools/call", recallCall))
 	res := out["result"].(map[string]any)
 	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
@@ -85,7 +85,7 @@ func TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches(t *testing.T) {
 func TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter(t *testing.T) {
 	sm := &spyMemory{res: capability.MemoryResult{Artifacts: []projection.Artifact{oneArt("a1", "")}}}
 	h := memHarness(t, sm)
-	tok := h.fx.Mint(t, "remote-2", aud, "mcp:memory-read", "mcp:data-corpus", authz.ScopeLocalityRemote, authz.ScopeEgressRemoteGrant)
+	tok := h.mint(t, "remote-2", mcptest.Local(capability.ToolsetMemoryRead).WithCorpus().Remote().Granted())
 	_, out := h.post(t, tok, rpc(1, "tools/call", recallCall))
 	if out["result"].(map[string]any)["isError"] != false || sm.recalls != 1 {
 		t.Fatalf("granted remote call: %v recalls=%d", out, sm.recalls)
@@ -100,7 +100,7 @@ func TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter(t *testing.T) {
 func TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent(t *testing.T) {
 	sm := &spyMemory{}
 	h := memHarness(t, sm)
-	noCorpus := h.fx.Mint(t, "no-corpus", aud, "mcp:memory-read")
+	noCorpus := h.mint(t, "no-corpus", mcptest.Local(capability.ToolsetMemoryRead))
 	_, a := h.post(t, noCorpus, rpc(7, "tools/call", recallCall))
 	wa, _ := h.post(t, noCorpus, rpc(7, "tools/call", recallCall))
 	wb, _ := h.post(t, noCorpus, rpc(7, "tools/call", `{"name":"totally.nonexistent","arguments":{"query":"phishing"}}`))
@@ -128,7 +128,7 @@ func TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent(t *testing.T
 func TestMemoryRecall_ResourceLinksAndNoEnumeration(t *testing.T) {
 	sm := &spyMemory{res: capability.MemoryResult{Artifacts: []projection.Artifact{oneArt("art-1", "top-1"), oneArt("a2", "")}}}
 	h := memHarness(t, sm)
-	tok := h.fx.Mint(t, "c1", aud, "mcp:memory-read", "mcp:data-corpus")
+	tok := h.mint(t, "c1", mcptest.Local(capability.ToolsetMemoryRead).WithCorpus())
 	w, out := h.post(t, tok, rpc(1, "tools/call", recallCall))
 	content := out["result"].(map[string]any)["content"].([]any)
 	var links []string
@@ -169,7 +169,7 @@ func TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty(t *testing.T) {
 	sm := &spyMemory{res: capability.MemoryResult{Provenance: capability.Provenance{RetrievalFellBack: true, RetrievalReason: "no_specialized_strategy", TraceToken: "strategy_fallback"},
 		Artifacts: []projection.Artifact{oneArt("a1", "")}}}
 	h := memHarness(t, sm)
-	tok := h.fx.Mint(t, "c2", aud, "mcp:memory-read", "mcp:data-corpus")
+	tok := h.mint(t, "c2", mcptest.Local(capability.ToolsetMemoryRead).WithCorpus())
 	_, out := h.post(t, tok, rpc(1, "tools/call", recallCall))
 	if out["result"].(map[string]any)["isError"] != false {
 		t.Fatalf("fallback rendered as an error: %v", out)
@@ -193,12 +193,12 @@ func TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty(t *testing.T) {
 func TestMemoryRecall_SourcePredicateComesFromTheCredential(t *testing.T) {
 	sm := &spyMemory{}
 	h := memHarness(t, sm)
-	tok := h.fx.Mint(t, "c3", aud, "mcp:memory-read", "mcp:data-corpus", "mcp:source-gmail")
+	tok := h.mint(t, "c3", mcptest.Local(capability.ToolsetMemoryRead).WithCorpus().OnlySources("gmail"))
 	h.post(t, tok, rpc(1, "tools/call", recallCall))
 	if !sm.last.Sources.Restrict || len(sm.last.Sources.Allowed) != 1 || sm.last.Sources.Allowed[0] != "gmail" {
 		t.Fatalf("predicate = %+v", sm.last.Sources)
 	}
-	open := h.fx.Mint(t, "c4", aud, "mcp:memory-read", "mcp:data-corpus")
+	open := h.mint(t, "c4", mcptest.Local(capability.ToolsetMemoryRead).WithCorpus())
 	h.post(t, open, rpc(2, "tools/call", recallCall))
 	if sm.last.Sources.Restrict {
 		t.Fatalf("a credential without source claims must not be restricted: %+v", sm.last.Sources)

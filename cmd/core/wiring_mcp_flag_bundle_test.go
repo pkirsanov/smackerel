@@ -51,17 +51,20 @@ func TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05(t *testing.T) {
 			mcpActiveTopicsLimitEnvVar: "5",
 			mcpRecallLimitEnvVar:       "5",
 			mcpGraphLimitEnvVar:        "5",
+			mcpCredentialTTLEnvVar:     "5",
 		})
 		if err != nil {
 			t.Fatalf("train %s: %v", train, err)
 		}
 		mux := chi.NewRouter()
-		if err := mountMCP(mux, s, cfg, nopExec{}, "t", mcpContextSources{}); err != nil {
+		clientID, jti := "client-"+train, "jti-"+train
+		regDB := &fakeRegistryDB{clientID: clientID, tokenID: jti, toolsets: []string{"context"}}
+		if err := mountMCP(mux, s, cfg, regDB, "t", mcpContextSources{}); err != nil {
 			t.Fatalf("train %s: mount: %v", train, err)
 		}
 		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+fx.Mint(t, "client-"+train, "smackerel-mcp-test", "mcp:context"))
+		req.Header.Set("Authorization", "Bearer "+fx.MintBound(t, clientID, jti))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != wantCode {

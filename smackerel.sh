@@ -55,6 +55,12 @@ Commands:
                               smackerel-core container (enroll|rotate|revoke|
                               list-users|bootstrap|keygen|inspect). Embedded `,`
                               in `--scope extension:bookmarks,history` is NOT split.
+  mcp <command> [args]        Spec 109 — passthrough wrapper that forwards args
+                              verbatim to `smackerel-core mcp ...` inside the
+                              running smackerel-core container: client register|
+                              issue|revoke|list|show|effective, grant add|revoke,
+                              source add|remove. `client issue` prints the MCP
+                              credential to stdout exactly once; never logged.
   connector <args>            BUG-056-002 — passthrough wrapper that forwards args
                               verbatim to `smackerel-core connector ...` inside the
                               running smackerel-core container (twitter
@@ -859,6 +865,21 @@ case "$COMMAND" in
     require_docker
     smackerel_generate_config "$TARGET_ENV" >/dev/null
     smackerel_compose "$TARGET_ENV" exec smackerel-core smackerel-core auth "$@"
+    ;;
+  mcp)
+    # Spec 109 SCOPE-08 — passthrough wrapper to `smackerel-core mcp ...` inside
+    # the running smackerel-core container, copied from the `auth)` case: the
+    # operator surface for MCP clients (client register|issue|revoke|list|show|
+    # effective, grant add|revoke, source add|remove). Args are forwarded
+    # verbatim via "$@" — no flag rewriting. The credential printed by
+    # `mcp client issue` goes to stdout exactly once and is never logged.
+    # Operator MUST have `./smackerel.sh up` already; if the container is not
+    # running, docker compose exec fails loud (the wrapper does NOT silently
+    # start the stack or fall back to a host-installed binary — Gate G028 /
+    # NO-DEFAULTS SST).
+    require_docker
+    smackerel_generate_config "$TARGET_ENV" >/dev/null
+    smackerel_compose "$TARGET_ENV" exec smackerel-core smackerel-core mcp "$@"
     ;;
   connector)
     # BUG-056-002 Scope B — passthrough wrapper to `smackerel-core connector ...`

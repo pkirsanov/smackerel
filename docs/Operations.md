@@ -5836,9 +5836,92 @@ Requires `auth.signing.active_private_key` and `active_key_id`. Without them the
 
 ### How a client is authorized
 
-A credential is a signed token whose `aud` equals `mcp.audience` and whose `scope` claim carries the grants: `mcp:<toolset>` (for example `mcp:context`, `mcp:memory-read`), `mcp:data-corpus` (the corpus data scope; `memory-read` is inert without it), `mcp:source-<id>` (restrict to a source), `mcp:egress-remote-inference` (the per-client remote-inference grant) and `mcp:locality-remote-inference` (the client is declared to use a hosted model). Granting or revoking means issuing a credential with a different scope set; the next request is evaluated against the new set, with no reconnect.
+A credential is a signed token that proves **identity only**: `sub` is the MCP client id (`mcpc_...`), `jti` is the token id, `aud` equals `mcp.audience`, and it carries no scope claim. It grants nothing. Every request is checked twice: gate 1 verifies signature, expiry, issuer and audience; gate 1b then reads the client's row and its active grants and sources from the registry (`mcp_clients`, `mcp_client_grants`, `mcp_client_sources`, migration 069) on that request, with no cache. An unknown client, a revoked client and a token id that is not the client's registered one are all the same `401` with the same challenge as a bad token. If the registry cannot be read the answer is `503` with no challenge, never a fallback to claims. A `scope` claim on a token is ignored (`mcp:*` values are never grants), so a grant change takes effect on the client's next request with no reconnect and no re-issue.
 
-**Known gap, recorded honestly.** The credential issuance path exists in code (`auth.IssueToken` accepts an `Audience`), but the `smackerel-core auth enroll|rotate` subcommands do not pass an audience, so they cannot mint an MCP-audience credential. There is also no MCP client registry and no operator command to register a client, issue an MCP credential, grant or revoke a toolset or the `corpus` data scope, or perform the confirmed `remote-inference` grant. OF-1, OF-2, OF-3 and OF-5 of the spec's operator flows therefore have **no runnable runbook step yet**. Until that surface exists, do not enable `remote-inference` for any client; a client with no `mcp:egress-remote-inference` scope is denied at gate 4. This gap is tracked in `specs/109-mcp-knowledge-server/report.md`.
+The operator surface is `./smackerel.sh mcp` (a passthrough to `smackerel-core mcp` inside the running core container). Exit codes: `0` success, `1` failure, `2` invocation error, `3` confirmation required (nothing changed). Every command accepts `--json`. The credential lifetime is the required SST key `mcp.credential_ttl_hours` (value `8760` in `config/smackerel.yaml`, a proposed value pending the owner decision recorded in the spec 109 report; it has no code default).
+
+Every operator decision (grant, revoke, source change, client revoke) writes one ledger row in the same transaction as the change, with `tool` starting `operator.` and `outcome` `authorized`. Operator rows are excluded from the invocation and remote-egress counters.
+
+#### OF-1: register a client and issue its credential
+
+```
+./smackerel.sh mcp client register --name "my-laptop" --locality local-inference
+./smackerel.sh mcp client issue <client-id>
+```
+
+`register` prints the new `mcpc_...` id, the declared locality (declared, not verified) and `state: registered (no credential, no grants)`. `issue` prints the token id, the expiry and the credential once, after the binding is committed:
+
+```
+client credentialed: mcpc_...
+token id: ...
+expires: ...
+credential (capture now - never displayed again):
+  v4.public....
+```
+
+The credential is printed to stdout only. It is never stored in clear (the registry keeps the token id and a keyed hash), never logged, and a second `client issue` for the same client exits `1`. If it is lost, revoke the client and register a new one: a display name is reusable only after its holder is revoked, and the new client has a new id and no grants.
+
+#### OF-2: grant a toolset or the corpus data scope
+
+```
+./smackerel.sh mcp grant add <client-id> toolset context
+./smackerel.sh mcp grant add <client-id> toolset memory-read
+./smackerel.sh mcp grant add <client-id> data-scope corpus
+./smackerel.sh mcp source add <client-id> <source-id>
+./smackerel.sh mcp client effective <client-id>
+```
+
+`memory-read` is inert without the `corpus` data scope; the command says so. A source allow-list only narrows the corpus. `client effective` prints the tools the client would see now and, for every tool it would not, the gate that removes it and the command that fixes it.
+
+#### OF-3: revoke a grant
+
+```
+./smackerel.sh mcp grant revoke <client-id> toolset memory-read
+./smackerel.sh mcp grant revoke <client-id> data-scope corpus
+```
+
+The client's next request no longer sees what was revoked.
+
+#### Grant or revoke remote-inference
+
+```
+./smackerel.sh mcp grant add <client-id> egress-class remote-inference
+```
+
+Without confirmation this exits `3`, changes nothing, and prints the consequence:
+
+```
+remote-inference requires explicit confirmation for this client.
+  client:   <client-id> (<name>), declared locality: <locality>
+
+Granting it means projections of your knowledge returned to this client WILL be sent to a hosted model.
+Smackerel cannot verify the client's declared locality: the declaration is administrative and auditable, not cryptographic.
+Revocation is forward-only: it stops future requests and cannot recall projections already sent.
+
+Nothing was changed. To proceed, type the client id back:
+  ./smackerel.sh mcp grant add <client-id> egress-class remote-inference --confirm-client-id <client-id>
+```
+
+Re-run with `--confirm-client-id` set to exactly the client id. A mismatch fails and changes nothing. The grant is per client, never inherited, and never a train flag. To withdraw it: `./smackerel.sh mcp grant revoke <client-id> egress-class remote-inference`; the next request from that client is refused at gate 4 as `unauthorized-egress-class`. Revocation is forward-only.
+
+#### OF-5: revoke a client
+
+```
+./smackerel.sh mcp client revoke <client-id> --reason "<why>"
+./smackerel.sh mcp client list
+./smackerel.sh mcp client show <client-id>
+```
+
+A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected.
+
+Listing the operator decisions and checking counter parity:
+
+```sql
+SELECT ts, client_id, tool FROM mcp_audit_ledger WHERE tool LIKE 'operator.%' ORDER BY ts;
+-- must equal smackerel_mcp_remote_egress_total summed over clients:
+SELECT count(*) FROM mcp_audit_ledger
+ WHERE egress_class = 'remote-inference' AND (tool IS NULL OR tool NOT LIKE 'operator.%');
+```
 
 ### When remote inference is granted (policy)
 

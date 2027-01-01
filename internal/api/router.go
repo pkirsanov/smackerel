@@ -1058,6 +1058,12 @@ func (d *Dependencies) bearerAuthMiddleware(next http.Handler) http.Handler {
 			start := time.Now()
 			parsed, err := auth.VerifyAndParse(token, d.AuthVerifyOptions)
 			metrics.AuthValidationLatency.Observe(time.Since(start).Seconds())
+			if err == nil && !auth.FirstPartyAudienceAllowed(parsed.Audience) {
+				// F-109-D3-REVERSE: a credential issued for another audience (an
+				// MCP client credential) never authenticates a first-party
+				// session. The 401 below is the same generic body.
+				err = auth.ErrFirstPartyAudience
+			}
 			if err == nil {
 				// Revocation lookup is sync.Map.Load — lock-free,
 				// allocation-free for the common case.

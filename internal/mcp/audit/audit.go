@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -83,6 +84,57 @@ func (w *Writer) Record(ctx context.Context, e Entry) error {
 		return fmt.Errorf("mcp audit: append ledger row: %w", err)
 	}
 	emit(e)
+	return nil
+}
+
+// OperatorToolPrefix is the reserved prefix of every operator decision row's
+// `tool` value (design section 10.6). A client can never forge one: an
+// invocation of a name outside the D5 inventory records tool = NULL.
+const OperatorToolPrefix = "operator."
+
+// OperatorEntry is one operator decision: a grant, a revocation, a client
+// revocation, or a source change. It reuses the eight ledger columns: the verb
+// lives in Tool (the closed seven-token outcome has no "revoked" and must not
+// gain one), and the outcome is always authorized (the operator's action was
+// authorized and executed).
+type OperatorEntry struct {
+	ClientID string
+	// Tool is "operator.<verb>[:<kind>:<value>]", for example
+	// "operator.grant:egress-class:remote-inference".
+	Tool string
+	// Toolset is the toolset id for a toolset grant or revocation, else "".
+	Toolset string
+	// EgressClass is remote-inference for an egress-class grant or revocation,
+	// otherwise the client's declared inference locality (the column is NOT NULL).
+	EgressClass capability.EgressClass
+}
+
+// RecordOperator appends one operator decision row through ex, which is normally
+// the pgx.Tx that also carries the registry change, so that there is no grant
+// without a row and no row without a grant. It validates the reserved prefix and
+// deliberately does NOT call emit: operator rows are excluded from the
+// invocation and remote-egress counters, which is what keeps
+// smackerel_mcp_remote_egress_total equal to the documented counter-parity
+// query (design section 10.6).
+func (w *Writer) RecordOperator(ctx context.Context, ex Execer, e OperatorEntry) error {
+	if ex == nil {
+		return errors.New("mcp audit: RecordOperator requires the transaction that carries the registry change")
+	}
+	if e.ClientID == "" {
+		return errors.New("mcp audit: client_id is required")
+	}
+	if !strings.HasPrefix(e.Tool, OperatorToolPrefix) || len(e.Tool) == len(OperatorToolPrefix) {
+		return fmt.Errorf("mcp audit: operator tool %q must carry the reserved %q prefix and a verb", e.Tool, OperatorToolPrefix)
+	}
+	if e.EgressClass != capability.EgressLocal && e.EgressClass != capability.EgressRemote {
+		return fmt.Errorf("mcp audit: egress_class %q must be local-inference or remote-inference", e.EgressClass)
+	}
+	if _, err := ex.Exec(ctx, insertSQL,
+		w.now().UTC(), e.ClientID, nullable(e.Toolset), e.Tool,
+		string(refusal.Authorized), string(e.EgressClass), nil, nil,
+	); err != nil {
+		return fmt.Errorf("mcp audit: append operator ledger row: %w", err)
+	}
 	return nil
 }
 

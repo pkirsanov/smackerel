@@ -1191,6 +1191,13 @@ mcp:
   # smackerel_graph_neighbors call and on the linked artifacts returned by one
   # smackerel_graph_topic call. Results past it are cut and flagged truncated.
   graph_limit: 25
+  # Spec 109 SCOPE-08 (design.md section 10.3). Lifetime, in hours, of an MCP
+  # client credential minted by `./smackerel.sh mcp client issue`. Required, no
+  # code default. 8760 (one year) is the design's PROPOSED initial value, not an
+  # owner-confirmed policy: revocation is instantaneous (registry, per request),
+  # so a long lifetime is safe, and an expired credential requires a NEW client.
+  # The owner may tighten it.
+  credential_ttl_hours: 8760
 
 # Spec 061 SCOPE-06c (Round 71d) — Hardware-tier × model-role matrix.
 # Switch key: SMACKEREL_HARDWARE_TIER={cpu,accel}. REQUIRED at

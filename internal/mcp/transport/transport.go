@@ -113,7 +113,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	cred, err := s.cfg.Verifier.Verify(r)
 	if err != nil {
-		// Gate 1. No tool executes. The challenge names no scope.
+		if errors.Is(err, authz.ErrRegistryUnavailable) {
+			// Gate 1b could not read the registry. Fail closed: no tool executes,
+			// no stale grant is served from any cache, and no challenge is sent
+			// (the credential may be perfectly valid; the server is the problem).
+			slog.Error("mcp request refused", "reason", gate1Reason(err), "error", err)
+			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		// Gate 1 / 1b. No tool executes. The challenge names no scope.
 		slog.Warn("mcp credential rejected", "reason", gate1Reason(err))
 		w.Header().Set("WWW-Authenticate", authz.Challenge(err))
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -142,7 +150,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	switch req.Method {
 	case "initialize":
-		s.initialize(w, req)
+		s.initialize(w, r, req, cred)
 	case "ping":
 		writeRPC(w, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: struct{}{}})
 	case "tools/list":
@@ -160,6 +168,10 @@ func gate1Reason(err error) string {
 		return "missing"
 	case errors.Is(err, authz.ErrWrongAudience):
 		return "wrong-audience"
+	case errors.Is(err, authz.ErrClientNotActive):
+		return "client-not-active"
+	case errors.Is(err, authz.ErrRegistryUnavailable):
+		return "registry-unavailable"
 	default:
 		return "invalid"
 	}
@@ -177,7 +189,7 @@ func writeRPC(w http.ResponseWriter, resp rpcResponse) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-func (s *Server) initialize(w http.ResponseWriter, req rpcRequest) {
+func (s *Server) initialize(w http.ResponseWriter, r *http.Request, req rpcRequest, cred authz.Credential) {
 	var p struct {
 		ProtocolVersion string `json:"protocolVersion"`
 	}
@@ -189,6 +201,12 @@ func (s *Server) initialize(w http.ResponseWriter, req rpcRequest) {
 		if v == p.ProtocolVersion {
 			version = v
 		}
+	}
+	// OF-1 step 3: a client's first successful initialize is an authorized
+	// ledger row (no toolset, no tool). An initialize that cannot be audited is
+	// not answered, exactly like an invocation (R-109-UX23).
+	if !s.record(r.Context(), w, req, audit.Entry{ClientID: cred.ClientID, Outcome: refusal.Authorized, EgressClass: cred.Locality}) {
+		return
 	}
 	// The capability set is exactly {tools}. No listChanged, no subscribe, no
 	// resources, no prompts, no logging: nothing the server could push (D4),

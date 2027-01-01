@@ -57,7 +57,7 @@ func TestMCPDocsEqualServedSet_TP_07_04(t *testing.T) {
 		t.Fatalf("db.Migrate: %v", err)
 	}
 	fx := mcptest.NewFixture(t, mcpCtxAudience)
-	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience)
+	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience, mcpRegistryStore(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +122,11 @@ func TestMCPDocsEqualServedSet_TP_07_04(t *testing.T) {
 
 	// A credential holding EVERY toolset name the spec defines, including the two
 	// that must not be served, plus the corpus data scope.
-	tok := fx.Mint(t, "tp0704-"+time.Now().UTC().Format("150405.000000000"), mcpCtxAudience,
-		"mcp:context", "mcp:memory-read", "mcp:person-context", "mcp:graph-read", "mcp:hospitality-read", "mcp:memory-write", "mcp:data-corpus")
+	// (memory-write is granted here by direct fixture row: the operator store
+	// would refuse it, and the point is that even a granted row serves no tool.)
+	_, tok := fx.MintClient(t, mcpProvisioner(pool), "tp0704-"+time.Now().UTC().Format("150405.000000000"),
+		mcptest.Local(capability.ToolsetContext, capability.ToolsetMemoryRead, capability.ToolsetPersonContext, capability.ToolsetGraphRead,
+			capability.ToolsetHospitalityRead, capability.ToolsetID("memory-write")).WithCorpus())
 	rpc := func(method string, params any) []byte {
 		body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 		r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(string(body)))

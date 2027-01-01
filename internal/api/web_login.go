@@ -222,6 +222,11 @@ func (d *Dependencies) HandleWebLogin(w http.ResponseWriter, r *http.Request) {
 		if d.AuthConfig.Enabled {
 			// Production / per-user PASETO path.
 			parsed, err := auth.VerifyAndParse(token, d.AuthVerifyOptions)
+			if err == nil && !auth.FirstPartyAudienceAllowed(parsed.Audience) {
+				// F-109-D3-REVERSE: an MCP-audience credential never opens a
+				// first-party session; same generic failure as a bad token.
+				err = auth.ErrFirstPartyAudience
+			}
 			if err != nil {
 				if isForm {
 					d.renderLoginError(w, r, sanitizeNext(nextRaw), "Invalid or expired token.")

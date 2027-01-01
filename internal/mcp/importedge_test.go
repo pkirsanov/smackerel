@@ -64,10 +64,11 @@ func TestImportEdges(t *testing.T) {
 	}
 }
 
-// The tree has exactly the six sub-packages of design §2 (plus the test-only
-// fixture package, which no production code imports).
-func TestPackageTree_SixSubpackages(t *testing.T) {
-	want := map[string]bool{"capability": true, "authz": true, "projection": true, "refusal": true, "audit": true, "transport": true}
+// The tree has exactly the seven sub-packages of design §2 as amended by §10
+// (registry added by Scope 08), plus the test-only fixture package, which no
+// production code imports.
+func TestPackageTree_SevenSubpackages(t *testing.T) {
+	want := map[string]bool{"capability": true, "authz": true, "projection": true, "refusal": true, "audit": true, "transport": true, "registry": true}
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)

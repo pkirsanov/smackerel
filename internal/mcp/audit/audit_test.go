@@ -103,3 +103,57 @@ func TestNewWriter_RequiresCollaborators(t *testing.T) {
 		t.Error("nil clock accepted")
 	}
 }
+
+// TP-08-05 (unit half): RecordOperator validates the reserved prefix, writes one
+// row through the supplied Execer (the registry transaction), and increments
+// NEITHER the invocation counter NOR the remote-egress counter, so the
+// documented parity query (operator rows excluded) stays equal to the counter.
+func TestRecordOperator_PrefixValidatedAndCountersUntouched_TP_08_05(t *testing.T) {
+	fixed := time.Date(2027, 1, 1, 1, 2, 3, 0, time.UTC)
+	own := &recExec{}
+	w, err := NewWriter(own, func() time.Time { return fixed })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	tx := &recExec{}
+
+	for name, e := range map[string]OperatorEntry{
+		"no prefix":           {ClientID: "c", Tool: "grant:toolset:context", EgressClass: capability.EgressLocal},
+		"bare prefix":         {ClientID: "c", Tool: "operator.", EgressClass: capability.EgressLocal},
+		"inventory tool name": {ClientID: "c", Tool: "smackerel_recall", EgressClass: capability.EgressLocal},
+		"no client":           {Tool: "operator.revoke-client", EgressClass: capability.EgressLocal},
+		"bad egress":          {ClientID: "c", Tool: "operator.revoke-client", EgressClass: "remote"},
+	} {
+		if err := w.RecordOperator(ctx, tx, e); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if err := w.RecordOperator(ctx, nil, OperatorEntry{ClientID: "c", Tool: "operator.revoke-client", EgressClass: capability.EgressLocal}); err == nil {
+		t.Error("a nil transaction was accepted: the row must commit with the registry change")
+	}
+	if tx.n != 0 || own.n != 0 {
+		t.Fatalf("rejected entries wrote rows: tx=%d own=%d", tx.n, own.n)
+	}
+
+	inv := testutil.ToFloat64(metrics.MCPToolInvocations.WithLabelValues("unregistered", "unregistered", "authorized"))
+	egress := testutil.ToFloat64(metrics.MCPRemoteEgress.WithLabelValues("c-op", "unregistered"))
+	if err := w.RecordOperator(ctx, tx, OperatorEntry{
+		ClientID: "c-op", Tool: "operator.grant:egress-class:remote-inference", EgressClass: capability.EgressRemote,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if tx.n != 1 || own.n != 0 || len(tx.args) != 8 {
+		t.Fatalf("tx rows=%d own rows=%d args=%d; want one 8-column row on the supplied Execer only", tx.n, own.n, len(tx.args))
+	}
+	if tx.args[0] != fixed || tx.args[1] != "c-op" || tx.args[2] != nil || tx.args[3] != "operator.grant:egress-class:remote-inference" ||
+		tx.args[4] != "authorized" || tx.args[5] != "remote-inference" || tx.args[6] != nil || tx.args[7] != nil {
+		t.Fatalf("row args = %v", tx.args)
+	}
+	if got := testutil.ToFloat64(metrics.MCPToolInvocations.WithLabelValues("unregistered", "unregistered", "authorized")); got != inv {
+		t.Errorf("RecordOperator moved the invocation counter %v -> %v", inv, got)
+	}
+	if got := testutil.ToFloat64(metrics.MCPRemoteEgress.WithLabelValues("c-op", "unregistered")); got != egress {
+		t.Errorf("RecordOperator moved the remote-egress counter %v -> %v; it would diverge from the documented parity query", egress, got)
+	}
+}

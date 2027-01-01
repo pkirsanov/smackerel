@@ -46,7 +46,7 @@ func newMCPPersonStack(t *testing.T) mcpPersonStack {
 		t.Fatalf("db.Migrate: %v", err)
 	}
 	fx := mcptest.NewFixture(t, mcpCtxAudience)
-	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience)
+	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience, mcpRegistryStore(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03(t *testing.T) {
 	}
 
 	client := "tp0403-" + x
-	tok := s.fx.Mint(t, client, mcpCtxAudience, "mcp:person-context")
+	client, tok := s.fx.MintClient(t, mcpProvisioner(s.pool), client, mcptest.Local(capability.ToolsetPersonContext))
 
 	a, rawA := s.person(t, tok, 1, map[string]any{"person_id": ada})
 	g, rawG := s.person(t, tok, 2, map[string]any{"name": strings.ToUpper(graceName)}) // case-insensitive exact name
@@ -212,7 +212,7 @@ func TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03(t *testing.T) {
 
 	// Ungranted (context-only) client: Case A and a distinct unauthorized row.
 	other := "tp0403-ungranted-" + x
-	otok := s.fx.Mint(t, other, mcpCtxAudience, "mcp:context")
+	other, otok := s.fx.MintClient(t, mcpProvisioner(s.pool), other, mcptest.Local(capability.ToolsetContext))
 	body := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"smackerel_person_context","arguments":{"person_id":"` + ada + `"}}}`
 	never := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"totally.nonexistent","arguments":{"person_id":"` + ada + `"}}}`
 	ra, rb := s.post(t, otok, body), s.post(t, otok, never)

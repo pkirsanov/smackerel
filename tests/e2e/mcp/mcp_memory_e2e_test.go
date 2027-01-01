@@ -78,7 +78,7 @@ func (l live) callTool(t *testing.T, tok, name string, args any) memCall {
 
 func ledgerRows(t *testing.T, pool *pgxpool.Pool, client string) []string {
 	t.Helper()
-	rows, err := pool.Query(context.Background(), `SELECT outcome FROM mcp_audit_ledger WHERE client_id = $1 ORDER BY ts`, client)
+	rows, err := pool.Query(context.Background(), `SELECT outcome FROM mcp_audit_ledger WHERE client_id = $1 ORDER BY ts`, clientIDFor(client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,6 +90,19 @@ func ledgerRows(t *testing.T, pool *pgxpool.Pool, client string) []string {
 		out = append(out, o)
 	}
 	return out
+}
+
+// authorizedToolRows counts the authorized ledger rows that record a tool
+// invocation. The session's single `initialize` row (spec 109 SCOPE-08: a
+// client's first successful initialize is an authorized row with no tool) is not
+// a tool call and is excluded.
+func authorizedToolRows(t *testing.T, pool *pgxpool.Pool, client string) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM mcp_audit_ledger WHERE client_id = $1 AND outcome = 'authorized' AND tool IS NOT NULL`, clientIDFor(client)).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func (l live) rawBlocked(t *testing.T) string {
@@ -250,7 +263,7 @@ func TestE2E_MCP_MemoryReadRegression_TP_03_09(t *testing.T) {
 		t.Fatalf("SCN-109-006 ledger = %v", got)
 	}
 	var egress string
-	if err := pool.QueryRow(context.Background(), `SELECT egress_class FROM mcp_audit_ledger WHERE client_id = $1`, granted).Scan(&egress); err != nil || egress != "remote-inference" {
+	if err := pool.QueryRow(context.Background(), `SELECT egress_class FROM mcp_audit_ledger WHERE client_id = $1`, clientIDFor(granted)).Scan(&egress); err != nil || egress != "remote-inference" {
 		t.Fatalf("SCN-109-006 egress_class = %q %v", egress, err)
 	}
 	if got := ledgerRows(t, pool, remote); len(got) != 1 || got[0] != "unauthorized-egress-class" {

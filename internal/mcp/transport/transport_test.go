@@ -20,6 +20,7 @@ import (
 	"github.com/smackerel/smackerel/internal/mcp/authz"
 	"github.com/smackerel/smackerel/internal/mcp/capability"
 	"github.com/smackerel/smackerel/internal/mcp/mcptest"
+	"github.com/smackerel/smackerel/internal/mcp/mcptest/memreg"
 	"github.com/smackerel/smackerel/internal/mcp/projection"
 	"github.com/smackerel/smackerel/internal/mcp/refusal"
 	"github.com/smackerel/smackerel/internal/metrics"
@@ -46,14 +47,24 @@ func (f *fakeAudit) Record(_ context.Context, e audit.Entry) error {
 type harness struct {
 	srv   *Server
 	fx    mcptest.Fixture
+	reg   *memreg.Registry
 	audit *fakeAudit
 	calls map[string]int
 }
 
+// mint registers a client holding exactly spec in the registry and returns a
+// real MCP-audience credential bound to it. Grants live in the registry, never
+// in the token (design section 10.2).
+func (h *harness) mint(t *testing.T, label string, spec mcptest.ClientSpec) string {
+	t.Helper()
+	_, tok := h.fx.MintClient(t, h.reg, label, spec)
+	return tok
+}
+
 func newHarness(t *testing.T, manifest func(*harness) []capability.Descriptor) *harness {
 	t.Helper()
-	h := &harness{fx: mcptest.NewFixture(t, aud), audit: &fakeAudit{}, calls: map[string]int{}}
-	v, err := authz.NewVerifier(h.fx.VerifyOptions(), aud)
+	h := &harness{fx: mcptest.NewFixture(t, aud), reg: memreg.New(), audit: &fakeAudit{}, calls: map[string]int{}}
+	v, err := authz.NewVerifier(h.fx.VerifyOptions(), aud, h.reg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +137,7 @@ func contextOnlyManifest(h *harness) []capability.Descriptor {
 // WWW-Authenticate challenge is present, and no tool is executed.
 func TestLegacyBearerRejectedAtMCP_NoToolRuns(t *testing.T) {
 	h := newHarness(t, contextOnlyManifest)
-	legacy := h.fx.Mint(t, "first-party", "", "corpus:read")
+	legacy := h.fx.MintWithScopes(t, "first-party", "", "corpus:read")
 	w, _ := h.post(t, legacy, rpc(1, "tools/call", `{"name":"smackerel_daily_brief","arguments":{}}`))
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status %d, want 401", w.Code)
@@ -145,7 +156,7 @@ func TestLegacyBearerRejectedAtMCP_NoToolRuns(t *testing.T) {
 // SCN-109-011 / TP-01-03 — sessions are never used for authentication.
 func TestSessionNeverAuthenticates_TP_01_03(t *testing.T) {
 	h := newHarness(t, contextOnlyManifest)
-	tok := h.fx.Mint(t, "client-1", aud, "mcp:context")
+	tok := h.mint(t, "client-1", mcptest.Local(capability.ToolsetContext))
 	w, out := h.post(t, tok, rpc(1, "initialize", `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}`))
 	if w.Code != http.StatusOK || out["error"] != nil {
 		t.Fatalf("initialize failed: %d %s", w.Code, w.Body.String())
@@ -171,7 +182,7 @@ func TestSessionNeverAuthenticates_TP_01_03(t *testing.T) {
 // SCN-109-015 / TP-01-07 (unit half) — pull-only: nothing is ever pushed.
 func TestPullOnly_NoPushCapabilityAdvertised(t *testing.T) {
 	h := newHarness(t, contextOnlyManifest)
-	tok := h.fx.Mint(t, "client-1", aud, "mcp:context")
+	tok := h.mint(t, "client-1", mcptest.Local(capability.ToolsetContext))
 	w, out := h.post(t, tok, rpc(1, "initialize", `{"protocolVersion":"2025-06-18"}`))
 	res := out["result"].(map[string]any)
 	caps := res["capabilities"].(map[string]any)
@@ -232,7 +243,7 @@ func TestProtocolErrorVsToolError_SCN_109_008_009(t *testing.T) {
 			}),
 		}
 	})
-	tok := h.fx.Mint(t, "client-1", aud, "mcp:context")
+	tok := h.mint(t, "client-1", mcptest.Local(capability.ToolsetContext))
 
 	// Nonexistent tool => JSON-RPC error, not a result.
 	_, out := h.post(t, tok, rpc(1, "tools/call", `{"name":"totally.nonexistent"}`))
@@ -302,7 +313,7 @@ func TestMethodNotFound_ByteIdenticalAcrossCases(t *testing.T) {
 			tool(h, "smackerel_guesthost_context", capability.ToolsetHospitalityRead, capability.EgressLocal, false, okFn),
 		}
 	})
-	tok := h.fx.Mint(t, "client-1", aud, "mcp:context", "mcp:hospitality-read")
+	tok := h.mint(t, "client-1", mcptest.Local(capability.ToolsetContext, capability.ToolsetHospitalityRead))
 	call := func(name string) []byte {
 		w, _ := h.post(t, tok, rpc(9, "tools/call", `{"name":"`+name+`"}`))
 		return w.Body.Bytes()
@@ -350,7 +361,7 @@ func TestMethodNotFound_ByteIdenticalAcrossCases(t *testing.T) {
 // handler MUST NOT run (denial precedes dispatch).
 func TestEgressDenied_EnvelopeAndNoDispatch(t *testing.T) {
 	h := newHarness(t, contextOnlyManifest)
-	tok := h.fx.Mint(t, "cli-7", aud, "mcp:context", authz.ScopeLocalityRemote)
+	tok := h.mint(t, "cli-7", mcptest.Local(capability.ToolsetContext).Remote())
 	_, out := h.post(t, tok, rpc(1, "tools/call", `{"name":"smackerel_daily_brief"}`))
 	res := out["result"].(map[string]any)
 	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
@@ -365,7 +376,9 @@ func TestEgressDenied_EnvelopeAndNoDispatch(t *testing.T) {
 		t.Fatalf("row = %+v", row)
 	}
 	// Granted: served, and the row carries egress_class remote-inference.
-	tok = h.fx.Mint(t, "cli-7", aud, "mcp:context", authz.ScopeLocalityRemote, authz.ScopeEgressRemoteGrant)
+	// The operator grants remote-inference in the registry; the SAME credential
+	// is served on its next request, with no re-issue and no reconnect.
+	h.reg.Update("cli-7", func(s *mcptest.ClientSpec) { s.RemoteGranted = true })
 	_, out = h.post(t, tok, rpc(2, "tools/call", `{"name":"smackerel_daily_brief"}`))
 	if out["result"].(map[string]any)["isError"] != false || h.calls["smackerel_daily_brief"] != 1 {
 		t.Fatalf("granted remote call: %v", out)
@@ -383,7 +396,7 @@ func TestDegradedFallbackIsNotAnError(t *testing.T) {
 				return capability.Result{Content: map[string]string{"r": "x"}, TraceToken: "strategy_fallback", FellBack: true}, nil
 			})}
 	})
-	tok := h.fx.Mint(t, "c", aud, "mcp:context")
+	tok := h.mint(t, "c", mcptest.Local(capability.ToolsetContext))
 	_, out := h.post(t, tok, rpc(1, "tools/call", `{"name":"smackerel_daily_brief"}`))
 	if out["result"].(map[string]any)["isError"] != false {
 		t.Fatalf("degraded-fallback rendered as an error: %v", out)
@@ -397,7 +410,7 @@ func TestDegradedFallbackIsNotAnError(t *testing.T) {
 func TestAuditFailureWithholdsTheResponse(t *testing.T) {
 	h := newHarness(t, contextOnlyManifest)
 	h.audit.err = errors.New("ledger down")
-	tok := h.fx.Mint(t, "c", aud, "mcp:context")
+	tok := h.mint(t, "c", mcptest.Local(capability.ToolsetContext))
 	w, out := h.post(t, tok, rpc(1, "tools/call", `{"name":"smackerel_daily_brief"}`))
 	if e, _ := out["error"].(map[string]any); e == nil || int(e["code"].(float64)) != codeInternal || out["result"] != nil {
 		t.Fatalf("unaudited call was answered: %s", w.Body.String())

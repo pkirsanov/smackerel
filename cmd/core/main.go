@@ -18,7 +18,6 @@ import (
 	"github.com/smackerel/smackerel/internal/backup"
 	"github.com/smackerel/smackerel/internal/config"
 	"github.com/smackerel/smackerel/internal/intelligence/surfacing"
-	"github.com/smackerel/smackerel/internal/mcp/audit"
 	"github.com/smackerel/smackerel/internal/mcpdomain"
 	"github.com/smackerel/smackerel/internal/metrics"
 	"github.com/smackerel/smackerel/internal/scheduler"
@@ -51,6 +50,14 @@ func main() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		os.Exit(runAuthCommand(ctx, os.Args[2:]))
+	}
+	// Spec 109 SCOPE-08 — `smackerel-core mcp <client|grant|source> ...`
+	// operator surface (register | issue | revoke | list | show | effective;
+	// grant add | revoke; source add | remove).
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		os.Exit(runMCPCommand(ctx, os.Args[2:]))
 	}
 	// Spec 070 — `smackerel-core users <subcommand>` operator surface
 	// (add | set-password | list).
@@ -306,7 +313,7 @@ func run() error {
 	// listener, outside bearerAuthMiddleware: the MCP authorizer is its own
 	// (D3). Mounts nothing when mcp.knowledge_server is false.
 	{
-		var auditDB audit.Execer
+		var auditDB mcpDB
 		var ctxSources mcpContextSources
 		if svc != nil && svc.pg != nil && svc.pg.Pool != nil {
 			auditDB = svc.pg.Pool

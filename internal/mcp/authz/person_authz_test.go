@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/mcp/mcptest"
 	"github.com/smackerel/smackerel/internal/mcp/refusal"
 )
 
@@ -38,8 +39,8 @@ func personAndContextManifest(t *testing.T) []capability.Descriptor {
 func TestPersonContext_OptInOmittedAndCaseA_TP_04_02(t *testing.T) {
 	ctx := context.Background()
 	m := personAndContextManifest(t)
-	a := credFor(t, "mcp:context")
-	p := credFor(t, "mcp:context", "mcp:person-context")
+	a := credFor(t, mcptest.Local(capability.ToolsetContext))
+	p := credFor(t, mcptest.Local(capability.ToolsetContext, capability.ToolsetPersonContext))
 	name := string(capability.ToolPersonContext)
 
 	for _, d := range List(ctx, m, a) {
@@ -82,7 +83,7 @@ func TestPersonContext_OptInOmittedAndCaseA_TP_04_02(t *testing.T) {
 		t.Fatalf("granted client P must be allowed, got %+v", d)
 	}
 	// The data scope alone grants nothing: corpus access is not person access.
-	if d := Authorize(ctx, m, credFor(t, "mcp:context", "mcp:data-corpus"), name); d.Disposition != MethodNotFound {
+	if d := Authorize(ctx, m, credFor(t, mcptest.Local(capability.ToolsetContext).WithCorpus()), name); d.Disposition != MethodNotFound {
 		t.Fatalf("corpus data scope alone must not open person-context, got %+v", d)
 	}
 }

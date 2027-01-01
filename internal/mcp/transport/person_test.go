@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/mcp/mcptest"
 	"github.com/smackerel/smackerel/internal/mcp/projection"
 	"github.com/smackerel/smackerel/internal/mcp/refusal"
 )
@@ -40,7 +41,7 @@ const personCall = `{"name":"smackerel_person_context","arguments":{"person_id":
 func TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02(t *testing.T) {
 	sp := &spyPeople{}
 	h := personHarness(t, sp)
-	tok := h.fx.Mint(t, "client-a", aud, "mcp:context")
+	tok := h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext))
 	a := rawPost(h, tok, rpc(7, "tools/call", personCall), nil)
 	b := rawPost(h, tok, rpc(7, "tools/call", `{"name":"totally.nonexistent","arguments":{"person_id":"p_1"}}`), nil)
 	if string(a) != string(b) || !strings.Contains(string(a), "-32601") {
@@ -68,7 +69,7 @@ func TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02(t *testing.T) {
 func TestPersonContext_GrantedReturnsServiceOutput(t *testing.T) {
 	sp := &spyPeople{p: projection.Person{PersonID: "p_1", DisplayName: "Ada Lovelace", Organization: "Analytical Engines", InteractionCount: 4, ArtifactCount: 2}}
 	h := personHarness(t, sp)
-	tok := h.fx.Mint(t, "client-p", aud, "mcp:person-context")
+	tok := h.mint(t, "client-p", mcptest.Local(capability.ToolsetPersonContext))
 	out := string(rawPost(h, tok, rpc(1, "tools/call", personCall), nil))
 	if !strings.Contains(out, "Ada Lovelace") || strings.Contains(out, `"isError":true`) || strings.Contains(out, "content_raw") {
 		t.Fatalf("person result: %s", out)

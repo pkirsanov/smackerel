@@ -52,22 +52,6 @@ func newLive(t *testing.T) live {
 	}
 }
 
-func (l live) mint(t *testing.T, client string, aud auth.Audience, scopes ...string) string {
-	t.Helper()
-	id, err := auth.GenerateTokenID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := auth.IssueToken(auth.IssueOptions{
-		UserID: client, TokenID: id, SigningKey: l.priv, KeyID: l.kid, TTL: time.Hour,
-		Issuer: "smackerel", Now: time.Now, Scopes: scopes, Audience: aud,
-	})
-	if err != nil {
-		t.Fatalf("IssueToken: %v", err)
-	}
-	return res.WireToken
-}
-
 type reply struct {
 	status int
 	header http.Header
@@ -245,7 +229,7 @@ func TestE2E_MCP_FoundationRegression_TP_01_08(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer pool.Close()
-		rows, err := pool.Query(context.Background(), `SELECT outcome, coalesce(denial_reason,''), coalesce(tool,''), egress_class FROM mcp_audit_ledger WHERE client_id = $1`, client)
+		rows, err := pool.Query(context.Background(), `SELECT outcome, coalesce(denial_reason,''), coalesce(tool,''), egress_class FROM mcp_audit_ledger WHERE client_id = $1`, clientIDFor(client))
 		if err != nil {
 			t.Fatalf("query ledger: %v", err)
 		}

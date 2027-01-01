@@ -32,11 +32,12 @@ func reqWithBearer(tok string) *http.Request {
 // rejected at /mcp by positive audience equality (SCN-109-002).
 func TestVerify_LegacyNoAudBearerRejected_TP_01_02(t *testing.T) {
 	fx := mcptest.NewFixture(t, testAudience)
-	v, err := NewVerifier(fx.VerifyOptions(), testAudience)
+	reg := newTestRegistry()
+	v, err := NewVerifier(fx.VerifyOptions(), testAudience, reg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacy := fx.Mint(t, "first-party-user", "", "corpus:read")
+	legacy := fx.MintWithScopes(t, "first-party-user", "", "corpus:read")
 
 	// Adversarial relevance proof: the fixture really carries NO aud, so it
 	// satisfies a negative-form filter. If this assertion ever stops holding,
@@ -70,25 +71,29 @@ func TestVerify_LegacyNoAudBearerRejected_TP_01_02(t *testing.T) {
 
 	// Control: a correctly audience-bound token is admitted, so the rejections
 	// above are not an artefact of a verifier that rejects everything.
-	cred, err := v.Verify(reqWithBearer(fx.Mint(t, "client-7", testAudience, "mcp:context", "mcp:data-corpus")))
+	id, tok := fx.MintClient(t, reg, "client-7", mcptest.Local(capability.ToolsetContext).WithCorpus())
+	cred, err := v.Verify(reqWithBearer(tok))
 	if err != nil {
 		t.Fatalf("MCP-audience token rejected: %v", err)
 	}
-	if cred.ClientID != "client-7" || !cred.HasToolset("context") || !cred.HasData("corpus") {
-		t.Fatalf("credential not built from scopes: %+v", cred)
+	if cred.ClientID != id || !cred.HasToolset("context") || !cred.HasData("corpus") {
+		t.Fatalf("credential not built from the registry: %+v", cred)
 	}
 }
 
 func TestNewVerifier_RefusesEmptyAudience(t *testing.T) {
 	fx := mcptest.NewFixture(t, testAudience)
-	if _, err := NewVerifier(fx.VerifyOptions(), ""); err == nil {
+	if _, err := NewVerifier(fx.VerifyOptions(), "", newTestRegistry()); err == nil {
 		t.Fatal("an empty required audience would admit every legacy token and must be refused")
+	}
+	if _, err := NewVerifier(fx.VerifyOptions(), testAudience, nil); err == nil {
+		t.Fatal("a verifier with no registry has no grant source and must be refused")
 	}
 }
 
 func TestVerify_MissingAndMalformedAndForeignKey(t *testing.T) {
 	fx := mcptest.NewFixture(t, testAudience)
-	v, _ := NewVerifier(fx.VerifyOptions(), testAudience)
+	v, _ := NewVerifier(fx.VerifyOptions(), testAudience, newTestRegistry())
 	for name, r := range map[string]*http.Request{
 		"no header":    reqWithBearer(""),
 		"basic scheme": func() *http.Request { r := reqWithBearer(""); r.Header.Set("Authorization", "Basic abc"); return r }(),

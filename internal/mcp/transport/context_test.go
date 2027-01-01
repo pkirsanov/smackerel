@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/mcp/mcptest"
 )
 
 type stubBriefs struct{ text string }
@@ -62,7 +63,7 @@ func TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections(t *testi
 	var first []byte
 	for i := 0; i < 5; i++ {
 		h := contextHarness(t, stubBriefs{"x"}) // a fresh server per iteration
-		tok := h.fx.Mint(t, "client-a", aud, "mcp:context")
+		tok := h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext))
 		got := rawPost(h, tok, rpc(1, "tools/list", ""), nil)
 		if first == nil {
 			first = got
@@ -95,7 +96,7 @@ func TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections(t *testi
 // so both use id 7).
 func TestToolsCall_UngrantedAndNonexistentAreByteIdentical(t *testing.T) {
 	h := contextHarness(t, stubBriefs{"x"})
-	tok := h.fx.Mint(t, "client-a", aud, "mcp:context")
+	tok := h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext))
 	a := rawPost(h, tok, rpc(7, "tools/call", `{"name":"smackerel_recall","arguments":{}}`), nil)
 	b := rawPost(h, tok, rpc(7, "tools/call", `{"name":"totally.nonexistent","arguments":{}}`), nil)
 	if string(a) != string(b) || !strings.Contains(string(a), "-32601") {
@@ -105,7 +106,7 @@ func TestToolsCall_UngrantedAndNonexistentAreByteIdentical(t *testing.T) {
 
 func TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow(t *testing.T) {
 	h := contextHarness(t, stubBriefs{"hello brief"})
-	tok := h.fx.Mint(t, "client-a", aud, "mcp:context")
+	tok := h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext))
 	out := rawPost(h, tok, rpc(1, "tools/call", `{"name":"smackerel_daily_brief","arguments":{}}`), nil)
 	if !strings.Contains(string(out), "hello brief") || strings.Contains(string(out), `"isError":true`) {
 		t.Fatalf("brief result: %s", out)
@@ -123,8 +124,8 @@ func TestToolsCall_ServerContext_VariesWithCredentialAndRequest(t *testing.T) {
 	call := func(tok string, hdr map[string]string) string {
 		return string(rawPost(h, tok, rpc(1, "tools/call", `{"name":"smackerel_server_context","arguments":{}}`), hdr))
 	}
-	a := call(h.fx.Mint(t, "client-a", aud, "mcp:context"), map[string]string{"MCP-Protocol-Version": "2025-06-18"})
-	b := call(h.fx.Mint(t, "client-b", aud, "mcp:context", "mcp:memory-read", "mcp:data-corpus"), nil)
+	a := call(h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext)), map[string]string{"MCP-Protocol-Version": "2025-06-18"})
+	b := call(h.mint(t, "client-b", mcptest.Local(capability.ToolsetContext, capability.ToolsetMemoryRead).WithCorpus()), nil)
 	if a == b {
 		t.Fatal("two different credentials got identical server_context output")
 	}

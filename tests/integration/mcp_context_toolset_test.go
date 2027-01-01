@@ -49,7 +49,7 @@ func newMCPCtxStack(t *testing.T) mcpCtxStack {
 		t.Fatalf("db.Migrate: %v", err)
 	}
 	fx := mcptest.NewFixture(t, mcpCtxAudience)
-	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience)
+	v, err := authz.NewVerifier(fx.VerifyOptions(), mcpCtxAudience, mcpRegistryStore(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05(t *te
 	}
 
 	client := "tp0205-" + suffix
-	tok := s.fx.Mint(t, client, mcpCtxAudience, "mcp:context")
+	client, tok := s.fx.MintClient(t, mcpProvisioner(s.pool), client, mcptest.Local(capability.ToolsetContext))
 
 	b1 := s.structured(t, s.call(t, tok, 1, "smackerel_daily_brief"))
 	if b1["has_brief"] != true || b1["text"] != "tp0205 brief one "+suffix || b1["date"] != day {
@@ -212,7 +212,7 @@ func TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04(t *testing.T) 
 	s := newMCPCtxStack(t)
 	suffix := time.Now().UTC().Format("150405.000000000")
 	client := "tp0204-" + suffix
-	tok := s.fx.Mint(t, client, mcpCtxAudience, "mcp:context") // client A: context only
+	client, tok := s.fx.MintClient(t, mcpProvisioner(s.pool), client, mcptest.Local(capability.ToolsetContext)) // client A: context only
 
 	ungranted := s.call(t, tok, 9, "smackerel_recall") // a real D5 name, memory-read not granted
 	nonexistent := s.call(t, tok, 9, "totally.nonexistent")

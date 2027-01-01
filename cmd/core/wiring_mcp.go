@@ -16,6 +16,7 @@ import (
 	"github.com/smackerel/smackerel/internal/mcp/audit"
 	"github.com/smackerel/smackerel/internal/mcp/authz"
 	"github.com/smackerel/smackerel/internal/mcp/capability"
+	"github.com/smackerel/smackerel/internal/mcp/registry"
 	"github.com/smackerel/smackerel/internal/mcp/transport"
 	"github.com/smackerel/smackerel/internal/mcpdomain"
 )
@@ -44,6 +45,8 @@ const (
 	mcpActiveTopicsLimitEnvVar = "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT"
 	mcpRecallLimitEnvVar       = "SMACKEREL_MCP_RECALL_LIMIT"
 	mcpGraphLimitEnvVar        = "SMACKEREL_MCP_GRAPH_LIMIT"
+	// Spec 109 SCOPE-08: lifetime of an operator-issued MCP client credential.
+	mcpCredentialTTLEnvVar = "SMACKEREL_MCP_CREDENTIAL_TTL_HOURS"
 
 	// mcpMountPath is the /mcp mount on the EXISTING smackerel-core listener:
 	// no new port, no new service, no new container.
@@ -64,13 +67,16 @@ type mcpSettings struct {
 	// GraphLimit bounds the neighbours of smackerel_graph_neighbors and the
 	// linked artifacts of smackerel_graph_topic (mcp.graph_limit).
 	GraphLimit int
+	// CredentialTTL is the lifetime of a credential minted by `mcp client issue`
+	// (mcp.credential_ttl_hours). No code default.
+	CredentialTTL time.Duration
 }
 
 // mcpEnv snapshots the three keys with os.LookupEnv (not os.Getenv) so an
 // absent key stays distinguishable from an empty one.
 func mcpEnv() map[string]string {
 	env := map[string]string{}
-	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar, mcpGraphLimitEnvVar} {
+	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar, mcpGraphLimitEnvVar, mcpCredentialTTLEnvVar} {
 		if v, present := os.LookupEnv(k); present {
 			env[k] = v
 		}
@@ -138,6 +144,12 @@ func resolveMCPSettings(env map[string]string) (mcpSettings, error) {
 		return s, err
 	}
 	s.GraphLimit = int(gl)
+
+	ttl, err := requiredPositiveInt(env, mcpCredentialTTLEnvVar, "mcp.credential_ttl_hours", "the MCP credential lifetime has no default")
+	if err != nil {
+		return s, err
+	}
+	s.CredentialTTL = time.Duration(ttl) * time.Hour
 	return s, nil
 }
 
@@ -177,11 +189,61 @@ func mcpVerifyOptions(cfg *config.Config) (auth.VerifyOptions, error) {
 	}, nil
 }
 
+// buildMCPManifest assembles the exported capability manifest. The server
+// (mountMCP) and the operator's effective view (`smackerel-core mcp client
+// effective`) both call it, so the two describe the same catalog. The operator
+// command passes empty sources: descriptors then exist with their toolset, data
+// scope and egress class but report not-ready, and the effective view never
+// evaluates readiness (design section 10.8).
+func buildMCPManifest(settings mcpSettings, ctxSources mcpContextSources, serverName, serverVersion string) ([]capability.Descriptor, error) {
+	ctxManifest, err := capability.ContextManifest(capability.ContextDeps{
+		Briefs:            ctxSources.Briefs,
+		Topics:            ctxSources.Topics,
+		ActiveTopicsLimit: settings.ActiveTopicsLimit,
+		ToolTimeout:       settings.ToolTimeout,
+		ServerName:        serverName,
+		ServerVersion:     serverVersion,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("mcp: export manifest is invalid: %w", err)
+	}
+	memManifest, err := capability.MemoryManifest(capability.MemoryDeps{
+		Memory: ctxSources.Memory, RecallLimit: settings.RecallLimit, ToolTimeout: settings.ToolTimeout,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("mcp: memory-read manifest is invalid: %w", err)
+	}
+	personManifest, err := capability.PersonManifest(capability.PersonDeps{
+		People: ctxSources.People, ToolTimeout: settings.ToolTimeout,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("mcp: person-context manifest is invalid: %w", err)
+	}
+	graphManifest, err := capability.GraphManifest(capability.GraphDeps{
+		Graph: ctxSources.Graph, GraphLimit: settings.GraphLimit, ToolTimeout: settings.ToolTimeout,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("mcp: graph-read manifest is invalid: %w", err)
+	}
+	manifest, err := capability.Manifest(ctxManifest, memManifest, personManifest, graphManifest)
+	if err != nil {
+		return nil, fmt.Errorf("mcp: export manifest is invalid: %w", err)
+	}
+	return manifest, nil
+}
+
+// mcpDB is the database surface /mcp needs: the audit ledger's INSERT and the
+// registry's reads. A *pgxpool.Pool satisfies it.
+type mcpDB interface {
+	audit.Execer
+	registry.DB
+}
+
 // mountMCP mounts the stateless /mcp endpoint on the existing chi router. It
 // registers nothing on internal/api's bearer-authenticated groups and is NOT
 // an assistant TransportAdapter. A disabled flag mounts nothing at all: the
 // path does not exist on the listener.
-func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db audit.Execer, serverVersion string, ctxSources mcpContextSources) error {
+func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db mcpDB, serverVersion string, ctxSources mcpContextSources) error {
 	if !settings.Enabled {
 		slog.Info("mcp knowledge server not mounted", "env_var", mcpKnowledgeServerEnvVar, "enabled", false)
 		return nil
@@ -194,48 +256,25 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 		return errors.New("mcp: a database handle is required for the audit ledger")
 	}
 	const serverName = "smackerel"
-	ctxManifest, err := capability.ContextManifest(capability.ContextDeps{
-		Briefs:            ctxSources.Briefs,
-		Topics:            ctxSources.Topics,
-		ActiveTopicsLimit: settings.ActiveTopicsLimit,
-		ToolTimeout:       settings.ToolTimeout,
-		ServerName:        serverName,
-		ServerVersion:     serverVersion,
-	})
+	manifest, err := buildMCPManifest(settings, ctxSources, serverName, serverVersion)
 	if err != nil {
-		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
-	}
-	memManifest, err := capability.MemoryManifest(capability.MemoryDeps{
-		Memory: ctxSources.Memory, RecallLimit: settings.RecallLimit, ToolTimeout: settings.ToolTimeout,
-	})
-	if err != nil {
-		return fmt.Errorf("mcp: memory-read manifest is invalid: %w", err)
-	}
-	personManifest, err := capability.PersonManifest(capability.PersonDeps{
-		People: ctxSources.People, ToolTimeout: settings.ToolTimeout,
-	})
-	if err != nil {
-		return fmt.Errorf("mcp: person-context manifest is invalid: %w", err)
-	}
-	graphManifest, err := capability.GraphManifest(capability.GraphDeps{
-		Graph: ctxSources.Graph, GraphLimit: settings.GraphLimit, ToolTimeout: settings.ToolTimeout,
-	})
-	if err != nil {
-		return fmt.Errorf("mcp: graph-read manifest is invalid: %w", err)
-	}
-	manifest, err := capability.Manifest(ctxManifest, memManifest, personManifest, graphManifest)
-	if err != nil {
-		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
+		return err
 	}
 	opts, err := mcpVerifyOptions(cfg)
 	if err != nil {
 		return err
 	}
-	verifier, err := authz.NewVerifier(opts, settings.Audience)
+	ledger, err := audit.NewWriter(db, time.Now)
 	if err != nil {
 		return err
 	}
-	ledger, err := audit.NewWriter(db, time.Now)
+	// Gate 1b: grants, revocation and sources are read from the client registry
+	// on every request (design section 10.2). There is no cache.
+	clients, err := registry.NewStore(db, time.Now, ledger)
+	if err != nil {
+		return err
+	}
+	verifier, err := authz.NewVerifier(opts, settings.Audience, clients)
 	if err != nil {
 		return err
 	}
