@@ -157,7 +157,7 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 | 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | Not Started |
 | 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | In Progress |
 | 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | Not Started |
-| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | Not Started |
+| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | In Progress |
 | 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 5 (2 unit, 1 integration, 2 e2e-api) | Not Started |
 | 06 | `hospitality-read` Toolset (**BLOCKED**) | `internal/mcp/capability`, hospitality projection | 01, 02 | 4 (2 unit, 1 integration, 1 e2e-api) | **Blocked** |
 | 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | Not Started |
@@ -563,7 +563,7 @@ And no resources/list capability is advertised and no resource-listing method is
 
 ## Scope 04: `person-context` Toolset
 
-**Status:** Not Started
+**Status:** In Progress
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Surfaces:** `internal/mcp/capability`, person/entity domain service
 
@@ -616,16 +616,16 @@ And no field in the response contains content_raw
 
 ### Definition of Done
 
-- [ ] `person.get_context` is registered opt-in with empty `RequiredData` and explicit annotations; it resolves through the person/entity domain service with no HTTP hop
-- [ ] Person output reuses the closed `internal/mcp/projection` types; no parallel open payload type is introduced
-- [ ] `TP-04-01` unit test passes — descriptor shape correct, data scope deliberately empty
-- [ ] `TP-04-02` unit test passes — ungranted client sees Case A, ledger records `unauthorized-toolset`
-- [ ] `TP-04-03` integration test passes — real service output, zero `content_raw`, one `authorized` row
-- [ ] `TP-04-04` e2e-api test passes — full session clean under byte-level scan, no `external_ref`
-- [ ] `TP-04-05` regression e2e-api test passes — opt-in default, closed projection field set, and the never-emitted `external_ref` are permanently protected
-- [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-04-05`, `./smackerel.sh test e2e`)
+- [x] `person.get_context` is registered opt-in with empty `RequiredData` and explicit annotations; it resolves through the person/entity domain service with no HTTP hop
+- [x] Person output reuses the closed `internal/mcp/projection` types; no parallel open payload type is introduced
+- [x] `TP-04-01` unit test passes — descriptor shape correct, data scope deliberately empty
+- [x] `TP-04-02` unit test passes — ungranted client sees Case A, ledger records `unauthorized-toolset`
+- [x] `TP-04-03` integration test passes — real service output, zero `content_raw`, one `authorized` row
+- [x] `TP-04-04` e2e-api test passes — full session clean under byte-level scan, no `external_ref`
+- [x] `TP-04-05` regression e2e-api test passes — opt-in default, closed projection field set, and the never-emitted `external_ref` are permanently protected
+- [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-04-05`, `./smackerel.sh test e2e`)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
-- [ ] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
+- [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 
 ---
 

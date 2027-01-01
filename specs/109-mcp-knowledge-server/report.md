@@ -704,3 +704,117 @@ Spec 109 tests, main logs:
 Attribution: every failure on main also fails on the baseline without spec 109 (TestSelfHostedDoesNotHardcodeModels fails on both but for different reasons; neither touches mcp code). The two baseline-only integration failures (TestAgentProviderDefaultModelTestOverride, TestDriveConfigGenerateAndRuntimeValidationStayInSync: missing generated dev.env) pass on main. None is a spec 109 defect. TestSelfHostedDoesNotHardcodeModels (main: OLLAMA_MEMORY_LIMIT 20G vs 8G) and TestSynthesisBackfill (NATS 10100) are filed as open-work R-021 and R-022; the synthesis e2e failures (400 invalid_cadence) and /digest belong to the BUG-004-004 line and the nested-runner failure to BUG-031-009.
 
 DoD disposition: TP-01-06/07/08 already closed; TP-02-04/05/06, TP-03-03..10, the SQL-predicate test and the scenario-specific E2E items of SCOPE-02 and SCOPE-03 are closed by the named passing tests above. "Broader E2E regression suite passes" stays [ ] in SCOPE-01, 02 and 03: the item requires `./smackerel.sh test e2e` to exit 0 and it exits non-zero on main because of the pre-existing failures above (no previously passing test regressed: main e2e 509 pass vs baseline 499, same four failing tests plus two lane-level FAILs).
+
+## SCOPE-04 `person-context` toolset: implement-phase evidence (2026-12-16 session wf109-20261216, bubbles.implement)
+
+**Phase:** implement. **Claim Source:** executed. Dependency order verified against scopes.md: SCOPE-04 depends on 01 and 02 only (both implemented); SCOPE-03 is not a dependency, and SCOPE-06 stays Blocked on BUG-019-003 (untouched). Code commit 8480126c (`feat(mcp): add the person-context toolset`). Unit, check, lint, format ran on the Air via `./smackerel.sh`; integration and e2e ran only through `./smackerel.sh remote-run` against snapshot 8480126cefc1495a9514467e7d46650caeb5a63a (the committed tree). Nothing was cleaned, downed or deployed on the shared host; the runs reported "live stack unchanged and healthy". No container, volume or network was left behind on the Air by these runs.
+
+What was built: `projection.Person` (closed type, six fields), `capability.PersonManifest` (`smackerel_person_context`, toolset `person-context`, `RequiredData` empty, `Idempotent=false` per the D5 row), `mcpdomain.People` (SELECT-only over `people` + an `edges` count; no email, phone, notes, follow_ups, interests, aliases or free-text context is selected), wiring in `cmd/core` (`ctxSources.People`, `PersonManifest` into `capability.Manifest`). Design decisions: lookup is by `person_id` or by exact case-insensitive `name` (exactly one); `artifact_count` is an aggregate so the toolset needs no corpus data scope; a `smackerel://person/{id}` resource_link is emitted only when the id passes `NewOpaqueID`.
+
+### DoD 1, 2 — registered opt-in, closed projection type, no HTTP hop (unit + integration)
+
+```
+=== RUN   TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01
+--- PASS: TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01 (0.00s)
+=== RUN   TestPersonHandler_ServiceBackedAndVariesWithData
+--- PASS: TestPersonHandler_ServiceBackedAndVariesWithData (0.00s)
+=== RUN   TestPersonHandler_SchemaViolationsNotFoundAndErrors
+--- PASS: TestPersonHandler_SchemaViolationsNotFoundAndErrors (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.432s
+=== RUN   TestPersonTypeIsClosed_TP_04_01
+--- PASS: TestPersonTypeIsClosed_TP_04_01 (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.413s
+=== RUN   TestNewPeople_RequiresDatabase
+--- PASS: TestNewPeople_RequiresDatabase (0.00s)
+=== RUN   TestPeopleLookup_ExactlyOneSelector
+--- PASS: TestPeopleLookup_ExactlyOneSelector (0.00s)
+=== RUN   TestPersonSQL_SelectsNoPIIColumn
+--- PASS: TestPersonSQL_SelectsNoPIIColumn (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.422s
+grep -nE 'TODO|FIXME|stub' person.go (capability, projection, mcpdomain) -> no hits; internal/mcp importedge_test (no assistant/agent edges) ok
+```
+(`go test -count=1 -v -run 'Person|People|PersonContext'` on the host toolchain, GOPROXY=off; the same packages pass inside `./smackerel.sh test unit`, below.)
+
+### DoD 3, 4 — TP-04-01, TP-04-02 (unit; also transport-level)
+
+```
+=== RUN   TestPersonContext_OptInOmittedAndCaseA_TP_04_02
+--- PASS: TestPersonContext_OptInOmittedAndCaseA_TP_04_02 (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.432s
+=== RUN   TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02
+--- PASS: TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02 (0.00s)
+=== RUN   TestPersonContext_GrantedReturnsServiceOutput
+--- PASS: TestPersonContext_GrantedReturnsServiceOutput (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.434s
+TP-04-01 asserts: ID smackerel_person_context, toolset person-context, RequiredData empty, RequiredScopes [mcp:person-context],
+  annotations {ReadOnly:true Destructive:false Idempotent:false OpenWorld:false}, output schema closed and equal to projection.PersonClosedFieldSet.
+TP-04-02 asserts: context-only credential omits the tool from List and GrantedStatuses; ungranted vs never-existing name both MethodNotFound with token
+  unauthorized-toolset; the person service spy records 0 Lookup calls; two ledger rows both Outcome=DenialReason=unauthorized-toolset;
+  mcp:data-corpus alone does NOT open the toolset.
+```
+
+### Official unit lane, Build Quality Gate (DoD 10)
+
+```
+./smackerel.sh format --check  -> "78 files already formatted"; fmt exit 0
+./smackerel.sh check           -> scenarios registered: 17, rejected: 0; scenario-lint: OK; check exit 0
+./smackerel.sh lint            -> "Web validation passed"; lint exit 0
+./smackerel.sh test unit       -> unit exit 0; 159 "ok" lines, 0 FAIL/panic lines
+ok  	github.com/smackerel/smackerel/cmd/core	0.901s
+ok  	github.com/smackerel/smackerel/internal/mcp	0.094s
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.021s
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.018s
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	0.019s
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.522s
+ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.014s
+go vet -tags integration ./tests/integration -> clean; go vet -tags e2e ./tests/e2e/mcp -> clean (compile checks before the remote runs)
+```
+
+### DoD 5 — TP-04-03 integration, remote host (`./smackerel.sh remote-run test integration`)
+
+```
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=8480126cefc1495a9514467e7d46650caeb5a63a live=smackerel-home-lab
+=== RUN   TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03
+--- PASS: TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03 (0.01s)
+live stack unchanged and healthy
+int exit 1   (lane exit from the two baseline failures below)
+pass=2098 fail=2 skip=21   (main before this scope: pass=2097 fail=2 skip=21)
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (4.57s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+```
+The test seeds two `people` rows (with email, phone and notes set) and edges, then asserts: found/fields equal the seeded row; the person key set equals `PersonClosedFieldSet`; `@example.test`, `+1-555`, `PRIVATE-NOTE`, `content_raw`, `external_ref` absent from the wire; after an UPDATE of organization/interaction_count and a DELETE of one edge the output follows (organization "Moved Org", count 5, artifact_count 1); an unknown id is `found=false`; four calls yield exactly four `authorized` ledger rows; an ungranted client gets a response byte-identical to a never-existing name and two `unauthorized-toolset` rows.
+
+### DoD 6, 7, 8 — TP-04-04, TP-04-05 e2e-api, remote host (`./smackerel.sh remote-run test e2e`)
+
+```
+remote-run: args=test e2e   snapshot=8480126cefc1495a9514467e7d46650caeb5a63a
+=== RUN   TestE2E_MCP_PersonContextFullSession_TP_04_04
+--- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.01s)
+=== RUN   TestE2E_MCP_PersonContextRegression_TP_04_05
+--- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.01s)
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.02s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)
+--- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.02s)
+--- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.03s)
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+live stack unchanged and healthy
+e2e counts: pass=511 fail=4 skip=33   (main before this scope: pass=509 fail=4 skip=33)
+```
+TP-04-04: initialize -> tools/list (`smackerel_active_topics,smackerel_daily_brief,smackerel_server_context,smackerel_person_context`, D5 row order) -> tools/call by id, by name, unknown id, and no-selector, with a byte scan of every response for `content_raw`, `external_ref`, email, phone and notes; three `authorized` ledger rows; `smackerel_mcp_projection_raw_content_blocked_total == 0`. TP-04-05: context-only credential never sees the tool; a `memory-read`+`corpus` credential does not see it either; an ungranted call is byte-identical to a nonexistent name with ledger `unauthorized-toolset,unauthorized-toolset`; the granted response key set equals the closed set; output follows a DB UPDATE (interaction_count 99); links match `smackerel://person/{id}`; ledger `authorized,authorized`.
+
+### Baseline comparison and the open broader-suite item
+
+```
+main e2e failures (before):   nested E2E runner FAIL, /digest 'never_run', TestSynthesisAPI_{LatestReportsAnExplicitState,RecoveryFollowsPersistedReadBack,QuietWindowReadsAsRunNotBroken,TerminalEventFailureCannotProduceDeliveryOrSuccess}
+this run e2e failures:        the same six (lane-level FAIL lines included)
+"FAIL: Services did not become healthy within 8s" appears in this run, main-e2e.log and base-e2e.log: it is the expected negative path of the
+  stopped-postgres test, immediately followed by "PASS: SCN-002-BUG-002-001 (stopped postgres rejected, exit=1)"
+this run integration failures: TestSelfHostedDoesNotHardcodeModels, TestSynthesisBackfill_RepublishesStuckPendingArtifacts (R-021, R-022; identical to main)
+```
+No new failure is attributable to SCOPE-04: the failing set is unchanged and two more tests pass than on main. "Broader E2E regression suite passes" stays `[ ]` in SCOPE-04 as in SCOPE-01..03, because `./smackerel.sh test e2e` still exits non-zero on the pre-existing failures.
+
+### Open items (route, not fixed here)
+
+- Broader E2E DoD item (above) stays open on the same pre-existing failures (R-021, R-022, BUG-004-004, BUG-031-009).
+- `scopes.md` Test Plan rows TP-04-04 and TP-04-05 are fused into one malformed table row (planning-owned, `bubbles.plan`); the tests were implemented against the DoD text and the separate TP-04-04 / TP-04-05 intents.
+- `state.json` scope list entries for SCOPE-02..04 still read "Not Started"; per-scope status reconciliation belongs to the owner of the state model (`bubbles.validate` / workflow), not this agent.
