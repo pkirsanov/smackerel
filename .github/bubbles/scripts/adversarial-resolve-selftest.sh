@@ -1996,7 +1996,8 @@ missing_yq_bin="$tmp/missing-yq-bin"
 missing_yq_parser_tmp="$tmp/missing-yq-parser-tmp"
 mkdir -p "$missing_yq_bin" "$missing_yq_parser_tmp"
 for required_command in bash awk cat mktemp rm tr; do
-  ln -s "$(command -v "$required_command")" \
+  # type -P: command -v names an exported shell function (mktemp) instead of its path.
+  ln -s "$(type -P "$required_command")" \
     "$missing_yq_bin/$required_command"
 done
 TEST_PATH="$missing_yq_bin"

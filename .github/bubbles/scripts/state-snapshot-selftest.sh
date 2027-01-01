@@ -962,6 +962,7 @@ jq -n \
     }],
     convergenceLoops: [
       {
+        hostSessionId: "snapshot-case13",
         specDir: $spec,
         agent: "bubbles.goal",
         iterationCount: 1,

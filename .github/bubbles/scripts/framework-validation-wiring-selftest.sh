@@ -108,6 +108,7 @@ mkdir -p "$FIXTURE/bubbles/scripts" "$FIXTURE/bubbles/registry" "$FIXTURE/bubble
 cp "$VALIDATOR" "$FIXTURE/bubbles/scripts/framework-validate.sh"
 cp "$SCRIPT_DIR/guard-lib.sh" "$FIXTURE/bubbles/scripts/guard-lib.sh"
 cp "$SCRIPT_DIR/validate-cache.sh" "$FIXTURE/bubbles/scripts/validate-cache.sh"
+cp "$SCRIPT_DIR/physical-tmp-lib.sh" "$FIXTURE/bubbles/scripts/physical-tmp-lib.sh"
 cp "$SCRIPT_DIR/validation-closure.sh" "$FIXTURE/bubbles/scripts/validation-closure.sh"
 cp "$GENERATOR" "$FIXTURE/bubbles/scripts/generate-validation-checks.sh"
 cp "$SCRIPT_DIR/execution-control-selftest.sh" "$FIXTURE/bubbles/scripts/execution-control-selftest.sh"

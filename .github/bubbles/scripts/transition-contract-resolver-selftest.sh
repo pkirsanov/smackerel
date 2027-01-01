@@ -694,7 +694,7 @@ assert_equal 2 "$planning_bindings" "exactly the two designed planning modes hav
 # the operational and docs terminals from "undeclared, and therefore refused" to
 # an explicit operational-completion-v1 binding, so they are now listed.
 adjacent_declared="$(printf '%s\n' "$adjacent_declared" | tr ',' '\n' | grep -v '^$' | LC_ALL=C sort | paste -sd ',' -)"
-assert_equal "adapter-readiness-to-packet:operational-completion-v1,audit-only:operational-completion-v1,dark-launch-shipped:operational-completion-v1,docs-only:operational-completion-v1,framework-health:framework-proposal-v1,incident-fastlane:operational-completion-v1,migration-shipped-pending-cutover:operational-completion-v1,propagate-audit:operational-completion-v1,propagate-backport:operational-completion-v1,propagate-forward:operational-completion-v1,release-train-cut:operational-completion-v1,release-train-promote:operational-completion-v1,release-train-retire:operational-completion-v1,release-train-rollback:operational-completion-v1,release-train-status-all:operational-completion-v1,upkeep-bcdr-drill:operational-completion-v1,upkeep-compliance-sweep:operational-completion-v1,upkeep-flag-cleanup:operational-completion-v1,upkeep-patch-cycle:operational-completion-v1,upkeep-restore-drill:operational-completion-v1,upkeep-secret-rotation:operational-completion-v1,validate-to-doc:operational-completion-v1" \
+assert_equal "adapter-readiness-to-packet:operational-completion-v1,audit-only:operational-completion-v1,dark-launch-shipped:operational-completion-v1,docs-only:operational-completion-v1,framework-health:framework-proposal-v1,incident-fastlane:operational-completion-v1,migration-shipped-pending-cutover:operational-completion-v1,propagate-audit:operational-completion-v1,propagate-backport:operational-completion-v1,propagate-forward:operational-completion-v1,release-train-assign-metadata:operational-completion-v1,release-train-cut:operational-completion-v1,release-train-promote:operational-completion-v1,release-train-retire:operational-completion-v1,release-train-rollback:operational-completion-v1,release-train-status-all:operational-completion-v1,upkeep-bcdr-drill:operational-completion-v1,upkeep-compliance-sweep:operational-completion-v1,upkeep-flag-cleanup:operational-completion-v1,upkeep-patch-cycle:operational-completion-v1,upkeep-restore-drill:operational-completion-v1,upkeep-secret-rotation:operational-completion-v1,validate-to-doc:operational-completion-v1" \
   "$adjacent_declared" \
   "every adjacent non-done audit contract is the declared framework proposal or operational completion profile"
 assert_equal 0 "$adjacent_unbound" "no adjacent non-done audit mode advertises a ceiling with no audit contract"
@@ -759,7 +759,7 @@ while IFS= read -r mode_name; do
 done < <(bash "$MODE_RESOLVER" --list-modes)
 assert_equal 27 "$delivery_matrix_count" "all 27 audit-bearing done modes resolve through explicit delivery contracts"
 assert_equal 0 "$adjacent_matrix_count" "no adjacent non-done audit mode is refused for want of a declared contract"
-assert_equal 22 "$adjacent_declared_matrix_count" "all 22 declared adjacent contracts resolve through the real resolver"
+assert_equal 23 "$adjacent_declared_matrix_count" "all 23 declared adjacent contracts resolve through the real resolver"
 
 printf '%s\n' '== transition contract resolver selftest summary =='
 printf 'passes=%s\nfailures=%s\nskips=%s\n' "$PASS_COUNT" "$FAIL_COUNT" "$SKIP_COUNT"

@@ -51,7 +51,7 @@ V2_CAPABILITIES='[{"dimension":"modelRequestCount","mode":"trusted-derived","pos
 v2_fail() { printf '{"code":"%s","message":"%s"}\n' "$1" "$2" >&2; exit "${3:-3}"; }
 v2_input() {
   [[ -n "${1:-}" && -f "$1" ]] || v2_fail "MBE-USAGE-INPUT" "v2 verb requires an input JSON file" 2
-  require_jq || exit 2
+  command -v jq >/dev/null 2>&1 || v2_fail "MBE-USAGE-INPUT" "jq is required" 2
 }
 
 v2_dispatch() {

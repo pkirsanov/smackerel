@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Capability: hybrid-evidence-research-runtime, measured-budget-session-epoch-runtime
 # Capability: observability-posture-and-slo-gates,
 # Capability: session-aware-runtime-coordination, supported-interop-apply
 # Capability: dod-gherkin-fidelity-threshold

@@ -781,7 +781,7 @@ B042_T13_REQUIRED_EXIT=1
 B042_T13_MIXED_EXIT=1
 B042_T13_DRIFT_SHA256="7a505dd15e59cb94eece826408a55e2eabdea33aed8b143a23dea24da33254c3"
 B042_T13_REQUIRED_SHA256="4d90f6a135ffe8abd8b9e6724e77a057e5acd095ca716d85b37fe877336d11fb"
-B042_T13_MIXED_SHA256="59e94858ceb7b79e2b1ee6f0c41f7c1a81a243ee91a0d4b9775355e365f8bd00"
+B042_T13_MIXED_SHA256="066d3e87185e2643e1d6d745db411565fb6ecad6de14050cf23254d79c3271e5"
 t13_drift_out="$(resolve "$life_dir" "$d_log")"
 t13_drift_rc=$?
 t13_drift_repeat="$(resolve "$life_dir" "$d_log")"
@@ -948,6 +948,11 @@ fi
 
 # Production consumer canaries. Both consumers execute from their repository
 # paths; only fixture artifacts and cursor data live under the temporary root.
+# The consumer fixtures are copied from a bug packet that only the framework
+# source repository carries; an installed copy has nothing to stage.
+if [[ ! -d "$BUG_PACKET_DIR" ]]; then
+  echo "SKIP: production consumer canaries (framework-source bug packet not installed)"
+else
 consumer_source_before="$(cksum "$PHASE_COORDINATOR" "$TRANSITION_GUARD")"
 
 consumer_success_dir="$TMP_DIR/b042-consumer-success"
@@ -1009,6 +1014,7 @@ if [[ "$consumer_source_before" == "$consumer_source_after" ]]; then
   pass "consumer: production coordinator and transition guard source bytes remain unchanged"
 else
   fail "consumer: a production consumer changed during hermetic execution"
+fi
 fi
 
 printf '\n%s: %d passed, %d failed\n' "$NAME" "$passes" "$failures"

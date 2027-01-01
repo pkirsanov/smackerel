@@ -15,6 +15,8 @@ if [[ -z "${BASH_VERSINFO:-}" ]] || ((${BASH_VERSINFO[0]:-0} < 4)); then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=bubbles/scripts/physical-tmp-lib.sh
+source "$SCRIPT_DIR/physical-tmp-lib.sh"
 source "$SCRIPT_DIR/guard-lib.sh"
 if [[ "$(basename "$(dirname "$SCRIPT_DIR")")" == "bubbles" && "$(basename "$(dirname "$(dirname "$SCRIPT_DIR")")")" == ".github" ]]; then
   REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"

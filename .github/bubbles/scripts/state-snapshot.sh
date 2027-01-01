@@ -567,6 +567,11 @@ if [[ -n "$CONTEXT_BOUNDARY_KIND" ]]; then
     TRANSACTION_ARGS+=(--context-boundary "$CONTEXT_BOUNDARY_KIND")
   fi
 fi
+if [[ "$MBE_POSTURE" != "off" ]]; then
+  TRANSACTION_ARGS+=(--mbe-posture "$MBE_POSTURE")
+  [[ -z "$MBE_STORE_ROOT" ]] || TRANSACTION_ARGS+=(--mbe-store-root "$MBE_STORE_ROOT")
+  [[ -z "$MBE_EPOCH_CONTEXT" ]] || TRANSACTION_ARGS+=(--mbe-epoch-context "$MBE_EPOCH_CONTEXT")
+fi
 [[ -z "$DECISION" ]] || TRANSACTION_ARGS+=(--decision "$DECISION")
 [[ -z "$DECISION_PRINCIPLE" ]] || TRANSACTION_ARGS+=(--decision-principle "$DECISION_PRINCIPLE")
 [[ -z "$DECISION_CHOSE" ]] || TRANSACTION_ARGS+=(--decision-chose "$DECISION_CHOSE")

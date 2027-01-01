@@ -44,6 +44,9 @@ trap 'exit 143' TERM
 # Force source mode so the self-only checks list rather than emit their
 # install-mode SKIP, keeping the listing deterministic.
 export BUBBLES_FRAMEWORK_VALIDATE_MODE=source
+# Tier selection is under test here; the changed-only default would filter the
+# listing and the fixture runs by the state of the working tree.
+export BUBBLES_VALIDATE_CHANGED_ONLY=false
 
 set +e
 core_list="$("$BASH_BIN" "$FV" --list-tier=core 2>&1)"
@@ -246,6 +249,18 @@ exit 0
 EOF
 chmod 700 "$fv_g128_shim/env"
 
+# Python selftests shell out to `bash`, which the shim above stubs, so they
+# cannot run here either. Stub them; the guard's own python3 calls pass through.
+fv_g128_real_python="$(command -v python3)"
+cat > "$fv_g128_shim/python3" <<EOF
+#!$fv_g128_real_bash
+for arg in "\$@"; do
+  [[ "\$arg" == *-selftest.py ]] && exit 0
+done
+exec "$fv_g128_real_python" "\$@"
+EOF
+chmod 700 "$fv_g128_shim/python3"
+
 run_fv_g128_case() {
   local case_name="$1"
   local session_id="$2"
@@ -253,9 +268,12 @@ run_fv_g128_case() {
   local log_file="$fv_g128_root/$case_name.log"
   local rc
   set +e
+  # The fixture copy takes its own lock under its own TMPDIR; a LOCK_HELD marker
+  # without the owned descriptor is refused.
+  unset BUBBLES_FRAMEWORK_VALIDATE_LOCK_HELD
   PATH="$fv_g128_shim:$PATH" \
     BUBBLES_FRAMEWORK_VALIDATE_MODE=downstream \
-    BUBBLES_FRAMEWORK_VALIDATE_LOCK_HELD=1 \
+    TMPDIR="$fv_g128_root" \
     BUBBLES_FRAMEWORK_VALIDATE_DEPTH=1 \
     BUBBLES_SESSION_ID="$session_id" \
     BUBBLES_SESSION_CONTROL_FILE="$fv_g128_control_file" \

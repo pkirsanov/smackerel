@@ -53,6 +53,13 @@ def policies(configured: dict[str, int]) -> list[dict[str, Any]]:
             for name in mbe.DIMENSIONS]
 
 
+def require_dash() -> str:
+    """The reference broker launches only /usr/bin/dash, which macOS lacks."""
+    if not Path("/usr/bin/dash").is_file():
+        raise unittest.SkipTest("reference broker needs /usr/bin/dash (Linux)")
+    return "/usr/bin/dash"
+
+
 class RuntimeCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory(prefix="mbe-v2-")
@@ -70,7 +77,7 @@ class RuntimeCase(unittest.TestCase):
 
     def private_dash(self, name: str) -> Path:
         executable = Path(self.temp.name) / name
-        shutil.copyfile("/usr/bin/dash", executable)
+        shutil.copyfile(require_dash(), executable)
         executable.chmod(0o700)
         return executable
 
@@ -623,7 +630,7 @@ class TypedGraphTests(RuntimeCase):
 
     def test_reference_broker_never_rereads_replaced_action_path(self) -> None:
         executable = Path(self.temp.name) / "action-snapshot-dash"
-        shutil.copyfile("/usr/bin/dash", executable)
+        shutil.copyfile(require_dash(), executable)
         executable.chmod(0o500)
         snapshot_ready = Path(self.temp.name) / "action-snapshot-ready"
         snapshot_release = Path(self.temp.name) / "action-snapshot-release"
@@ -673,7 +680,7 @@ class TypedGraphTests(RuntimeCase):
 
     def test_reference_broker_refuses_executable_symlink_before_consumption(self) -> None:
         executable = Path(self.temp.name) / "symlink-dash"
-        executable.symlink_to("/usr/bin/dash")
+        executable.symlink_to(require_dash())
         denied = self.run_broker_refusal([str(executable), "-c", "exit 0"], "nonce:symlink")
         self.assertEqual(denied.returncode, 4)
         self.assertIn("symbolic", denied.stderr)
@@ -682,7 +689,7 @@ class TypedGraphTests(RuntimeCase):
         target_dir = Path(self.temp.name) / "target-dir"
         target_dir.mkdir()
         executable = target_dir / "dash"
-        shutil.copyfile("/usr/bin/dash", executable)
+        shutil.copyfile(require_dash(), executable)
         executable.chmod(0o700)
         linked_dir = Path(self.temp.name) / "linked-dir"
         linked_dir.symlink_to(target_dir, target_is_directory=True)
@@ -692,13 +699,14 @@ class TypedGraphTests(RuntimeCase):
 
     def test_reference_broker_refuses_group_writable_executable_before_consumption(self) -> None:
         executable = Path(self.temp.name) / "group-writable-dash"
-        shutil.copyfile("/usr/bin/dash", executable)
+        shutil.copyfile(require_dash(), executable)
         executable.chmod(0o720)
         denied = self.run_broker_refusal([str(executable), "-c", "exit 0"], "nonce:group-writable")
         self.assertEqual(denied.returncode, 4)
         self.assertIn("group/world writable and unsupported", denied.stderr)
 
     def test_reference_broker_refuses_shebang_executable_before_consumption(self) -> None:
+        require_dash()
         executable = Path(self.temp.name) / "child-script"
         executable.write_text("#!/usr/bin/dash\nexit 0\n", encoding="utf-8")
         executable.chmod(0o500)
@@ -708,7 +716,7 @@ class TypedGraphTests(RuntimeCase):
 
     def test_reference_broker_refuses_explicit_interpreter_script_before_consumption(self) -> None:
         interpreter = Path(self.temp.name) / "interpreter-dash"
-        shutil.copyfile("/usr/bin/dash", interpreter)
+        shutil.copyfile(require_dash(), interpreter)
         interpreter.chmod(0o500)
         script = Path(self.temp.name) / "explicit-script"
         script.write_text("exit 0\n", encoding="utf-8")
@@ -1181,7 +1189,8 @@ def emit_fixture(store_root: str, context_path: str, action_file: str | None,
             "contractType": "usage-receipt-verification", "schemaVersion": 2,
             "verificationId": "verification:fixture", "usageReceiptId": receipt["usageReceiptId"],
             "revision": 1, "supersedesVerificationId": None, "verdict": "valid",
-            "proofDigest": D[10], "verifiedAt": T[15],
+            "proofDigest": D[10], "authorityId": "authority:usage.selftest",
+            "trustRootId": "trust:usage.selftest", "verifiedAt": T[15],
         }
         fixture_case.runtime.usage_record(record=verification)
         partitions = [

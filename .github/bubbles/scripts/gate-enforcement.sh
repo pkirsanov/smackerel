@@ -360,7 +360,12 @@ for gid in gate_ids:
                 )
         elif kind == "behavioral":
             agent = v.split(":", 1)[1]
-            if AGENTS_DIR.is_dir() and not (AGENTS_DIR / f"{agent}.agent.md").is_file():
+            # A behavioral binding names either an agent or a shared module path.
+            if "/" in agent:
+                missing = AGENTS_DIR.is_dir() and not (AGENTS_DIR.parent / agent).is_file()
+            else:
+                missing = AGENTS_DIR.is_dir() and not (AGENTS_DIR / f"{agent}.agent.md").is_file()
+            if missing:
                 report_finding("agent-unresolved", f"{gid} declares {v} but that agent file does not exist")
         elif kind not in ("mode-required", "ci"):
             report_finding("vocabulary-invalid", f"{gid} declares '{v}' which is outside the constrained vocabulary")

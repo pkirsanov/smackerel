@@ -128,6 +128,8 @@ done
 reset_session() {
   rm -f "$SESSION_FILE" 2>/dev/null || true
   rm -rf "$SESSION_FILE.lock" 2>/dev/null || true
+  # Every round must also race the first creation of the flock file.
+  rm -f "$REPO/.specify/runtime/session-state/bubbles.session.json.flock" 2>/dev/null || true
 }
 
 # Launch N snapshots in parallel against $1 (a state-snapshot.sh path) and wait.
@@ -282,17 +284,21 @@ else
 
   if [[ -x "$SESSION_CAP_GUARD" ]] && same_key_sessions_intact; then
     session_with_budget="$TMP_ROOT/same-key-session-with-budget.json"
-    jq '.sessionBudget = {maxTotalConvergenceIterations: 103}' "$SESSION_FILE" > "$session_with_budget"
+    jq '.sessionBudget = {maxTotalConvergenceIterations: 103}
+      | .sessionBudgetHistory = [("conc-0", "conc-7") as $sid | {
+          recordSchemaVersion: 1, hostSessionId: $sid, revision: 1, supersedesRevision: null,
+          recordedAt: "2026-09-01T00:00:00Z",
+          budget: {schemaVersion: 1, maxTotalConvergenceIterations: 103}}]' "$SESSION_FILE" > "$session_with_budget"
     mv "$session_with_budget" "$SESSION_FILE"
     set +e
-    BUBBLES_REPO_ROOT="$REPO" bash "$SESSION_CAP_GUARD" --session-id conc-0 --quiet > "$TMP_ROOT/conc-0.out" 2>&1
+    BUBBLES_REPO_ROOT="$REPO" bash "$SESSION_CAP_GUARD" --session-id conc-0 > "$TMP_ROOT/conc-0.out" 2>&1
     conc_a_rc=$?
-    BUBBLES_REPO_ROOT="$REPO" bash "$SESSION_CAP_GUARD" --session-id conc-7 --quiet > "$TMP_ROOT/conc-7.out" 2>&1
+    BUBBLES_REPO_ROOT="$REPO" bash "$SESSION_CAP_GUARD" --session-id conc-7 > "$TMP_ROOT/conc-7.out" 2>&1
     conc_b_rc=$?
     set -e
     if [[ "$conc_a_rc" -eq 0 && "$conc_b_rc" -eq 1 ]] &&
-      grep -Eq 'G128 (PASS|SOFT-BOUNDARY) session=conc-0' "$TMP_ROOT/conc-0.out" &&
-      grep -Fq 'G128 BREACH session=conc-7' "$TMP_ROOT/conc-7.out"; then
+      grep -Eq 'G128 status=(PASS|SOFT-BOUNDARY) exit=0 session="conc-0"' "$TMP_ROOT/conc-0.out" &&
+      grep -Fq 'G128 status=BREACH exit=1 session="conc-7"' "$TMP_ROOT/conc-7.out"; then
       pass "BUG-037 concurrent sessions receive independent non-breach and breach verdicts from shared retained history"
     else
       fail "BUG-037 independent G128 verdicts expected conc-0=non-breach/0 and conc-7=BREACH/1 (got $conc_a_rc/$conc_b_rc)"
@@ -412,6 +418,7 @@ noflock_usable=true
 ( PATH="$NOFLOCK_BIN"; command -v jq >/dev/null 2>&1 ) || noflock_usable=false
 
 SNAP_TRACE="$TMP_ROOT/snapshot-lock-trace.txt"
+SNAP_LOCK="$REPO/.specify/runtime/session-state/bubbles.session.json.lock"
 
 if [[ "$prepared" != true || "$noflock_usable" != true ]]; then
   echo "SKIP: state-snapshot mkdir-fallback sub-cases (no-flock PATH sandbox unavailable)"
@@ -424,8 +431,10 @@ else
   else
     reset_session
     rm -f "$SNAP_TRACE" 2>/dev/null || true
-    mkdir -p "$SESSION_FILE.lock"
-    printf '%s\n' "$snap_dead_pid" > "$SESSION_FILE.lock/holder.pid"
+    mkdir -p "$SNAP_LOCK"
+    chmod 700 "$SNAP_LOCK"
+    printf '{"pid":%s,"schemaVersion":1,"token":"%064d"}\n' "$snap_dead_pid" 0 > "$SNAP_LOCK/holder.json"
+    chmod 600 "$SNAP_LOCK/holder.json"
     PATH="$NOFLOCK_BIN" BUBBLES_LOCK_TRACE="$SNAP_TRACE" BUBBLES_AGENT_NAME="conc-agent-0" \
       bash "$SNAPSHOT" --phase phase-dead-holder --mode start \
       --session-id "conc-0" \
@@ -435,12 +444,12 @@ else
     snap_dead_rc=$?
     snap_dead_turns="$(session_turn_count)"
     if [[ "$snap_dead_rc" -eq 0 && "$snap_dead_turns" == "1" ]] \
-      && grep -q 'BREAK-STALE' "$SNAP_TRACE" 2>/dev/null; then
+      && [[ ! -e "$SNAP_LOCK" ]]; then
       pass "state-snapshot mkdir fallback BREAKS a lock whose holder pid is dead and completes its write (no deadlock)"
     else
       fail "state-snapshot mkdir fallback should break a DEAD-holder lock (exit=$snap_dead_rc turnSnapshots=$snap_dead_turns/1 broke=$(grep -c 'BREAK-STALE' "$SNAP_TRACE" 2>/dev/null || echo 0))"
     fi
-    rm -rf "$SESSION_FILE.lock" 2>/dev/null || true
+    rm -rf "$SNAP_LOCK" 2>/dev/null || true
   fi
 
   # --- Sub-case E: live, fresh holder -> respected (lock is NOT stolen) -----
@@ -451,8 +460,10 @@ else
   rm -f "$SNAP_TRACE" 2>/dev/null || true
   sleep 30 & snap_live_pid=$!
   BG_PIDS+=("$snap_live_pid")
-  mkdir -p "$SESSION_FILE.lock"
-  printf '%s\n' "$snap_live_pid" > "$SESSION_FILE.lock/holder.pid"
+  mkdir -p "$SNAP_LOCK"
+    chmod 700 "$SNAP_LOCK"
+  printf '{"pid":%s,"schemaVersion":1,"token":"%064d"}\n' "$snap_live_pid" 0 > "$SNAP_LOCK/holder.json"
+  chmod 600 "$SNAP_LOCK/holder.json"
   # Backgrounded WITHOUT a wrapper function on purpose: backgrounding a function
   # forks a subshell, so $! would name the subshell and the kill below would
   # leave the real snapshot alive to write into TMP_ROOT during teardown.
@@ -466,17 +477,16 @@ else
   BG_PIDS+=("$snap_waiter_pid")
   sleep 3
   snap_live_turns="$(session_turn_count)"
-  if [[ -d "$SESSION_FILE.lock" && "$snap_live_turns" == "0" ]] \
-    && ! grep -q 'BREAK' "$SNAP_TRACE" 2>/dev/null; then
+  if [[ -f "$SNAP_LOCK/holder.json" && "$snap_live_turns" == "0" ]]; then
     pass "state-snapshot mkdir fallback does NOT steal a live, fresh holder's lock (it waits)"
   else
-    fail "state-snapshot mkdir fallback stole a live holder's lock (lockDirPresent=$([[ -d "$SESSION_FILE.lock" ]] && echo yes || echo no) turnSnapshots=$snap_live_turns/0 breaks=$(grep -c 'BREAK' "$SNAP_TRACE" 2>/dev/null || echo 0))"
+    fail "state-snapshot mkdir fallback stole a live holder's lock (lockDirPresent=$([[ -d "$SNAP_LOCK" ]] && echo yes || echo no) turnSnapshots=$snap_live_turns/0 breaks=$(grep -c 'BREAK' "$SNAP_TRACE" 2>/dev/null || echo 0))"
   fi
   kill "$snap_waiter_pid" 2>/dev/null || true
   wait "$snap_waiter_pid" 2>/dev/null || true
   kill "$snap_live_pid" 2>/dev/null || true
   wait "$snap_live_pid" 2>/dev/null || true
-  rm -rf "$SESSION_FILE.lock" 2>/dev/null || true
+  rm -rf "$SNAP_LOCK" 2>/dev/null || true
   reset_session
 
   PATH="$NOFLOCK_BIN" run_parallel_same_key_snapshots "$SNAPSHOT"

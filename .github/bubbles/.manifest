@@ -238,6 +238,8 @@ bubbles/scripts/imp041-evaluation-corpus.sh
 bubbles/scripts/implementation-reality-scan-selftest.sh
 bubbles/scripts/implementation-reality-scan.sh
 bubbles/scripts/install-bubbles-hooks.sh
+bubbles/scripts/install-codex-prompt-selftest.sh
+bubbles/scripts/install-codex-prompt.sh
 bubbles/scripts/install-provenance-selftest.sh
 bubbles/scripts/instruction-budget-lint-selftest.sh
 bubbles/scripts/instruction-budget-lint.sh
@@ -326,6 +328,7 @@ bubbles/scripts/phase-name-enum-lint-selftest.sh
 bubbles/scripts/phase-name-enum-lint.sh
 bubbles/scripts/phase-relevance-resolve-selftest.sh
 bubbles/scripts/phase-relevance-resolve.sh
+bubbles/scripts/physical-tmp-lib.sh
 bubbles/scripts/pii-scan.sh
 bubbles/scripts/plan-dependency-depth-guard-selftest.sh
 bubbles/scripts/plan-dependency-depth-guard.sh
@@ -665,6 +668,7 @@ bubbles/mcp/tools/search_code.json
 bubbles/mcp/tools/search_experience.json
 bubbles/mcp/tools/validate_dod.json
 bubbles/mcp/tools/verify_status_transition.json
+bubbles/codex-prompts/bubbles-goal.md
 bubbles/cheatsheet/README.md
 bubbles/cheatsheet/aliases.json
 bubbles/cheatsheet/modes.json

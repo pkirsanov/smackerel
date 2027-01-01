@@ -225,7 +225,7 @@ if [[ -x "$SCRIPT_DIR/test-inventory-resolve.sh" ]]; then
             (cd "$REPO_ROOT" && bubbles_run_with_timeout "${inv_timeout:-120}" python3 -c '
 import hashlib, os, stat, sys
 
-root, relative, display_path, device, inode, mode, size, mtime_ns, expected_digest = sys.argv[1:]
+root, relative, display_path, device, inode, mode, size, mtime_ns, expected_digest, work_dir = sys.argv[1:]
 parts = relative.split("/")
 opened = []
 try:
@@ -267,6 +267,21 @@ try:
     os.lseek(descriptor, 0, os.SEEK_SET)
     os.set_inheritable(descriptor, True)
     stable_path = f"/dev/fd/{descriptor}"
+    if not sys.platform.startswith("linux"):
+        # macOS cannot exec a /dev/fd path. Run a private copy of exactly the
+        # bytes hashed above; WORK_DIR is removed by the caller cleanup trap.
+        stable_path = os.path.join(work_dir, "approved-inventory-adapter")
+        copy = os.open(stable_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o700)
+        copied = hashlib.sha256()
+        while True:
+            chunk = os.read(descriptor, 1024 * 1024)
+            if not chunk:
+                break
+            copied.update(chunk)
+            os.write(copy, chunk)
+        os.close(copy)
+        if copied.hexdigest() != expected_digest:
+            raise OSError("inventory executable content changed after approval")
     os.execve(stable_path, [display_path], os.environ.copy())
 except (OSError, ValueError) as exc:
     print(f"test inventory execution refused: {exc}", file=sys.stderr)
@@ -276,7 +291,7 @@ except (OSError, ValueError) as exc:
         except OSError:
             pass
     raise SystemExit(126)
-' "$REPO_ROOT" "$inv_relative" "$inv_cmd" "$inv_device" "$inv_inode" "$inv_mode" "$inv_size" "$inv_mtime_ns" "$inv_sha256" 2>/dev/null) >"$INVENTORY_FILE" || inv_rc=$?
+' "$REPO_ROOT" "$inv_relative" "$inv_cmd" "$inv_device" "$inv_inode" "$inv_mode" "$inv_size" "$inv_mtime_ns" "$inv_sha256" "$WORK_DIR" 2>/dev/null) >"$INVENTORY_FILE" || inv_rc=$?
       if [[ "$inv_rc" -eq 0 ]]; then
         CATEGORY_STATE="available"
         CATEGORY_REASON=""

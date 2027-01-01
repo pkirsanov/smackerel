@@ -177,6 +177,8 @@ class ContractTests(unittest.TestCase):
             for dependency in group["dependencies"]:
                 self.assertTrue((HERE.parent.parent / dependency).is_file(), dependency)
 
+    @unittest.skipUnless((HERE.parent.parent / "improvements" / "INDEX.md").is_file(),
+                         "lifecycle documents exist only in the framework source checkout")
     def test_archived_proposals_publish_durable_lifecycle_contract(self) -> None:
         root = HERE.parent.parent
         proposal_054 = root / "improvements" / "IMP-054-hybrid-evidence-research-runtime.md"

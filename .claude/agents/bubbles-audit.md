@@ -157,8 +157,11 @@ contract_digest="$(jq -r '.contractDigest' <<< "$transition_contract")"
 bash bubbles/scripts/state-transition-guard.sh "{FEATURE_DIR}" \
   --target-status "$target_status" \
   --expect-workflow-mode "$workflow_mode" \
-  --expect-contract-digest "$contract_digest"
+  --expect-contract-digest "$contract_digest" \
+  --stage pre-audit
 ```
+
+`--stage pre-audit` is required here: this run happens before the `audit` phase record and `certification.completedScopes` exist, so it waives exactly those two and nothing else (BUG-062). Omit it only when the packet already claims its terminal status; the guard refuses the flag there.
 
 | Check | Status |
 | --- | --- |

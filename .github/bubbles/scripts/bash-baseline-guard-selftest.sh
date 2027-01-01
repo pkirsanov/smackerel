@@ -269,6 +269,27 @@ repaired_close = b')'
 heading = b'echo "--- Check 16: Implementation Reality Scan (Gate G028) ---"'
 sentinel = b"printf '%s\\n' 'BUG043_SENTINEL_AFTER_FORMER_LINE_4016'\n"
 
+# BUG-048: the guard now wraps this heredoc in a function. Fold that wrapper back
+# into the direct command-substitution form so the parser-divergence fixtures are
+# still derived from the production heredoc bytes.
+wrapper_open = b'_check7c_claim_backing_analysis() {'
+wrapper_python = b'  python3 - "$1" <<\'PY\''
+wrapper_call = b'claim_backing_analysis="$(_check7c_claim_backing_analysis "$state_file")"'
+wrapper_unset = b'unset -f _check7c_claim_backing_analysis'
+starts = [i for i, line in enumerate(lines) if payload(line) == wrapper_open]
+if len(starts) == 1:
+    start = starts[0]
+    terminator = next((i for i in range(start + 2, len(lines)) if payload(lines[i]) == b"PY"), None)
+    if (terminator is not None
+            and payload(lines[start + 1]) == wrapper_python
+            and [payload(line) for line in lines[terminator + 1:terminator + 4]]
+            == [b"}", wrapper_call, wrapper_unset]):
+        lines[start:terminator + 4] = (
+            [with_eol(lines[start], repaired_open)]
+            + lines[start + 2:terminator + 1]
+            + [with_eol(lines[terminator + 1], repaired_close)]
+        )
+
 opening_indices = [
     index
     for index, line in enumerate(lines)

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Capability: hybrid-evidence-research-runtime, measured-budget-session-epoch-runtime
 # Focused CLI/default-off/risk integration coverage for IMP-054 and IMP-055.
 
 set -uo pipefail

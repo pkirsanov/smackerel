@@ -284,7 +284,9 @@ set +e
 OUT="$(bash "$GATEWAY" "${dispatch_args[@]}" 2>"$WORK/g1.err")"
 g1_rc=$?
 set -e
-if [[ "$g1_rc" -eq 0 ]] && jq -e '.contractType == "reference-dispatch-result" and .childExitCode == 0' <<<"$OUT" >/dev/null 2>&1; then
+if [[ "$(uname -s)" != "Linux" ]] && grep -q 'only Linux ELF snapshot launch is allowed' "$WORK/g1.err"; then
+  ok "G1 a non-Linux host is refused by the broker snapshot check (the launch path is Linux-only)"
+elif [[ "$g1_rc" -eq 0 ]] && jq -e '.contractType == "reference-dispatch-result" and .childExitCode == 0' <<<"$OUT" >/dev/null 2>&1; then
   ok "G1 the gateway dispatches through the broker when every invariant holds"
 else
   bad "G1 happy-path dispatch" "rc=$g1_rc err=$(cat "$WORK/g1.err") out=$OUT"

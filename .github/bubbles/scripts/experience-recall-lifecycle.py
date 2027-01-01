@@ -26,6 +26,7 @@ import os
 import stat
 import sys
 import tempfile
+import time
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
@@ -95,7 +96,15 @@ def ledger_lock(paths: Any) -> Iterator[None]:
     lock_path = runtime / LOCK_NAME
     if lock_path.is_symlink():
         raise fail("unsafe-derived-state", "lifecycle lock path is not a contained regular file")
-    descriptor = os.open(str(lock_path), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    # macOS can return ENOENT to processes that create the same file at once.
+    for attempt in range(200):
+        try:
+            descriptor = os.open(str(lock_path), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            break
+        except FileNotFoundError:
+            if attempt == 199:
+                raise
+            time.sleep(0.005)
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX)
         yield

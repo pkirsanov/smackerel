@@ -13,6 +13,7 @@ import re
 import secrets
 import stat
 import sys
+import time
 import tempfile
 from collections import OrderedDict
 from datetime import date
@@ -228,10 +229,17 @@ def open_lock_file(advisory_path):
         flags = os.O_RDWR | os.O_CREAT
         flags |= getattr(os, "O_NOFOLLOW", 0)
         flags |= getattr(os, "O_CLOEXEC", 0)
-        try:
-            descriptor = os.open(advisory_path.name, flags, 0o600, dir_fd=directory_descriptor)
-        except OSError as error:
-            refuse(f"cannot open advisory lock: {error}")
+        # macOS can return ENOENT to processes that create the same file at once.
+        for attempt in range(200):
+            try:
+                descriptor = os.open(advisory_path.name, flags, 0o600, dir_fd=directory_descriptor)
+                break
+            except FileNotFoundError as error:
+                if attempt == 199:
+                    refuse(f"cannot open advisory lock: {error}")
+                time.sleep(0.005)
+            except OSError as error:
+                refuse(f"cannot open advisory lock: {error}")
     finally:
         os.close(directory_descriptor)
 

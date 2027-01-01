@@ -674,6 +674,20 @@ def acquire_flock(fd: int, timeout_seconds: float) -> None:
             fail(EXIT_OPERATIONAL, "flock-failed")
 
 
+def open_creating(path: str, flags: int, mode: int, dir_fd: int | None = None) -> int:
+    """os.open with O_CREAT, retrying the macOS concurrent-creation ENOENT.
+
+    Darwin can return ENOENT to all but one of several processes that create the
+    same file at once. The retry is bounded, so a really missing parent still fails.
+    """
+    for _ in range(200):
+        try:
+            return os.open(path, flags, mode, dir_fd=dir_fd)
+        except FileNotFoundError:
+            time.sleep(0.005)
+    return os.open(path, flags, mode, dir_fd=dir_fd)
+
+
 def flock_run(args: argparse.Namespace) -> int:
     timeout_seconds = validate_timeout(args.timeout_seconds)
     parts = validate_relative_path(args.relative_lock, "relative-lock")
@@ -690,7 +704,7 @@ def flock_run(args: argparse.Namespace) -> int:
                 if existing_identity.links != 1:
                     fail(EXIT_UNSAFE, "lock-link-count")
             try:
-                fd = os.open(
+                fd = open_creating(
                     parent.name,
                     os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW,
                     0o600,

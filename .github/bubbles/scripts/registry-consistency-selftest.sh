@@ -79,7 +79,7 @@ EXCEPTION_RE = re.compile(
 )
 
 unknown = set()  # set of (file, lineno, token, context)
-gate_re = re.compile(r"G(\d{3})")
+gate_re = re.compile(r"(?<![A-Za-z])G(\d{3})")  # not the "G049" inside BUG049
 
 for f in surfaces:
     try:

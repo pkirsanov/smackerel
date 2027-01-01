@@ -206,6 +206,8 @@ top-level runner assertions. It MUST then run the transition guard with the
 fresh target, mode, and digest assertions. A caller-selected or inferred audit
 profile is forbidden; the resolver output is the only profile source.
 
+While the terminal status is unwritten, pass the guard the stage it is being run in (BUG-062): `--stage pre-audit` when `audit` is still pending, `--stage pre-certification` after a recorded audit and before the terminal write. The first waives the missing `audit` phase record and the empty `certification.completedScopes`; the second waives only the latter. After writing certification, run the guard again with no `--stage`: only that unstaged run verifies the terminal state, and it must exit 0 or the write is reverted.
+
 When the fresh `phaseOrder` still contains `audit` and no current matching audit
 attempt exists, this is pre-audit validation. Validate may report the planning
 checks and record its own phase claim, but MUST NOT write top-level `status`,

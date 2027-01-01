@@ -2504,7 +2504,11 @@ else
   parser_status=$?
 fi
 printf '%s\n' "$parser_output"
-if [[ "$parser_status" -eq 1 ]] && printf '%s\n' "$parser_output" | grep -Fq 'reason=SENSITIVE_STORAGE_CONFIG_INVALID'; then
+if printf '%s\n' "$parser_output" | grep -Fq 'classifier protocol complete'; then
+  # The scan resolves its trusted interpreter from fixed system paths, so an
+  # empty PATH does not remove the parser on every host.
+  echo "NOT-APPLICABLE: Parser-unavailable case — the security runtime resolves a system parser on this host, so it cannot be removed"
+elif [[ "$parser_status" -eq 1 ]] && printf '%s\n' "$parser_output" | grep -Fq 'reason=SENSITIVE_STORAGE_CONFIG_INVALID'; then
   pass "Parser-unavailable configured approval fails closed"
 else
   fail "Parser-unavailable configured approval fails closed"

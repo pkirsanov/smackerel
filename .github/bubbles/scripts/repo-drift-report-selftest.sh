@@ -253,13 +253,17 @@ repo="$(stage_repo s5-framework-validate)"
 mkdir -p "$repo/bubbles/scripts" "$repo/agents"
 cp "$FRAMEWORK_VALIDATE" "$repo/bubbles/scripts/framework-validate.sh"
 cp "$REPORT" "$repo/bubbles/scripts/repo-drift-report.sh"
+# The live G128 row needs a caller-held session binding and a real cap guard.
+# It is not what S5 tests, so drop it from the fixture copy.
+sed -i.bak '/^run_check "Session cap guard (live, G128)"/d' "$repo/bubbles/scripts/framework-validate.sh"
+rm -f "$repo/bubbles/scripts/framework-validate.sh.bak"
 # Libraries that framework-validate SOURCES (not executes) must be the real
 # files, never stubs. `source` runs in framework-validate's own shell, so a stub
 # ending in `exit 0` terminates the whole validation run — and because it exits
 # 0, the run looks like a silent PASS that validated nothing. (In a sourced
 # file `$0` is the PARENT script, which is why the stub's own marker printed
 # framework-validate.sh's path and made this look like self-stubbing.)
-for _lib in guard-lib.sh validate-cache.sh; do
+for _lib in guard-lib.sh validate-cache.sh physical-tmp-lib.sh; do
   [[ -f "$SCRIPT_DIR/$_lib" ]] && cp "$SCRIPT_DIR/$_lib" "$repo/bubbles/scripts/$_lib"
 done
 chmod +x "$repo/bubbles/scripts/framework-validate.sh" "$repo/bubbles/scripts/repo-drift-report.sh"
@@ -267,7 +271,7 @@ while IFS= read -r script_name; do
   [[ -n "$script_name" ]] || continue
   case "$script_name" in
     framework-validate.sh|repo-drift-report.sh) continue ;;
-    guard-lib.sh|validate-cache.sh) continue ;;
+    guard-lib.sh|validate-cache.sh|physical-tmp-lib.sh) continue ;;
   esac
   cat > "$repo/bubbles/scripts/$script_name" <<'EOF'
 #!/usr/bin/env bash
@@ -278,8 +282,20 @@ EOF
 done < <(grep -Eo '\$SCRIPT_DIR/[A-Za-z0-9._-]+[.]sh' "$FRAMEWORK_VALIDATE" | sed 's|\$SCRIPT_DIR/||' | sort -u)
 write_state "$repo" "specs/100-orphan-packet" "specs_hardened" '"2026-04-01T00:00:00Z"' "false" ""
 commit_all "$repo" "2026-04-01T00:00:00Z" "framework validate fixture"
+# Python selftests are not staged either; stub them like the shell ones.
+python_shim="$WORKSPACE/s5-shim"
+mkdir -p "$python_shim"
+real_python="$(command -v python3)"
+cat > "$python_shim/python3" <<EOF
+#!/usr/bin/env bash
+for arg in "\$@"; do
+  [[ "\$arg" == *-selftest.py ]] && exit 0
+done
+exec "$real_python" "\$@"
+EOF
+chmod +x "$python_shim/python3"
 set +e
-bash "$repo/bubbles/scripts/framework-validate.sh" > "$WORKSPACE/framework-stdout.last" 2> "$WORKSPACE/framework-stderr.last"
+PATH="$python_shim:$PATH" bash "$repo/bubbles/scripts/framework-validate.sh" > "$WORKSPACE/framework-stdout.last" 2> "$WORKSPACE/framework-stderr.last"
 framework_rc=$?
 set -e
 cp "$WORKSPACE/framework-stdout.last" "$WORKSPACE/stdout.last"
