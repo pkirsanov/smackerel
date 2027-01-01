@@ -42,7 +42,37 @@
     "scope03Progress": "18/18 DoD checked with inline evidence (TP-03-03..10, SQL-predicate test closed by remote-run integration and e2e). Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
     "scope04Progress": "10/10 DoD checked with inline evidence. Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
     "scope06Progress": "0/11 DoD. BLOCKED on BUG-019-003 (artifacts.source_ref is never persisted); no hospitality tool is registered or served, and docs/API.md records hospitality-read as specified, not delivered. Unchanged.",
-    "scope07Progress": "23/24 DoD checked 2027-01-01 with inline evidence: docs (smackerel.md 17.1/17.2/21/22, API.md, Architecture.md, INVESTOR_OVERVIEW.md, Product-Principles.md, Development.md row), release packet delivery-state subsection, config/feature-flags.{next,mvp}.yaml mcpKnowledgeServer (true/false), release-trains.yaml targeting comment, TP-07-01..06 (unit internal/config + cmd/core + internal/docs, integration TP-07-04, live e2e TP-07-05/06), Build Quality Gate. OPEN: the docs/Operations.md OF-1..OF-5 runbook item, because no MCP client registry or operator issuance/grant surface exists (auth enroll|rotate pass no Audience); recorded as an Uncertainty Declaration in scopes.md, not ticked. Also open and routed: no mechanism projects the flag bundles into SST mcp.knowledge_server."
+    "scope07Progress": "23/24 DoD checked 2027-01-01 with inline evidence: docs (smackerel.md 17.1/17.2/21/22, API.md, Architecture.md, INVESTOR_OVERVIEW.md, Product-Principles.md, Development.md row), release packet delivery-state subsection, config/feature-flags.{next,mvp}.yaml mcpKnowledgeServer (true/false), release-trains.yaml targeting comment, TP-07-01..06 (unit internal/config + cmd/core + internal/docs, integration TP-07-04, live e2e TP-07-05/06), Build Quality Gate. OPEN: the docs/Operations.md OF-1..OF-5 runbook item, because no MCP client registry or operator issuance/grant surface exists (auth enroll|rotate pass no Audience); recorded as an Uncertainty Declaration in scopes.md, not ticked. Also open and routed: no mechanism projects the flag bundles into SST mcp.knowledge_server.",
+    "scope09Progress": {
+      "status": "implemented-evidence-recorded",
+      "commit": "56526583",
+      "dodTicked": "8/8",
+      "notes": "no production change; TP-09-01..03 executed; e2e exit 0"
+    },
+    "scope08Progress": {
+      "status": "implemented-partially-open",
+      "commits": [
+        "ff8b25df",
+        "b2954671"
+      ],
+      "dodTicked": "19/22",
+      "open": [
+        "./smackerel.sh mcp passthrough not executed (bash -n only)",
+        "Shared Infrastructure canaries-unchanged precondition not literally met (fixtures moved to registry in the same change)",
+        "docs/Operations.md runbook commands not all executed live (corpus, source, list/show/effective, wrapper)"
+      ],
+      "proposals": [
+        "mcp.credential_ttl_hours=8760 is a PROPOSAL (design 10.3), not an owner-approved value"
+      ],
+      "lanes": {
+        "check": "exit 0",
+        "lint": "exit 0",
+        "format": "exit 0",
+        "unit": "exit 0",
+        "integration": "2 baseline failures only (R-021, R-022)",
+        "e2e": "exit 0"
+      }
+    }
   },
   "certification": {
     "status": "specs_hardened",

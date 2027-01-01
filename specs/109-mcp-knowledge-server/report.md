@@ -1363,3 +1363,654 @@ remote-run: args=format --check
 78 files already formatted
 == remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
 ```
+
+## Spec 109 Scope 09 and Scope 08 execution evidence (bubbles.implement)
+
+**Phase:** implement. **Claim Source:** executed unless a block says otherwise. Commits: Scope 09 `56526583`, Scope 08 `ff8b25df`, TP-08-09 transport tightening `b2954671`. Unit/check/lint/format: `./smackerel.sh remote-run` (the Air has no docker). Integration and e2e: `./smackerel.sh remote-run test integration|test e2e` only, against the committed tree; the live stack was reported unchanged and healthy after every run. Nothing was cleaned, downed or deployed on the shared host.
+
+### Scope 08 DoD: MCP client registry exists
+```text
+# migration 069
+23:CREATE TABLE IF NOT EXISTS mcp_clients (
+39:    CONSTRAINT mcp_clients_state_closed    CHECK (state IN ('registered', 'credentialed', 'revoked')),
+51:CREATE TABLE IF NOT EXISTS mcp_client_grants (
+73:CREATE TABLE IF NOT EXISTS mcp_client_sources (
+86:CREATE OR REPLACE FUNCTION reject_mcp_registry_delete()
+96:CREATE OR REPLACE FUNCTION reject_mcp_client_resurrection()
+110:CREATE TRIGGER mcp_clients_reject_delete
+115:CREATE TRIGGER mcp_client_grants_reject_delete
+120:CREATE TRIGGER mcp_client_sources_reject_delete
+125:CREATE TRIGGER mcp_clients_no_resurrection
+# remote-run test integration (committed tree b2954671)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=b295467127cf7ec6c7989260f9425f141da69ec0 live=smackerel-home-lab
+config-validate: /root/smackerel-dev/main-ops/config/generated/test.env.tmp.3700696 OK
+2027/01/01 17:20:46 INFO request method=POST path=/v1/photos/d05027cb-e02a-4add-a714-73ca9b05b1b6/reveal status=201 duration_ms=16 request_id=b49ef9e77dfc/GUuaYteBxJ-000069
+2027/01/01 17:20:46 INFO request method=POST path=/v1/web/login status=200 duration_ms=0 request_id=b49ef9e77dfc/GUuaYteBxJ-000694
+2027/01/01 17:20:46 INFO request method=POST path=/v1/web/login status=200 duration_ms=0 request_id=b49ef9e77dfc/GUuaYteBxJ-000696
+2027/01/01 17:20:46 INFO request method=POST path=/v1/web/login status=200 duration_ms=0 request_id=b49ef9e77dfc/GUuaYteBxJ-000697
+2027/01/01 17:20:46 INFO request method=POST path=/v1/web/login status=200 duration_ms=0 request_id=b49ef9e77dfc/GUuaYteBxJ-000691
+2027/01/01 17:20:46 INFO request method=POST path=/v1/web/login status=200 duration_ms=0 request_id=b49ef9e77dfc/GUuaYteBxJ-000693
+2027/01/01 17:20:46 INFO request method=GET path=/v1/photos/connectors status=200 duration_ms=1 request_id=b49ef9e77dfc/GUuaYteBxJ-000690
+2027/01/01 17:20:46 INFO request method=GET path=/v1/photos/connectors status=200 duration_ms=1 request_id=b49ef9e77dfc/GUuaYteBxJ-000698
+2027/01/01 17:20:46 INFO request method=GET path=/v1/photos/connectors status=200 duration_ms=1 request_id=b49ef9e77dfc/GUuaYteBxJ-000699
+2027/01/01 17:20:46 INFO request method=GET path=/v1/photos/connectors status=200 duration_ms=3 request_id=b49ef9e77dfc/GUuaYteBxJ-000695
+2027/01/01 17:20:46 INFO request method=GET path=/v1/photos/connectors status=200 duration_ms=4 request_id=b49ef9e77dfc/GUuaYteBxJ-000692
+2027/01/01 17:20:46 INFO request method=GET path=/v1/photos/connectors status=200 duration_ms=1 request_id=b49ef9e77dfc/GUuaYteBxJ-001069
+2027/01/01 17:20:46 WARN telegram message refused — production chat has no TELEGRAM_USER_MAPPING entry chat_id=900069 environment=production
+```
+
+### Scope 08 DoD: Authorizer resolves grants
+```text
+# go test -v authz/transport registry gate
+--- PASS: TestLifecycle_OnlyForwardTransitionsAreAdmitted_TP_08_01 (0.00s)
+--- PASS: TestDerive_DisplayStatesFromStoredStateAndRows_TP_08_01 (0.00s)
+--- PASS: TestValidateGrant_ClosedVocabulary_TP_08_01 (0.00s)
+--- PASS: TestRegister_RejectsBadInputBeforeAnyWrite_TP_08_01 (0.00s)
+--- PASS: TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02 (0.00s)
+--- PASS: TestIssue_ShowOnce_TokenNeverElsewhere_TP_08_10 (0.00s)
+--- PASS: TestGrantAdd_ConfirmationExitCodes_TP_08_05 (0.00s)
+--- PASS: TestBuildEffective_InertGrantsAndFixes_TP_08_04 (0.00s)
+--- PASS: TestGate1b_NotActiveIsIndistinguishableFromBadToken_TP_08_09 (0.00s)
+--- PASS: TestGate1b_RegistryFailureIsUnavailableNotUnauthorized_TP_08_09 (0.00s)
+--- PASS: TestScopeClaimsAreNeverGrants_TP_08_03 (0.00s)
+--- PASS: TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04 (0.00s)
+--- PASS: TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04 (0.00s)
+--- PASS: TestInitialize_WritesOneAuthorizedRow_TP_08_06 (0.00s)
+--- PASS: TestRevokedClientIsRejectedOnNextRequest_TP_08_03 (0.00s)
+--- PASS: TestGrantRevocationIsPerRequestAndPartial_TP_08_04 (0.00s)
+# remote-run test integration (committed tree b2954671)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=b295467127cf7ec6c7989260f9425f141da69ec0 live=smackerel-home-lab
+=== RUN   TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09
+--- PASS: TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09 (0.01s)
+```
+
+### Scope 08 DoD: Operator command mints an MCP-audience credential
+```text
+# go test -v opcli / cmd/core (local go)
+=== RUN   TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02
+--- PASS: TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02 (0.00s)
+=== RUN   TestIssue_ShowOnce_TokenNeverElsewhere_TP_08_10
+--- PASS: TestIssue_ShowOnce_TokenNeverElsewhere_TP_08_10 (0.00s)
+--- PASS: TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02 (0.00s)
+--- PASS: TestMCPOperatorSurface_NeverUsesFirstPartyPersistence_TP_08_02 (0.00s)
+--- PASS: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+--- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+# cmd_auth.go and internal/auth issuance untouched (git diff f387383e HEAD -- cmd/core/cmd_auth.go internal/auth/issue*.go)
+
+(empty = unchanged)
+# e2e OF-1
+=== RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+```
+
+### Scope 08 DoD: SST key `mcp.credential_ttl_hours` exists
+```text
+# config/smackerel.yaml + config.sh
+config/smackerel.yaml:1200:  credential_ttl_hours: 8760
+scripts/commands/config.sh:1983:SMACKEREL_MCP_CREDENTIAL_TTL_HOURS="$(required_value mcp.credential_ttl_hours)"
+scripts/commands/config.sh:2931:SMACKEREL_MCP_CREDENTIAL_TTL_HOURS=${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?mcp.credential_ttl_hours resolved empty — spec 109 forbids a default MCP credential lifetime}
+# go test -v -run MCPSST ./internal/config
+=== RUN   TestMCPSST_LiveFiles
+--- PASS: TestMCPSST_LiveFiles (0.02s)
+=== RUN   TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/config	0.323s
+# cmd/core TTL refusal
+=== RUN   TestResolveMCPSettings_FailLoudNoDefault
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+# ./smackerel.sh config generate
+exit 0 (Generated .../config/generated/dev.env, nats.conf, prometheus.yml)
+```
+
+### Scope 08 DoD left open: `./smackerel.sh mcp` passthrough exist
+The engine behind the command (`internal/mcp/registry/opcli`, wrapped by `cmd/core/cmd_mcp.go`) is executed by unit, integration and e2e tests and its exit codes 0/1/2/3 are proven there. The `./smackerel.sh mcp` shell passthrough itself has only been syntax-checked (`bash -n smackerel.sh`); it needs docker and a running core container, which the Air does not have and `remote-run` does not allow (`mcp` is not on its allow-list). No run of the wrapper was observed, so the item stays open.
+
+### Scope 08 DoD: Operator grant/revoke surface covers toolsets
+```text
+# remote-run test integration (committed tree b2954671)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=b295467127cf7ec6c7989260f9425f141da69ec0 live=smackerel-home-lab
+=== RUN   TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05
+--- PASS: TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05 (0.01s)
+# opcli unit
+=== RUN   TestValidateGrant_ClosedVocabulary_TP_08_01
+--- PASS: TestValidateGrant_ClosedVocabulary_TP_08_01 (0.00s)
+=== RUN   TestGrantAdd_ConfirmationExitCodes_TP_08_05
+--- PASS: TestGrantAdd_ConfirmationExitCodes_TP_08_05 (0.00s)
+=== RUN   TestBuildEffective_InertGrantsAndFixes_TP_08_04
+--- PASS: TestBuildEffective_InertGrantsAndFixes_TP_08_04 (0.00s)
+=== RUN   TestScopeClaimsAreNeverGrants_TP_08_03
+--- PASS: TestScopeClaimsAreNeverGrants_TP_08_03 (0.00s)
+# e2e OF-2..OF-4
+=== RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+```
+
+### Scope 08 DoD: Operator effective-toolset view
+```text
+# go test -v authz/opcli (256-combination property + BuildEffective)
+=== RUN   TestBuildEffective_InertGrantsAndFixes_TP_08_04
+--- PASS: TestBuildEffective_InertGrantsAndFixes_TP_08_04 (0.00s)
+=== RUN   TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04
+--- PASS: TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04 (0.00s)
+=== RUN   TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04
+--- PASS: TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04 (0.00s)
+=== RUN   TestGrantRevocationIsPerRequestAndPartial_TP_08_04
+--- PASS: TestGrantRevocationIsPerRequestAndPartial_TP_08_04 (0.00s)
+# all authz/opcli pass
+ok  	github.com/smackerel/smackerel/internal/mcp/registry	0.386s
+ok  	github.com/smackerel/smackerel/internal/mcp/registry/opcli	0.380s
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	0.366s
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.360s
+ok  	github.com/smackerel/smackerel/internal/auth	0.381s
+ok  	github.com/smackerel/smackerel/internal/api	0.468s
+```
+
+### Scope 08 DoD: `transport.initialize` takes the credential
+```text
+# go test -v transport
+=== RUN   TestGraphGrantedReturnsServiceOutput
+--- PASS: TestGraphGrantedReturnsServiceOutput (0.00s)
+=== RUN   TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
+--- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches (0.00s)
+=== RUN   TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
+--- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter (0.00s)
+=== RUN   TestPersonContext_GrantedReturnsServiceOutput
+--- PASS: TestPersonContext_GrantedReturnsServiceOutput (0.00s)
+=== RUN   TestInitialize_WritesOneAuthorizedRow_TP_08_06
+--- PASS: TestInitialize_WritesOneAuthorizedRow_TP_08_06 (0.00s)
+=== RUN   TestGrantRevocationIsPerRequestAndPartial_TP_08_04
+--- PASS: TestGrantRevocationIsPerRequestAndPartial_TP_08_04 (0.00s)
+=== RUN   TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09
+--- PASS: TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09 (0.00s)
+# e2e: the initialize row is the extra authorized row that authorizedToolRows excludes
+=== RUN   TestE2E_MCP_GraphReadFullSession_TP_05_04
+--- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
+=== RUN   TestE2E_MCP_PersonContextFullSession_TP_04_04
+--- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
+```
+
+### Scope 08 DoD: `auth.FirstPartyAudienceAllowed` is applied
+```text
+# RED (router.go/web_login.go change stashed): go test -run TP_08_08 ./internal/api
+=== RUN   TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08
+    first_party_audience_test.go:51: mcp audience: status 200, want 401
+    first_party_audience_test.go:54: mcp audience: body "" differs from the generic bad-token body "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Valid authentication required\"}}\n"
+    first_party_audience_test.go:51: unknown future audience: status 200, want 401
+    first_party_audience_test.go:54: unknown future audience: body "" differs from the generic bad-token body "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Valid authentication required\"}}\n"
+    first_party_audience_test.go:58: a non-first-party audience reached the handler 2 time(s)
+--- FAIL: TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08 (0.00s)
+=== RUN   TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08
+    first_party_audience_test.go:81: mcp audience at web login: 200 {"user_id":"mcp-client","expires_at":"2027-01-01T16:17:16Z"}
+        , want the existing 401 invalid_token
+# GREEN
+=== RUN   TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08
+--- PASS: TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08 (0.00s)
+=== RUN   TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08
+--- PASS: TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08 (0.00s)
+=== RUN   TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08
+--- PASS: TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08 (0.00s)
+```
+
+### Scope 08 DoD: `TP-08-01` through `TP-08-05` pass
+```text
+# unit (local go -v)
+=== RUN   TestLifecycle_OnlyForwardTransitionsAreAdmitted_TP_08_01
+--- PASS: TestLifecycle_OnlyForwardTransitionsAreAdmitted_TP_08_01 (0.00s)
+=== RUN   TestDerive_DisplayStatesFromStoredStateAndRows_TP_08_01
+--- PASS: TestDerive_DisplayStatesFromStoredStateAndRows_TP_08_01 (0.00s)
+=== RUN   TestValidateGrant_ClosedVocabulary_TP_08_01
+--- PASS: TestValidateGrant_ClosedVocabulary_TP_08_01 (0.00s)
+=== RUN   TestRegister_RejectsBadInputBeforeAnyWrite_TP_08_01
+--- PASS: TestRegister_RejectsBadInputBeforeAnyWrite_TP_08_01 (0.00s)
+=== RUN   TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02
+--- PASS: TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02 (0.00s)
+# remote-run test integration (committed tree b2954671)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=b295467127cf7ec6c7989260f9425f141da69ec0 live=smackerel-home-lab
+=== RUN   TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01
+--- PASS: TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01 (0.01s)
+=== RUN   TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09
+--- PASS: TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09 (0.01s)
+# remote-run test unit
+ok  	github.com/smackerel/smackerel/cmd/core	0.616s
+ok  	github.com/smackerel/smackerel/internal/api	4.803s
+ok  	github.com/smackerel/smackerel/internal/auth	3.039s
+ok  	github.com/smackerel/smackerel/internal/auth/revocation	(cached)
+ok  	github.com/smackerel/smackerel/internal/auth/webcreds	(cached)
+ok  	github.com/smackerel/smackerel/internal/auth/webinvite	(cached)
+ok  	github.com/smackerel/smackerel/internal/config	12.782s
+ok  	github.com/smackerel/smackerel/internal/mcp	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/audit	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/refusal	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/registry	(cached)
+EXIT=0
+```
+
+### Scope 08 DoD: `TP-08-06` e2e-api test passes
+```text
+# remote-run test e2e (committed tree)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
+=== RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+EXIT=0
+# test source: register, issue (show once), widen, narrow, confirm remote-inference, revoke client
+86:	// OF-1: register, then issue; the credential is printed once.
+110:	// OF-2: grant a toolset; the SAME connection-less credential sees more on its next request.
+119:	// OF-3: revoke it; the next request narrows back, no reconnect.
+127:	// OF-4: the remote-inference grant needs typed-back confirmation.
+139:	// OF-5: revoke the client; the credential is refused on its next request.
+# no hand-edited config, no hand-built token: the credential is the one the operator engine printed
+97:	m := e2eTokenRe.FindStringSubmatch(out)
+101:	tok := m[1]
+```
+
+### Scope 08 DoD: `TP-08-07` regression e2e-api test passes
+```text
+# remote-run test e2e (committed tree ff8b25df)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.03s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
+--- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
+--- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+--- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
+--- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+--- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
+--- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.03s)
+EXIT=0
+# the registry-backed Scope 01-05 e2e suite
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
+--- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
+--- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+--- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
+--- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+```
+
+### Scope 08 DoD: `TP-08-08` unit test passes
+```text
+# go test -v
+=== RUN   TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08
+--- PASS: TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08 (0.00s)
+=== RUN   TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08
+--- PASS: TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08 (0.00s)
+=== RUN   TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08
+--- PASS: TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08 (0.00s)
+# remote-run test unit
+ok  	github.com/smackerel/smackerel/internal/api	4.803s
+ok  	github.com/smackerel/smackerel/internal/auth	3.039s
+EXIT=0
+# RED proof
+=== RUN   TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08
+    first_party_audience_test.go:51: mcp audience: status 200, want 401
+    first_party_audience_test.go:54: mcp audience: body "" differs from the generic bad-token body "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Valid authentication required\"}}\n"
+    first_party_audience_test.go:51: unknown future audience: status 200, want 401
+    first_party_audience_test.go:54: unknown future audience: body "" differs from the generic bad-token body "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"Valid authentication required\"}}\n"
+    first_party_audience_test.go:58: a non-first-party audience reached the handler 2 time(s)
+```
+
+### Scope 08 DoD: `TP-08-09` integration test passes
+```text
+# remote-run test integration (committed tree b2954671)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=b295467127cf7ec6c7989260f9425f141da69ec0 live=smackerel-home-lab
+=== RUN   TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09
+--- PASS: TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09 (0.01s)
+# transport unit: 503 no challenge, byte-identical 401s
+--- PASS: TestGraphGrantedReturnsServiceOutput (0.00s)
+--- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches (0.00s)
+--- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter (0.00s)
+--- PASS: TestPersonContext_GrantedReturnsServiceOutput (0.00s)
+--- PASS: TestInitialize_WritesOneAuthorizedRow_TP_08_06 (0.00s)
+--- PASS: TestGrantRevocationIsPerRequestAndPartial_TP_08_04 (0.00s)
+=== RUN   TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09
+--- PASS: TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09 (0.00s)
+# test source
+10:	"bytes"
+52:func (s opStack) env(store opcli.Store) (opcli.Env, *bytes.Buffer, *bytes.Buffer) {
+53:	var out, errb bytes.Buffer
+157:// registry outage is a 503 with no challenge.
+187:		if authz.Challenge(e) != authz.Challenge(errGarbage) {
+188:			t.Errorf("%s challenge %q differs from a bad token's %q", n, authz.Challenge(e), authz.Challenge(errGarbage))
+197:	if errRevoked == nil || authz.Challenge(errRevoked) != authz.Challenge(errGarbage) {
+198:		t.Fatalf("revoked credential: err=%v challenge=%q, want the bad-token challenge %q", errRevoked, authz.Challenge(errRevoked), authz.Challenge(errGarbage))
+```
+
+### Scope 08 DoD: `TP-08-10` integration test passes
+```text
+# remote-run test integration (committed tree b2954671)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=b295467127cf7ec6c7989260f9425f141da69ec0 live=smackerel-home-lab
+=== RUN   TestMCPRegistry_ShowOnceAndNoSecretAtRest_TP_08_10
+--- PASS: TestMCPRegistry_ShowOnceAndNoSecretAtRest_TP_08_10 (0.01s)
+# test source: token absent from mcp_clients, mcp_audit_ledger, slog; second issue exit 1; no auth_users row
+335:	var logBuf bytes.Buffer
+337:	slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+345:	if rc := opcli.Run(context.Background(), env, []string{"client", "issue", id}); rc != opcli.ExitFailure {
+351:	if strings.Contains(logBuf.String(), tok) {
+354:	var leaked int
+355:	if err := s.pool.QueryRow(context.Background(), `SELECT count(*) FROM mcp_clients c WHERE c::text LIKE '%' || $1 || '%'`, tok).Scan(&leaked); err != nil {
+358:	if leaked != 0 {
+361:	if err := s.pool.QueryRow(context.Background(), `SELECT count(*) FROM mcp_audit_ledger l WHERE l::text LIKE '%' || $1 || '%'`, tok).Scan(&leaked); err != nil {
+364:	if leaked != 0 {
+368:	_ = s.pool.QueryRow(context.Background(), `SELECT count(*) FROM auth_users WHERE user_id = $1`, id).Scan(&users)
+```
+
+### Scope 08 DoD: Scenario-specific E2E regression tests for EVERY
+```text
+# remote-run test e2e (committed tree ff8b25df)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.03s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
+--- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
+--- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+--- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
+--- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+--- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
+--- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.03s)
+EXIT=0
+# TP-08-06 + TP-08-07
+=== RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+=== RUN   TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+```
+
+### Scope 08 DoD: Broader E2E regression suite passes
+```text
+# e2e suites
+ok  	github.com/smackerel/smackerel/tests/e2e	223.293s
+ok  	github.com/smackerel/smackerel/tests/e2e/admin	0.001s
+ok  	github.com/smackerel/smackerel/tests/e2e/agent	1.285s
+ok  	github.com/smackerel/smackerel/tests/e2e/assistant	10.184s
+ok  	github.com/smackerel/smackerel/tests/e2e/auth	0.090s
+ok  	github.com/smackerel/smackerel/tests/e2e/capture	0.002s
+ok  	github.com/smackerel/smackerel/tests/e2e/drive	10.642s
+ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.369s
+ok  	github.com/smackerel/smackerel/tests/e2e/legacy_retirement	0.089s
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.353s
+ok  	github.com/smackerel/smackerel/tests/e2e/microtools	0.010s
+ok  	github.com/smackerel/smackerel/tests/e2e/openknowledge	0.042s
+ok  	github.com/smackerel/smackerel/tests/e2e/policy	0.003s
+ok  	github.com/smackerel/smackerel/tests/e2e/transports	0.015s
+ok  	github.com/smackerel/smackerel/tests/e2e/wiki	0.023s
+ok  	github.com/smackerel/smackerel/tests/e2e	0.047s
+# exit
+EXIT=0
+# baseline: report.md recorded e2e exit 0 at the Scope 09-only tree (s09-e2e.log)
+EXIT=0
+```
+
+### Scope 08 DoD: Consumer Impact Sweep complete
+```text
+# stale claim-grant grep outside specs/ (only the retained step-up challenge string remains)
+./tests/e2e/mcp/mcp_registry_e2e_test.go:51:		case "mcp:data-corpus":
+./tests/e2e/mcp/mcp_registry_e2e_test.go:53:		case "mcp:locality-remote-inference":
+./tests/e2e/mcp/mcp_registry_e2e_test.go:59:		case "mcp:memory-read":
+./tests/e2e/mcp/mcp_memory_e2e_test.go:132:	tok := l.mint(t, client, l.audience, "mcp:memory-read", "mcp:data-corpus")
+./tests/e2e/mcp/mcp_memory_e2e_test.go:189:		{"local-inference", []string{"mcp:context", "mcp:memory-read", "mcp:data-corpus"}},
+(empty = zero stale claim-borne grant references)
+# authz.go reference and runbook heading
+internal/mcp/authz/authz.go:453:		Reference:   `docs/Operations.md — "Grant or revoke remote-inference"`,
+docs/Operations.md:5885:#### Grant or revoke remote-inference
+# package tree test
+70:func TestPackageTree_SevenSubpackages(t *testing.T) {
+# docs/API.md credential paragraph
+509:A credential is identity only: `sub` is the MCP client id, `jti` its token id, `aud` the MCP audience, and it carrie
+# Mint call sites
+internal/mcp/transport/transport_test.go:140:	legacy := h.fx.MintWithScopes(t, "first-party", "", "corpus:read
+internal/mcp/authz/authz_test.go:40:	legacy := fx.MintWithScopes(t, "first-party-user", "", "corpus:read")
+```
+
+### Scope 08 DoD left open: Shared Infrastructure Impact Sweep complete
+The plan asked the Scope 01-05 canaries to be green UNCHANGED before the broad rerun. That was not possible: the claims model and the registry model cannot coexist in `authz`, so fixtures moved to the registry in the same change. Canary ASSERTIONS are unchanged (only credential construction moved, `mcptest.Mint` to `credFor`/`h.mint`/`MintClient`) and all pass, but the literal precondition was not met. Rollback path: revert gate 1b (restore the claims-borne `buildCredential`), the two `FirstPartyAudienceAllowed` call sites and migration 069 together; the tables are additive.
+
+### Scope 08 DoD: Change Boundary respected
+```text
+# excluded families (git diff --stat f387383e HEAD)
+
+(empty = none of the excluded families changed)
+# internal/auth: only the new allow-list file and its test were added
+internal/auth/first_party_audience.go      | 27 +++++++++++++++++++++++++++
+ internal/auth/first_party_audience_test.go | 27 +++++++++++++++++++++++++++
+ 2 files changed, 54 insertions(+)
+# internal/api: only router.go and web_login.go (+ new test)
+internal/api/first_party_audience_test.go | 106 ++++++++++++++++++++++++++++++
+ internal/api/router.go                    |   6 ++
+ internal/api/web_login.go                 |   5 ++
+ 3 files changed, 117 insertions(+)
+```
+
+### Scope 08 DoD left open: `docs/Operations.md` carries the OF-1
+The runbook is written (`#### OF-1` .. `#### OF-5`, `#### Grant or revoke remote-inference`, the corpus step, the counter-parity query). Executed through the engine against a real database: register, issue, grant/revoke toolset, remote-inference unconfirmed (exit 3), wrong confirmation, confirmed grant, revoke grant, client revoke, counter-parity SQL. NOT executed: `data-scope corpus`, `source add|remove`, `client list|show|effective` against a live stack, and none of the commands via the `./smackerel.sh mcp` wrapper. Output blocks in the runbook come from the command format strings, and the issue block from the captured integration output, not from a wrapper run, so the item stays open.
+
+### Scope 08 DoD: Build Quality Gate
+```text
+# remote-run check
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=6236c29deddb396aa9cec779280db7e0371abf9e live=smackerel-home-lab
+remote-run: args=check
+== remote-run: live stack 'smackerel-home-lab' before ==
+/smackerel-home-lab-alertmanager-1 status=running started=2026-12-18T08:27:33.703229449Z health=healthy restarts=0
+/smackerel-home-lab-alertmanager-ntfy-bridge-1 status=running started=2026-12-18T08:27:33.628201794Z health=healthy restarts=0
+/smackerel-home-lab-nats-1 status=running started=2026-12-18T08:27:33.658800277Z health=healthy restarts=0
+EXIT=0
+# remote-run lint
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=60b2aad116e4671955b71633023d82a6afa05025 live=smackerel-home-lab
+remote-run: args=lint
+== remote-run: live stack 'smackerel-home-lab' before ==
+EXIT=0
+# remote-run format --check
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=868669b4866e9711591f1f3b908c34df74d2fd7d live=smackerel-home-lab
+remote-run: args=format --check
+== remote-run: live stack 'smackerel-home-lab' before ==
+EXIT=0
+# config generate
+./smackerel.sh config generate exit 0
+# remote-run test unit
+EXIT=0
+```
+
+### Scope 09 DoD: internal/config/mcp_flag_bundle_contract_test.go` exists
+```text
+# go test -v -run TestMCPFlag ./internal/config (local go)
+=== RUN   TestMCPFlagParity_LiveFiles_TP_09_01
+--- PASS: TestMCPFlagParity_LiveFiles_TP_09_01 (0.01s)
+=== RUN   TestMCPFlagParity_Adversarial_TP_09_02
+--- PASS: TestMCPFlagParity_Adversarial_TP_09_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/config	0.307s
+
+# RED before the docs edit: TP-09-01 failed on the Operations.md assertions; GREEN after (go test -run TestMCPFlag|TestMCPDocs ./internal/config ./internal/docs)
+ok  	github.com/smackerel/smackerel/internal/config
+ok  	github.com/smackerel/smackerel/internal/docs
+# remote-run test unit
+ok  	github.com/smackerel/smackerel/cmd/core	0.616s
+ok  	github.com/smackerel/smackerel/internal/api	4.803s
+ok  	github.com/smackerel/smackerel/internal/auth	3.039s
+ok  	github.com/smackerel/smackerel/internal/auth/revocation	(cached)
+ok  	github.com/smackerel/smackerel/internal/auth/webcreds	(cached)
+ok  	github.com/smackerel/smackerel/internal/auth/webinvite	(cached)
+ok  	github.com/smackerel/smackerel/internal/config	12.782s
+ok  	github.com/smackerel/smackerel/internal/mcp	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/audit	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/authz	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/projection	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/refusal	(cached)
+ok  	github.com/smackerel/smackerel/internal/mcp/registry	(cached)
+EXIT=0
+```
+
+### Scope 09 DoD: `TP-09-02` passes
+```text
+# go test -v -run TestMCPFlag ./internal/config (10 adversarial fixtures through assertMCPFlagParity)
+=== RUN   TestMCPFlagParity_LiveFiles_TP_09_01
+--- PASS: TestMCPFlagParity_LiveFiles_TP_09_01 (0.01s)
+=== RUN   TestMCPFlagParity_Adversarial_TP_09_02
+--- PASS: TestMCPFlagParity_Adversarial_TP_09_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/config	0.307s
+
+# file
+11:// The invariant is a pure function over parsed bytes so adversarial fixtures
+230:// adversarial fixture drive this SAME function.
+```
+
+### Scope 09 DoD: `TP-09-03` regression
+```text
+# remote-run test e2e at the Scope-09-only tree
+=== RUN   TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.00s)
+=== RUN   TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.00s)
+=== RUN   TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.00s)
+EXIT=0
+# final run
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
+```
+
+### Scope 09 DoD: Scenario-specific E2E regression tests for EVERY new
+```text
+# TP-07-05 is the persistent scenario regression, run unchanged
+=== RUN   TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.00s)
+=== RUN   TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.00s)
+EXIT=0
+# remote-run test e2e (committed tree ff8b25df)
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=ff8b25df1f350b7234e9fdc3464beeade0c23c63 live=smackerel-home-lab
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 (0.03s)
+--- PASS: TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05 (0.01s)
+--- PASS: TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06 (0.01s)
+--- PASS: TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07 (2.01s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.05s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/legacy_no-aud_bearer_is_rejected_with_a_challenge_(SCN-109-002) (0.03s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/a_credential-less_request_after_initialize_is_rejected_(SCN-109-011) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/protocol_error_vs_tool_error,_and_the_closed_vocabulary_in_the_live_ledger_(SCN-109-009) (0.01s)
+    --- PASS: TestE2E_MCP_FoundationRegression_TP_01_08/no_push_capability_and_the_projection_detector_stays_at_zero_(SCN-109-015,_D2) (0.01s)
+--- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
+--- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.04s)
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 (0.02s)
+--- PASS: TestE2E_MCP_NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 (0.04s)
+--- PASS: TestE2E_MCP_MemoryReadRegression_TP_03_09 (0.05s)
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+--- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 (0.02s)
+--- PASS: TestE2E_MCP_PersonContextRegression_TP_04_05 (0.03s)
+EXIT=0
+```
+
+### Scope 09 DoD: Broader E2E regression suite passes
+```text
+# s09 e2e exit
+ok  	github.com/smackerel/smackerel/tests/e2e	217.294s
+ok  	github.com/smackerel/smackerel/tests/e2e/admin	0.002s
+ok  	github.com/smackerel/smackerel/tests/e2e/agent	1.305s
+ok  	github.com/smackerel/smackerel/tests/e2e/assistant	10.477s
+ok  	github.com/smackerel/smackerel/tests/e2e/auth	0.090s
+ok  	github.com/smackerel/smackerel/tests/e2e/capture	0.002s
+ok  	github.com/smackerel/smackerel/tests/e2e/drive	10.541s
+ok  	github.com/smackerel/smackerel/tests/e2e/foundation	0.366s
+ok  	github.com/smackerel/smackerel/tests/e2e/legacy_retirement	0.093s
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.179s
+ok  	github.com/smackerel/smackerel/tests/e2e/microtools	0.008s
+ok  	github.com/smackerel/smackerel/tests/e2e/openknowledge	0.044s
+ok  	github.com/smackerel/smackerel/tests/e2e/policy	0.002s
+ok  	github.com/smackerel/smackerel/tests/e2e/transports	0.016s
+# final
+EXIT=0
+```
+
+### Scope 09 DoD: `docs/Operations.md` states that the `next` bundle is intent only
+```text
+# grep docs/Operations.md
+5833:The release-train bundle is intent only (OPD-109-FLAG-PROJECTION)
+5833:nothing reads either file at runtime
+5833:requires setting `mcp.knowledge_server` to `true` in the SST for that deployment, running `
+5833:reachability check
+# internal/docs contract
+=== RUN   TestMCPFlagParity_LiveFiles_TP_09_01
+--- PASS: TestMCPFlagParity_LiveFiles_TP_09_01 (0.01s)
+=== RUN   TestMCPFlagParity_Adversarial_TP_09_02
+--- PASS: TestMCPFlagParity_Adversarial_TP_09_02 (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/config	0.307s
+# git show --stat 56526583
+56526583
+
+ docs/Operations.md                               |   2 +
+ internal/config/mcp_flag_bundle_contract_test.go | 267 +++++++++++++++++++++++
+ 2 files changed, 269 insertions(+)
+```
+
+### Scope 09 DoD: Change Boundary respected
+```text
+# git show --stat 56526583 (the Scope 09 commit)
+56526583 test(mcp): guard the flag-projection gap between release-train bundles and the SST
+
+ docs/Operations.md                               |   2 +
+ internal/config/mcp_flag_bundle_contract_test.go | 267 +++++++++++++++++++++++
+ 2 files changed, 269 insertions(+)
+# git diff f387383e 56526583 -- config scripts smackerel.sh cmd internal (non-test)
+
+(empty output above = no production, SST, script or bundle file changed)
+only internal/config/mcp_flag_bundle_contract_test.go and docs/Operations.md changed
+Scope 09 made no change to production behavior
+e2e TP-07-05 unchanged and green (see TP-09-03)
+```
+
+### Scope 09 DoD: Build Quality Gate
+```text
+# remote-run check
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=6236c29deddb396aa9cec779280db7e0371abf9e live=smackerel-home-lab
+remote-run: args=check
+== remote-run: live stack 'smackerel-home-lab' before ==
+/smackerel-home-lab-alertmanager-1 status=running started=2026-12-18T08:27:33.703229449Z health=healthy restarts=0
+/smackerel-home-lab-alertmanager-ntfy-bridge-1 status=running started=2026-12-18T08:27:33.628201794Z health=healthy restarts=0
+/smackerel-home-lab-nats-1 status=running started=2026-12-18T08:27:33.658800277Z health=healthy restarts=0
+EXIT=0
+# remote-run lint
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=60b2aad116e4671955b71633023d82a6afa05025 live=smackerel-home-lab
+remote-run: args=lint
+== remote-run: live stack 'smackerel-home-lab' before ==
+EXIT=0
+# remote-run format --check
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=static snapshot=868669b4866e9711591f1f3b908c34df74d2fd7d live=smackerel-home-lab
+remote-run: args=format --check
+== remote-run: live stack 'smackerel-home-lab' before ==
+EXIT=0
+```
+
