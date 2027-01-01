@@ -580,3 +580,72 @@ Smackerel pre-flight resource check: BELOW THRESHOLD
 The host is shared with other agents' stacks (quantfinance containers running); `SMACKEREL_PREFLIGHT_OVERRIDE=1` was deliberately NOT used. No integration/e2e test executed, so no claim is made for them. Commands to close:
 `./smackerel.sh test integration` (TP-02-04, TP-02-05 in `tests/integration/mcp_context_toolset_test.go`),
 `./smackerel.sh test e2e` (TP-02-06 in `tests/e2e/mcp/mcp_context_e2e_test.go`, plus the broader suite).
+
+## SCOPE-03 `memory-read` toolset: implement-phase evidence (2026-12-16 session wf109-20261216)
+
+**Phase:** implement. **Claim Source:** executed (all commands run on the Air via the dockerized `golang:1.26.9-bookworm` image and `./smackerel.sh`; integration and e2e NOT run here).
+
+MCP is spec 095's **first live consumer** (F-095-E2E-LIVE is discharged for the MCP path only once TP-03-07 runs green on a live stack; no artifact claims 095 is generally proven). Recorded for Scope 07 docs.
+
+### Triage of the inherited uncommitted tree (a prior run died mid-scope)
+
+```
+git status: 14 modified + 11 untracked SCOPE-03 files; go.mod/go.sum untouched
+NOT SCOPE-03 and left alone: scripts/commands/remote-run.sh, remote_run_test.sh, .smackerel.local.env.example (already on origin/main as 27b9f361; not present in the tree)
+cmd/core/{main,wiring_mcp,wiring_mcp_test}.go : wires Memory source + mcp.recall_limit (SST, no default, fail-loud)
+config/smackerel.yaml, scripts/commands/config.sh, internal/config/mcp_sst_default_free_contract_test.go : mcp.recall_limit -> SMACKEREL_MCP_RECALL_LIMIT
+internal/mcp/{authz,capability,transport} : third GrantKind, source predicate from mcp:source-* claims, resource_link content entries, operator-only denial detail
+internal/mcpdomain/{corpus,memory,sources}.go : Executor adapter + SQL store
+internal/retrieval/routing/strategy.go + strategies/vaguerecall : KEPT. F-109-006 requires the predicate and limit to reach SQL through
+  the RetrievalRequest seam (scope Implementation Plan, "Source-level filter is SQL"). Added fields are zero-value = unrestricted, so spec 095
+  callers are unchanged; an executor that cannot apply a restriction is refused (fail closed, tested).
+tests/integration/mcp_context_toolset_test.go : SCOPE-02 fixture fix (REAL float32 momentum collision); judged correct, kept
+```
+
+Defect review of the inherited code: no defect found in the SQL/schema mapping (artifacts.topics/entities are JSONB, source_id TEXT NOT NULL, pg_trgm present in migration 001); recordsSQL selects no `content_raw`/embedding column; `grep internal/api` over non-test MCP source shows comments only (no import, no HTTP hop).
+
+### Unit evidence (`go test -count=1 -v`, MCP + routing + cmd/core)
+
+```
+ok  internal/mcp  internal/mcp/audit  internal/mcp/authz  internal/mcp/capability  internal/mcp/projection
+ok  internal/mcp/refusal  internal/mcp/transport  internal/mcpdomain
+ok  internal/retrieval/routing  .../strategies/structuredaggregate  .../strategies/vaguerecall  .../strategies/wholedocument
+ok  cmd/core 0.670s    (1 SKIP: TestInitAssistantTracing_EnabledReachable_RealProvider, pre-existing)
+--- PASS count 235, --- FAIL count 0
+--- PASS: TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01
+--- PASS: TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02
+--- PASS: TestGrantKinds_ThirdKindDataScope
+--- PASS: TestSourceFilter_FromCredentialClaimsOnly
+--- PASS: TestMemoryRecall_RemoteWithoutGrant_ZeroDispatches
+--- PASS: TestMemoryRecall_RemoteWithGrant_OneAuditedRowAndCounter
+--- PASS: TestMemoryRecall_CorpusScopeDenialIsByteIdenticalToNonexistent
+--- PASS: TestMemoryRecall_ResourceLinksAndNoEnumeration
+--- PASS: TestMemoryRecall_FallbackIsSuccess_ErrorIsNotEmpty
+--- PASS: TestCorpusSQL_PredicatePrecedesRankingAndLimit_NoRawColumnSelected
+--- PASS: TestResourceURI_FiveTemplatesOnly / TestNewOpaqueID_RejectsPIIShapes / TestResourceURI_IsTheOnlyURIConstructor
+--- PASS: TestSourceRestrictionReachesScopedExecutor / TestSourceRestrictionFailsClosedWithoutScopedExecutor
+```
+
+### Official lane
+
+```
+./smackerel.sh test unit            -> exit 0; 157 Go package "ok" lines, 0 FAIL/panic lines
+./smackerel.sh check                -> exit 0 (env_file drift guard OK; scenario-lint: 17 registered, 0 rejected)
+./smackerel.sh lint                 -> exit 0 (go vet ./..., ruff, web validation passed)
+./smackerel.sh format --check       -> exit 0 ("78 files already formatted")
+go vet -tags integration ./tests/integration -> exit 0   (compile check only)
+go vet -tags e2e ./tests/e2e/mcp             -> exit 0   (compile check only)
+note: go vet -tags integration ./tests/integration/... reports one finding in tests/integration/assistant/http_pending_state_test.go:69 (copylocks),
+  a pre-existing file outside spec 109; not touched.
+grep -nE 'TODO|FIXME|XXX|stub' over memory.go, resource.go, corpus.go, memory.go, sources.go -> no hits
+```
+
+### DoD disposition
+
+Closed (unit/static evidence above): executor seam without HTTP hop, third GrantKind + intersection, TP-03-01, TP-03-02, ResourceURI/OpaqueID constructor with no `resources/list`, Scope 07 docs statement (above), Build Quality Gate.
+
+OPEN, not run on this host (Uncertainty Declaration: unit tests prove the SQL shape and the wiring, not behavior against Postgres):
+- SQL-predicate-before-ranking/LIMIT item: `TestMCPMemory_SourcePredicateAppliedBeforeRankingAndLimit` in `tests/integration/mcp_memory_toolset_test.go`
+- TP-03-03/04/05/06/10: `./smackerel.sh test integration`
+- TP-03-07/08/09 and the broader suite: `./smackerel.sh test e2e` (`tests/e2e/mcp/mcp_memory_e2e_test.go`)
+These move to the remote build host via the remote-run wrapper (27b9f361, now on origin/main); no stack was started on the Air.
