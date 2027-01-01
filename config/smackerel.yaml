@@ -1185,6 +1185,10 @@ mcp:
   # Spec 109 SCOPE-03. Upper bound on results returned by one smackerel_recall
   # call. A client `limit` above it is refused; an absent `limit` uses it.
   recall_limit: 10
+  # Spec 109 SCOPE-05. Upper bound on the neighbours returned by one
+  # smackerel_graph_neighbors call and on the linked artifacts returned by one
+  # smackerel_graph_topic call. Results past it are cut and flagged truncated.
+  graph_limit: 25
 
 # Spec 061 SCOPE-06c (Round 71d) — Hardware-tier × model-role matrix.
 # Switch key: SMACKEREL_HARDWARE_TIER={cpu,accel}. REQUIRED at

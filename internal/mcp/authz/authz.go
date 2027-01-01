@@ -346,3 +346,20 @@ func EgressEnvelope(clientID string, tool capability.ToolID) (string, error) {
 		Reference:   `docs/Operations.md — "Grant or revoke remote-inference"`,
 	}.Render()
 }
+
+// StepUpChallenge renders the Case C WWW-Authenticate value for a gate-4
+// denial (spec §9A.4 R-109-UX14, design §5 "Scope minimization"). It names
+// exactly ONE scope: the one grant the credential is missing. The catalog of
+// registered scopes is never published, so a client learns one thing to ask
+// the operator for and nothing else.
+//
+// It is reachable ONLY for a gate-4 (EgressDenied) decision. For gates 2 and 3
+// (and a name in no manifest) it returns "", because those denials are Case A
+// and Case B, answered with method-not-found and no challenge at all; a
+// challenge there would turn Case C into an existence oracle.
+func StepUpChallenge(dec Decision) string {
+	if dec.Disposition != EgressDenied {
+		return ""
+	}
+	return `Bearer realm="smackerel-mcp", error="insufficient_scope", scope="` + ScopeEgressRemoteGrant + `"`
+}

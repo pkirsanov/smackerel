@@ -215,3 +215,56 @@ func TestPersonTypeIsClosed_TP_04_01(t *testing.T) {
 		t.Fatalf("marshal %s: %v", b, err)
 	}
 }
+
+// TP-05-01 support — the graph projections are closed in the same way as
+// Artifact and Person: every json field set equals its closed set in both
+// directions, no open kind at any depth, and no forbidden field exists.
+func TestGraphTypesAreClosed_TP_05_01(t *testing.T) {
+	for name, c := range map[string]struct {
+		typ  reflect.Type
+		want []string
+	}{
+		"GraphNode":        {reflect.TypeOf(GraphNode{}), GraphNodeClosedFieldSet},
+		"GraphNeighbor":    {reflect.TypeOf(GraphNeighbor{}), GraphNeighborClosedFieldSet},
+		"GraphNeighbors":   {reflect.TypeOf(GraphNeighbors{}), GraphNeighborsClosedFieldSet},
+		"GraphArtifactRef": {reflect.TypeOf(GraphArtifactRef{}), GraphArtifactRefClosedFieldSet},
+		"GraphTopic":       {reflect.TypeOf(GraphTopic{}), GraphTopicClosedFieldSet},
+	} {
+		got := map[string]bool{}
+		for i := 0; i < c.typ.NumField(); i++ {
+			f := c.typ.Field(i)
+			if f.Anonymous {
+				t.Errorf("%s field %s embeds a type", name, f.Name)
+			}
+			jn, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if jn == "" || jn == "-" || strings.Contains(opts, "inline") {
+				t.Errorf("%s field %s has a bad json tag %q", name, f.Name, f.Tag.Get("json"))
+			}
+			assertClosedKind(t, name+"."+f.Name, f.Type)
+			got[jn] = true
+		}
+		want := map[string]bool{}
+		for _, n := range c.want {
+			want[n] = true
+		}
+		for n := range got {
+			if !want[n] {
+				t.Errorf("%s carries field %q outside the closed set", name, n)
+			}
+		}
+		for n := range want {
+			if !got[n] {
+				t.Errorf("closed field %q is missing from %s", n, name)
+			}
+		}
+		for _, forbidden := range []string{"content_raw", "external_ref", "title", "summary", "entities", "email", "phone", "notes", "embedding"} {
+			if got[forbidden] {
+				t.Errorf("%s must never carry %q", name, forbidden)
+			}
+		}
+	}
+	b, err := json.Marshal(GraphTopic{TopicID: "t_1", Artifacts: []GraphArtifactRef{{ArtifactID: "a_1"}}})
+	if err != nil || ContainsRawContentKey(b) {
+		t.Fatalf("marshal %s: %v", b, err)
+	}
+}

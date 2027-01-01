@@ -309,6 +309,10 @@ func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcReques
 			Outcome: refusal.UnauthorizedEgressClass, EgressClass: capability.EgressRemote, DenialReason: refusal.UnauthorizedEgressClass}) {
 			return
 		}
+		// Case C: the tool is legitimately visible to this credential, so the
+		// denial carries the scope-minimized step-up challenge. Set only here:
+		// gates 2 and 3 above never reach this line.
+		w.Header().Set("WWW-Authenticate", authz.StepUpChallenge(dec))
 		writeToolResult(w, req.ID, toolResult{Content: []toolContent{{Type: "text", Text: env}}, IsError: true})
 		return
 	}

@@ -43,6 +43,7 @@ const (
 	mcpToolTimeoutEnvVar       = "SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS"
 	mcpActiveTopicsLimitEnvVar = "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT"
 	mcpRecallLimitEnvVar       = "SMACKEREL_MCP_RECALL_LIMIT"
+	mcpGraphLimitEnvVar        = "SMACKEREL_MCP_GRAPH_LIMIT"
 
 	// mcpMountPath is the /mcp mount on the EXISTING smackerel-core listener:
 	// no new port, no new service, no new container.
@@ -60,13 +61,16 @@ type mcpSettings struct {
 	ActiveTopicsLimit int
 	// RecallLimit bounds smackerel_recall (mcp.recall_limit).
 	RecallLimit int
+	// GraphLimit bounds the neighbours of smackerel_graph_neighbors and the
+	// linked artifacts of smackerel_graph_topic (mcp.graph_limit).
+	GraphLimit int
 }
 
 // mcpEnv snapshots the three keys with os.LookupEnv (not os.Getenv) so an
 // absent key stays distinguishable from an empty one.
 func mcpEnv() map[string]string {
 	env := map[string]string{}
-	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar} {
+	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar, mcpGraphLimitEnvVar} {
 		if v, present := os.LookupEnv(k); present {
 			env[k] = v
 		}
@@ -128,6 +132,12 @@ func resolveMCPSettings(env map[string]string) (mcpSettings, error) {
 		return s, err
 	}
 	s.RecallLimit = int(rl)
+
+	gl, err := requiredPositiveInt(env, mcpGraphLimitEnvVar, "mcp.graph_limit", "the graph traversal bound has no default")
+	if err != nil {
+		return s, err
+	}
+	s.GraphLimit = int(gl)
 	return s, nil
 }
 
@@ -207,7 +217,13 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 	if err != nil {
 		return fmt.Errorf("mcp: person-context manifest is invalid: %w", err)
 	}
-	manifest, err := capability.Manifest(ctxManifest, memManifest, personManifest)
+	graphManifest, err := capability.GraphManifest(capability.GraphDeps{
+		Graph: ctxSources.Graph, GraphLimit: settings.GraphLimit, ToolTimeout: settings.ToolTimeout,
+	})
+	if err != nil {
+		return fmt.Errorf("mcp: graph-read manifest is invalid: %w", err)
+	}
+	manifest, err := capability.Manifest(ctxManifest, memManifest, personManifest, graphManifest)
 	if err != nil {
 		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
 	}

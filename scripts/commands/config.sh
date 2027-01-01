@@ -1978,6 +1978,7 @@ SMACKEREL_MCP_MAX_REQUEST_BYTES="$(required_value mcp.max_request_bytes)"
 SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS="$(required_value mcp.tool_timeout_seconds)"
 SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT="$(required_value mcp.active_topics_limit)"
 SMACKEREL_MCP_RECALL_LIMIT="$(required_value mcp.recall_limit)"
+SMACKEREL_MCP_GRAPH_LIMIT="$(required_value mcp.graph_limit)"
 
 # Agent (spec 037 — LLM Scenario Agent & Tool Registry). SST zero-defaults:
 # every value is REQUIRED. Missing keys → config generate exits non-zero.
@@ -2924,6 +2925,7 @@ SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?mcp.max_reque
 SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS=${SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS:?mcp.tool_timeout_seconds resolved empty — spec 109 forbids a default tool timeout}
 SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=${SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT:?mcp.active_topics_limit resolved empty — spec 109 forbids a default active-topics bound}
 SMACKEREL_MCP_RECALL_LIMIT=${SMACKEREL_MCP_RECALL_LIMIT:?mcp.recall_limit resolved empty — spec 109 forbids a default recall bound}
+SMACKEREL_MCP_GRAPH_LIMIT=${SMACKEREL_MCP_GRAPH_LIMIT:?mcp.graph_limit resolved empty — spec 109 forbids a default graph traversal bound}
 EXPENSES_ENABLED=${EXPENSES_ENABLED}
 EXPENSES_DEFAULT_CURRENCY=${EXPENSES_DEFAULT_CURRENCY}
 EXPENSES_EXPORT_MAX_ROWS=${EXPENSES_EXPORT_MAX_ROWS}

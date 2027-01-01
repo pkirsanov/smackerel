@@ -324,6 +324,11 @@ func run() error {
 					return fmt.Errorf("mcp person-context domain service: %w", perr)
 				}
 				ctxSources.People = people
+				graph, gerr := mcpdomain.NewGraphSource(svc.pg.Pool)
+				if gerr != nil {
+					return fmt.Errorf("mcp graph-read domain service: %w", gerr)
+				}
+				ctxSources.Graph = graph
 			}
 		}
 		if err := mountMCP(router, mcpCfg, cfg, auditDB, version, ctxSources); err != nil {

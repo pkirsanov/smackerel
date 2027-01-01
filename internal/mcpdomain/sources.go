@@ -34,6 +34,10 @@ type Sources struct {
 	// person/entity service over the people table. Nil registers its tool
 	// not-ready.
 	People capability.PersonSource
+	// Graph backs the `graph-read` toolset (spec 109 SCOPE-05): the
+	// knowledge-graph view over edges, topics and artifacts. Nil registers its
+	// tools not-ready.
+	Graph capability.GraphSource
 }
 
 // digestBriefSource adapts the synthesis service (internal/digest) to the
