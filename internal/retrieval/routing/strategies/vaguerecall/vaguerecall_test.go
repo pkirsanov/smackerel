@@ -68,3 +68,47 @@ func TestExecute_PropagatesError(t *testing.T) {
 		t.Fatal("Execute should surface the existing pipeline error")
 	}
 }
+
+// scopedExecutor implements routing.RequestScopedVagueRecall and records the
+// request it was handed.
+type scopedExecutor struct {
+	fakeExecutor
+	got routing.RetrievalRequest
+}
+
+func (s *scopedExecutor) VagueRecallFor(_ context.Context, req routing.RetrievalRequest) (routing.RetrievalResult, error) {
+	s.calls++
+	s.got = req
+	return s.result, s.err
+}
+
+// TestSourceRestrictionReachesScopedExecutor — F-109-006: the predicate and
+// limit travel into the executor's own query; the unscoped method is not used.
+func TestSourceRestrictionReachesScopedExecutor(t *testing.T) {
+	ex := &scopedExecutor{}
+	st := New(ex)
+	req := routing.RetrievalRequest{Query: "q", Limit: 7, Sources: routing.SourceFilter{Restrict: true, Allowed: []string{"a", "b"}}}
+	if _, err := st.Execute(context.Background(), req); err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if ex.got.Limit != 7 || !ex.got.Sources.Restrict || len(ex.got.Sources.Allowed) != 2 {
+		t.Fatalf("scoped executor got %+v, want the restriction and limit", ex.got)
+	}
+	if ex.fakeExecutor.gotQ != "" {
+		t.Fatal("the unscoped VagueRecall path must not run when a scoped executor exists")
+	}
+}
+
+// TestSourceRestrictionFailsClosedWithoutScopedExecutor — an executor that
+// cannot apply the predicate is refused under a restriction, never run
+// unfiltered.
+func TestSourceRestrictionFailsClosedWithoutScopedExecutor(t *testing.T) {
+	ex := &fakeExecutor{}
+	_, err := New(ex).Execute(context.Background(), routing.RetrievalRequest{Query: "q", Sources: routing.SourceFilter{Restrict: true}})
+	if err == nil {
+		t.Fatal("a restricted request ran through an executor that cannot filter")
+	}
+	if ex.calls != 0 {
+		t.Fatalf("unscoped pipeline ran %d times under a restriction", ex.calls)
+	}
+}

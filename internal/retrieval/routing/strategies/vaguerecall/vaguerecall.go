@@ -41,7 +41,17 @@ func (s *Strategy) Execute(ctx context.Context, req routing.RetrievalRequest) (r
 	if s.exec == nil {
 		return routing.RetrievalResult{}, errors.New("vaguerecall: nil VagueRecallExecutor (must be injected)")
 	}
-	res, err := s.exec.VagueRecall(ctx, req.Query)
+	var res routing.RetrievalResult
+	var err error
+	if scoped, ok := s.exec.(routing.RequestScopedVagueRecall); ok {
+		res, err = scoped.VagueRecallFor(ctx, req)
+	} else if req.Sources.Restrict {
+		// Fail closed: the unscoped pipeline cannot apply a source predicate,
+		// so running it here would leak the sources the caller may not read.
+		return routing.RetrievalResult{}, errors.New("vaguerecall: a source restriction was requested but the injected executor cannot apply it in its query (F-109-006)")
+	} else {
+		res, err = s.exec.VagueRecall(ctx, req.Query)
+	}
 	if err != nil {
 		return routing.RetrievalResult{}, fmt.Errorf("vaguerecall: existing pipeline: %w", err)
 	}

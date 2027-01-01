@@ -76,6 +76,32 @@ type RetrievalRequest struct {
 	Aggregate AggregateQuery
 	// Selection is the router's traced decision for this request.
 	Selection StrategySelection
+	// Sources is the allowed-source predicate (spec 109 F-109-006). A caller
+	// that must not see some sources passes it here; the executor backing the
+	// read applies it in the SQL WHERE clause, before ranking and before
+	// LIMIT. The zero value is "no restriction".
+	Sources SourceFilter
+	// Limit bounds the result set when positive (applied after the source
+	// predicate, in SQL). Zero means the executor's own existing bound.
+	Limit int
+}
+
+// SourceFilter is the allowed-source predicate of spec 109 F-109-006. It is a
+// VALUE the domain service turns into `source_id = ANY(...)` in its WHERE
+// clause; it is never applied as a post-filter over materialized results.
+// When Restrict is true and Allowed is empty, NOTHING is readable.
+type SourceFilter struct {
+	Restrict bool
+	Allowed  []string
+}
+
+// RequestScopedVagueRecall is implemented by a VagueRecallExecutor that
+// honors the request's SourceFilter and Limit inside its own query. An
+// executor that does not implement it can only be used unrestricted: the
+// vague_recall strategy refuses to run it under a restriction rather than
+// running an unfiltered pipeline (fail closed).
+type RequestScopedVagueRecall interface {
+	VagueRecallFor(ctx context.Context, req RetrievalRequest) (RetrievalResult, error)
 }
 
 // RetrievedSourceKind is the closed provenance vocabulary recorded on each
