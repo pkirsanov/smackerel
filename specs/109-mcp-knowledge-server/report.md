@@ -934,3 +934,25 @@ The SSH session dropped mid-run on attempt 1 (the lane never reached the MCP e2e
 - `bubbles.plan`: the Test Plan rows TP-05-04 and TP-05-05 in scopes.md are fused into one malformed table row (same defect as TP-04-04/05); the tests follow the DoD text and the separate intents. Also the Scope Table still reads "Not Started" for SCOPE-05 and the scope Status line, and `state.json` scope list entries for SCOPE-02..05 are status-owned by validate/workflow.
 - A gate-4 challenge is carried on an HTTP 200 tool-error result (preserving the existing envelope shape); an MCP client that only reacts to a 403 insufficient_scope will not auto-step-up. Design owner to decide whether gate 4 should move to 403.
 - Binding preflight: `repository-binding.sh preflight` needs `--session-control-file`, which this dispatch did not provide; the binding packet echo in the task was used as given.
+
+## SCOPE-05 remote e2e closure run (2027-01-01, bubbles.test)
+
+Claim Source: executed. Evo-x2 cleanup was owner-authorized (explicit directive, 2026-12). Before removal: no flock holders on /tmp/smackerel-0-test-*.lock, no smackerel.sh / go test runner process; only smackerel-test* resources were removed by explicit name (9 containers, 3 volumes smackerel-test-{nats,ollama,postgres}-data, network smackerel-test_default). smackerel-home-lab: 8 containers running+healthy before and after (started 2026-12-18T08:27Z, restarts unchanged, wrapper printed "live stack unchanged and healthy"). After removal and again after the run: 0 smackerel-test containers, 0 volumes, 0 networks.
+
+Command: `./smackerel.sh remote-run test e2e` from clean main (snapshot 033f9f66), log /private/tmp/claude-501/s/199904697215/scratchpad/e2e-run.log (6163 lines).
+
+```
+--- PASS: TestE2E_MCP_GraphReadFullSession_TP_05_04 (0.02s)
+--- PASS: TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05 (0.02s)
+--- PASS: TestE2E_MCP_FoundationRegression_TP_01_08 (0.01s)   (4 subtests PASS)
+--- PASS: TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06 / FullSessionEmitsNoServerInitiatedMessages_TP_01_07
+--- PASS: TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07 / NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08 / MemoryReadRegression_TP_03_09
+--- PASS: TestE2E_MCP_PersonContextFullSession_TP_04_04 / PersonContextRegression_TP_04_05
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.205s
+Shell E2E Test Results: Total 40, Passed 39, Failed 1 (FAIL: test_timeout_process_cleanup.sh exit=1), Skipped 0
+go test: 517 PASS lines, 33 SKIP, 0 "--- FAIL"; all tests/e2e packages ok
+```
+
+Attribution of the run's only failure: `FAIL: nested E2E did not start exactly one Go runner container` (log line 34) is the BUG-031-009 nested-runner failure already in the baseline above; the "Services did not become healthy within 8s" line is the expected negative path of the stopped-postgres test, followed by `PASS: SCN-002-BUG-002-001`. No spec-109-caused failure. The /digest 'never_run' and TestSynthesisAPI_* failures from the earlier baseline did not recur in this run. CLI exit was 1 from the BUG-031-009 lane only.
+
+DoD disposition: TP-05-04, TP-05-05 and the scenario-specific regression item are ticked on the passes above. "Broader E2E regression suite passes" stays `[ ]`: `./smackerel.sh test e2e` still exits non-zero on the pre-existing BUG-031-009 failure (and R-021/R-022 on integration).

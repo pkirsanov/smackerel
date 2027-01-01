@@ -691,9 +691,9 @@ And each list is byte-identical across repeated calls with the same credential
 - [x] `TP-05-01` unit test passes — descriptor shape and explicit hints correct
 - [x] `TP-05-02` unit test passes — challenge emitted only at gate 4
 - [x] `TP-05-03` integration test passes — challenge names exactly one scope; no other scope name anywhere in the response
-- [ ] `TP-05-04` e2e-api test passes — real graph output with `lifecycle_state`, clean byte scan, one `authorized` row
-- [ ] `TP-05-05` regression e2e-api test passes — scope-minimized challenge and gate-4-only challenge emission are permanently protected against becoming a scope-enumeration oracle
-- [ ] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-05-05`, `./smackerel.sh test e2e`)
+- [x] `TP-05-04` e2e-api test passes — real graph output with `lifecycle_state`, clean byte scan, one `authorized` row
+- [x] `TP-05-05` regression e2e-api test passes — scope-minimized challenge and gate-4-only challenge emission are permanently protected against becoming a scope-enumeration oracle
+- [x] Scenario-specific E2E regression tests for EVERY new/changed/fixed behavior — **Phase:** regression (`TP-05-05`, `./smackerel.sh test e2e`)
 - [ ] Broader E2E regression suite passes — **Phase:** regression (`./smackerel.sh test e2e` exits 0; no previously-passing test regresses)
 - [x] Build Quality Gate: `./smackerel.sh check`, `./smackerel.sh lint`, `./smackerel.sh format --check` clean with zero warnings; no TODO/stub/default/fallback introduced
 
