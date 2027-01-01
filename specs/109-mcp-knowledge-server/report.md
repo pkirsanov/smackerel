@@ -2014,3 +2014,106 @@ remote-run: args=format --check
 EXIT=0
 ```
 
+
+## bubbles.test independent pass (2027-01-02, scopes 01-05, 07, 08, 09; 06 untouched)
+
+**Claim Source:** executed. Commit under test: `e2a4a9433b200dccdc044569ffe89410b6689c10` (clean `main`, equal to `origin/main`). Lanes ran sequentially through `./smackerel.sh remote-run` on evo-x2 (snapshot printed by the wrapper = `e2a4a943...`); every lane ended with `live stack unchanged and healthy`. No `certification.*` or `done` written; specs 114-118 untouched.
+
+### Lane results (raw exit codes from the driver)
+
+```
+check exit=0
+lint exit=0
+format --check exit=0
+test unit exit=0
+test integration exit=1
+test e2e exit=0
+ALLDONE
+```
+
+| Lane | Command | Result |
+|---|---|---|
+| check | `remote-run check` | exit 0 |
+| lint | `remote-run lint` | exit 0 |
+| format | `remote-run format --check` | exit 0 |
+| unit | `remote-run test unit` | exit 0; 163 Go packages `ok`, python `720 passed, 1 skipped, 2 deselected`, node `# pass 2 # fail 0` |
+| integration | `remote-run test integration` | exit 1; `--- PASS` 2104, `--- FAIL` 2, `--- SKIP` 21 |
+| e2e | `remote-run test e2e` | exit 0; `--- PASS` 496, `--- FAIL` 0, `--- SKIP` 33; `ok tests/e2e/mcp 2.353s` |
+
+Failure attribution (integration): `TestSelfHostedDoesNotHardcodeModels` (R-021) and `TestSynthesisBackfill_RepublishesStuckPendingArtifacts` (R-022). Both also fail on the no-spec-109 baseline (`base-int.log`: `--- FAIL: TestSelfHostedDoesNotHardcodeModels`, `--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts`); neither touches `internal/mcp`. Zero spec-109 failures. e2e is fully green on this commit (the BUG-031-009 e2e failure recorded in earlier passes did not reproduce).
+
+Skips: none of the 21 integration or 33 e2e skips is a spec-109 test (`grep -- '--- SKIP'` filtered for mcp/memory/graph/person/operator returns only `TestGuestHost_Integration_GraphLinking` and two `TestE2E_GraphActivation_*`, which are unrelated graph-activation tests). One Go unit skip exists (`TestInitAssistantTracing_EnabledReachable_RealProvider`, SCOPE-09a tracer finding, spec 109 unrelated).
+
+The remote unit lane is non-verbose and partly `(cached)`, so by-name unit proof came from a fresh, uncached local Go run of the spec-109-bearing packages (lightweight, no docker):
+`go test -count=1 -v ./internal/mcp/... ./internal/mcpdomain/... ./internal/docs/... ./internal/config/... ./internal/auth/... ./internal/api/ ./cmd/core/` -> exit 0, 19 packages `ok`, 2308 `--- PASS`, 0 `--- FAIL`, 1 `--- SKIP` (the unrelated tracer test above).
+
+### TP-to-test mapping (by test name in the logs; every test below printed `--- PASS`)
+
+Unit = fresh local verbose run; int/e2e = the remote-run logs above.
+
+| TP | Test(s) that ran and passed |
+|---|---|
+| 01-01 | `TestIssueToken_AudienceRoundTrip_TP_01_01` |
+| 01-02 | `TestVerify_LegacyNoAudBearerRejected_TP_01_02` |
+| 01-03 | `TestSessionNeverAuthenticates_TP_01_03`, `TestNoSessionStateInAuthPath_TP_01_03`, `TestLegacyBearerRejectedAtMCP_NoToolRuns` |
+| 01-04 | `TestArtifactTypeIsClosed_TP_01_04` |
+| 01-05 | `TestMapOutcome_FullTable_TP_01_05`, `TestNoCaptureAckOnAnyMCPSurface_TP_01_05`, `TestBannedScan_CauseCarveOut` |
+| 01-06 | int `TestMCPAuditLedger_AppendOnlyClosedVocabulary_TP_01_06` |
+| 01-07 | e2e `TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07` (2.01s) |
+| 01-08 | e2e `TestE2E_MCP_FoundationRegression_TP_01_08` (4 subtests PASS) |
+| 02-01 | `TestContextTools_HandlersReachDomainServices_AnnotationsExplicit_TP_02_01` |
+| 02-02 | `TestList_ByteIdenticalAcrossCalls_AdversarialAgainstMapIteration_TP_02_02` |
+| 02-03 | `TestManifest_IsolatedFromGeneralAgentRegistry_TP_02_03` |
+| 02-04 | int `TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04` |
+| 02-05 | int `TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05` |
+| 02-06 | e2e `TestE2E_MCP_DeterministicDiscoveryAndRegistryIsolation_TP_02_06` |
+| 02-07 | `TestContextTools_WireNamesMatchInventory_TP_02_07` |
+| 03-01 | `TestRecall_AllSixProvenanceFieldsOnEveryResult_TP_03_01` |
+| 03-02 | `TestIntersection_CorpusScopeDenialIsCaseA_TP_03_02` |
+| 03-03..03-06, 03-10 | int `TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03`, `..InjectionPayloadNeverCrossesTheBoundary_TP_03_04`, `..RemoteWithoutGrantZeroRetrieveCalls_TP_03_05`, `..RemoteWithGrantOneRowCounterEqualsRows_TP_03_06`, `..ResourceLinksCarryNoPII_TP_03_10` |
+| 03-07, 03-08, 03-09 | e2e `TestE2E_MCP_FallbackIsReportedErrorIsNotEmpty_TP_03_07`, `..NoRawContentAcrossToolsetsAndEgressClasses_TP_03_08`, `..MemoryReadRegression_TP_03_09` |
+| 04-01, 04-02 | `TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01` / `TestPersonTypeIsClosed_TP_04_01`; `TestPersonContext_OptInOmittedAndCaseA_TP_04_02`, `TestPersonContext_UngrantedIsCaseAByteIdentical_TP_04_02` |
+| 04-03, 04-04, 04-05 | int `TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03`; e2e `TestE2E_MCP_PersonContextFullSession_TP_04_04`, `TestE2E_MCP_PersonContextRegression_TP_04_05` |
+| 05-01, 05-02 | `TestGraphDescriptors_OptInNoDataScopeExplicitHints_TP_05_01`; `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02`, `TestGraphGate4DenialCarriesOneScopeChallenge_TP_05_02`, `TestStepUpChallenge_EmittedOnlyAtGate4_TP_05_02` |
+| 05-03, 05-06 | int `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (its gate-2 block carries TP-05-06, as the plan states) |
+| 05-04, 05-05 | e2e `TestE2E_MCP_GraphReadFullSession_TP_05_04`, `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` |
+| 07-01 | `TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01`, `..Adversarial_TP_07_01` |
+| 07-02 | `TestResolveMCPSettings_FailLoudNoDefault` (28 refusal cases; name carries no TP tag, see findings) |
+| 07-03 | `TestMCPDocs_EverySection15AnchorPresent_TP_07_03`, `..Principle11PresentAndEnforced_TP_07_03`, `..Adversarial_TP_07_03` |
+| 07-04 | int `TestMCPDocsEqualServedSet_TP_07_04` |
+| 07-05, 07-06 | e2e `TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05`, `TestE2E_MCP_DocumentedDeliveredEqualsServed_TP_07_06`; unit `TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05` |
+| 08-01 | `TestLifecycle_OnlyForwardTransitionsAreAdmitted_TP_08_01`, int `TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01` |
+| 08-02 | `TestMint_AudienceJtiNoScopeTTL_AndLegacyTokenRejected_TP_08_02`, `TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02` |
+| 08-03 | int `TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09`; unit `TestRevokedClientIsRejectedOnNextRequest_TP_08_03`, `TestScopeClaimsAreNeverGrants_TP_08_03` |
+| 08-04 | `TestEffectiveMatchesListAndAuthorizeForEveryGrantCombination_TP_08_04`, `TestEffective_MemoryReadWithoutCorpusIsInertWithOperatorReason_TP_08_04` |
+| 08-05 | int `TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05`; unit `TestGrantAdd_ConfirmationExitCodes_TP_08_05`, `TestRecordOperator_PrefixValidatedAndCountersUntouched_TP_08_05` |
+| 08-06, 08-07 | e2e `TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06`, `TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07` |
+| 08-08 | `TestBearerAuth_RejectsMCPAudienceAcceptsFirstParty_TP_08_08`, `TestWebLogin_RejectsMCPAudienceAcceptsLegacy_TP_08_08`, `TestFirstPartyAudienceAllowed_ClosedPositiveSet_TP_08_08` |
+| 08-09 | int `TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09`; unit `TestRegistryOutageIs503NoChallenge_AndNotActiveIsByteIdentical_TP_08_09`, `TestGate1b_NotActiveIsIndistinguishableFromBadToken_TP_08_09` |
+| 08-10 | int `TestMCPRegistry_ShowOnceAndNoSecretAtRest_TP_08_10`; unit `TestIssue_ShowOnce_TokenNeverElsewhere_TP_08_10` |
+| 09-01, 09-02 | `TestMCPFlagParity_LiveFiles_TP_09_01`, `TestMCPFlagParity_Adversarial_TP_09_02` |
+| 09-03 | e2e `TestE2E_MCP_FlagGatesTheLiveSurfacePerTrain_TP_07_05` (same test, unchanged) |
+
+Verdict: every Test Plan row TP-01..TP-05, TP-07..TP-09 maps to at least one test that ran and passed on this commit; no spec-109 test was skipped, tagged away, or `NOTRUN`.
+
+### Anti-fabrication audit of the tests themselves
+
+- Skip/only scan over `tests/e2e/mcp/*.go` and `tests/integration/mcp_*_test.go`: 0 matches for `Skip`/`.only(`; no silent early-return bodies in required e2e tests (only one bare `return` in a helper). `bash .github/bubbles/scripts/regression-quality-guard.sh` over those 16 files: `0 violation(s), 0 warning(s)`.
+- Live-ness: the e2e package talks to `CORE_EXTERNAL_URL` over real HTTP and real Postgres (`newLive` fails loud if the env is unset; no mocks, no interceptors). TP-08-06 drives the operator engine (`opcli.Run`, the code behind `./smackerel.sh mcp`) in-process against the stack's Postgres, not the shell wrapper; the file header says so.
+- Integration tests use `httptest` only as the request carrier into the real `transport.Server` over a real migrated Postgres pool; the only wrapper is `spyExecutor`, which delegates to the real `routing.Executor` and merely counts `Retrieve` calls (required by TP-03-05). No service is stubbed.
+- Hardcoded values: the SST-resolution and flag tests assert on resolver output for varied inputs (28 fail-loud cases), not on copied literals; TP-02-05 and TP-04-03 assert output varies with seeded data.
+- Negative controls executed (production file mutated, then restored byte-for-byte; `git status` clean afterwards):
+  1. `authz.go:211` `parsed.Audience != v.audience` -> `== "legacy"`: `--- FAIL: TestVerify_LegacyNoAudBearerRejected_TP_01_02`, `FAIL internal/mcp/authz`.
+  2. Added `Extra map[string]any` to `projection.Artifact`: `--- FAIL: TestArtifactTypeIsClosed_TP_01_04` and `--- FAIL: TestMarshal_NeverEmitsRawContentKey_AndDetectorFires`.
+  Both tests can fail and fail for the designed reason.
+
+### Defects found
+
+None in spec-109 code or tests; no test was weakened or edited. Traceability nits (no code change made): `TestResolveMCPSettings_FailLoudNoDefault` (TP-07-02) and the TP-09-03 reuse of the TP-07-05 test carry no TP id in their names; TP-05-06 has no test of its own (the plan already says it is carried by the TP-05-03 test).
+
+### Scope 08 open DoD items (left `[ ]`)
+
+- `./smackerel.sh mcp` passthrough: the wrapper does `require_docker` then `docker compose exec smackerel-core smackerel-core mcp "$@"`. `remote-run` refuses `mcp` (allowlist), and the Air has no docker. Running the bare binary locally fails loud on missing config (`smackerel mcp: config load: missing required configuration: DATABASE_URL, ...`, exit 1), so it proves nothing about exit codes 0/1/2/3. Exit-code behaviour is covered at engine level (`TestGrantAdd_ConfirmationExitCodes_TP_08_05`, rc 1 and 3 asserted in TP-08-06), but the passthrough itself stays unproven.
+- Command to run on a host with docker and a running dev stack (`./smackerel.sh up` already done): `./smackerel.sh mcp client register --name demo --locality remote-inference; ./smackerel.sh mcp client issue <client_id>; ./smackerel.sh mcp grant add <client_id> toolset person-context; ./smackerel.sh mcp grant add <client_id> egress-class remote-inference` (expect exit 3), repeat with `--confirm-client-id <client_id>` (exit 0), `./smackerel.sh mcp client revoke <client_id> --reason demo`, and capture each real output for the `docs/Operations.md` runbook item.
+- Shared Infrastructure Impact Sweep: cannot be ticked. The existing Uncertainty Declaration stands: the canaries could not stay unchanged because the claims and registry models cannot coexist in `authz`, so the "unchanged canaries" clause is false as written.
+- `docs/Operations.md` runbook "every command executed": depends on the wrapper item above.
