@@ -13,6 +13,20 @@ ADVERSARIAL_PARENT_PID=""
 DOCKER_RUNNER_ID=""
 DOCKER_CANARY_ID=""
 
+# The Go tooling image is the single constant in smackerel.sh (SST for the
+# toolchain, R-DIR-07). The runner container this test waits for is started from
+# that image, so the image is READ from there rather than repeated here: a
+# hardcoded tag went stale when the constant moved from golang:1.25.10 to
+# golang:1.26.9, after which no container ever matched the ancestor filter and
+# the test failed with "did not start exactly one Go runner container" (the
+# nested run finished its Go tests unobserved). No fallback: an unreadable
+# constant is a hard failure, not a silent default.
+GO_TOOLING_IMAGE="$(sed -n 's/^SMACKEREL_GO_TOOLING_IMAGE="\(.*\)"$/\1/p' "$REPO_DIR/smackerel.sh" | head -n 1)"
+if [[ -z "$GO_TOOLING_IMAGE" ]]; then
+  echo "FAIL: cannot read SMACKEREL_GO_TOOLING_IMAGE from $REPO_DIR/smackerel.sh" >&2
+  exit 1
+fi
+
 marker_pids() {
   local marker="$1"
   local process_id command_args
@@ -168,7 +182,7 @@ wait_for_go_runner_container() {
 
   for attempt in $(seq 1 "$max_attempts"); do
     mapfile -t runner_ids < <(docker ps -q \
-      --filter "ancestor=golang:1.25.10-bookworm" \
+      --filter "ancestor=$GO_TOOLING_IMAGE" \
       --filter "network=smackerel-test_default")
     if [[ ${#runner_ids[@]} -eq 1 ]]; then
       DOCKER_RUNNER_ID="${runner_ids[0]}"
@@ -275,7 +289,7 @@ run_docker_runner_cleanup_check() {
   RUNNER_LOG="$(mktemp)"
   DOCKER_CANARY_ID="$(docker run -d --rm \
     --label "com.smackerel.e2e-child-run-id=$canary_label" \
-    golang:1.25.10-bookworm tail -f /dev/null)"
+    "$GO_TOOLING_IMAGE" tail -f /dev/null)"
   if [[ -z "$DOCKER_CANARY_ID" ]]; then
     e2e_fail "failed to start nonmatching Docker cleanup canary"
   fi
