@@ -53,7 +53,17 @@ audience → toolset∩scope∩data-scope → readiness → egress (§5). Projec
 type property, not a review property (§7). The write plane consumes `confirm.Machine` as a
 domain service, never as a transport (§8). Audit gets its own table, not `agent_traces` (§9).
 
-**Open Questions.** None blocking. OQ-SC05-1 (owner `bubbles.analyst`, decision path
+**Scope 08 decisions (recorded 2027-01-01, §10).** The MCP client registry is two-plus tables
+created by migration `069_mcp_client_registry.sql`; grants, revocation and the source
+allow-list are resolved from the registry on **every** request and the credential carries
+identity only (claims-borne grants are superseded); a credential is bound 1:1 to a client id
+and shown once; the operator surface is a `smackerel-core mcp` CLI group (no admin API); the
+`remote-inference` grant requires a typed-back `--confirm-client-id`; the operator effective
+view calls the same authorizer functions as `tools/list`. Flag projection: target is
+bundle-authoritative projection, interim is intent-only plus a parity guard, and the switch
+is an owner decision (OD-109-FLAG-PROJECTION, §10.10).
+
+**Open Questions.** One owner decision, not blocking Scope 08: OD-109-FLAG-PROJECTION (§10.10) — authorize platform-wide bundle-to-SST projection; the conservative interim ships without it. OQ-SC05-1 (owner `bubbles.analyst`, decision path
 operator): does the MCP authorization specification require an HTTP 403 `insufficient_scope`
 rather than the 200 tool-error-plus-header carriage chosen in §5? Not verifiable from this
 repo; current carriage stands until decided. UX-F-002 (`docs/smackerel.md` §17.1 missing from the §15
@@ -107,6 +117,7 @@ New tree under `internal/mcp/`. One responsibility per sub-package.
 | `internal/mcp/authz` | Audience verification, the toolset ∩ scope ∩ data-scope ∩ egress intersection (§5), and the scope-minimized `WWW-Authenticate` challenge. |
 | `internal/mcp/projection` | The §9 Projection Contract type and its constructors, plus the single `smackerel://` resource-URI constructor (§7). Structurally incapable of carrying raw content or a PII-bearing URI. |
 | `internal/mcp/refusal` | The seven-token closed vocabulary (§9A.1) and the four-field envelope (§9A.2). |
+| `internal/mcp/registry` | **(Scope 08, §10.)** The `MCPClient` and grant registry: persistence, lifecycle, the per-request resolver that feeds `authz`, and the operator mutations. Depends on `capability` and `audit`; `authz` depends only on a small resolver interface it declares itself, never on `registry`. |
 | `internal/mcp/audit` | The append-only MCP ledger writer (§9 here / §11 spec) and the `smackerel_mcp_*` metric family. |
 | `internal/mcp/transport` | JSON-RPC over stateless Streamable HTTP: `initialize`, `tools/list`, `tools/call`, `elicitation/create`; emits `resource_link` entries beside the typed payload and registers **no** `resources/list` (§9B.2); the §12 protocol-error-vs-tool-error split; mounting at `/mcp` in `cmd/core` wiring. |
 
@@ -411,10 +422,16 @@ document that mentions it must say exactly that (D1, §15).
 func List(cred Credential, now time.Time) []Descriptor   // pure in (manifest, cred, readiness)
 ```
 
-- **Per-request credential is the only authorization input.** The MCP specification permits
+- **Per-request inputs are the credential presented on this request and the registry rows
+  current at this request (§10.2).** Reconciled 2027-01-01: this bullet originally said the
+  credential was the *only* input, which made grants claims-borne and revocation impossible
+  before token expiry, contradicting §4 ("a single MCP registry row … effective on the client's
+  next request"). The registry read is not connection state: nothing is cached across requests.
+  The MCP specification permits
   the tool list to vary by *authorization*; it does not permit it to vary by *connection*.
-  The filter therefore reads the credential presented on **this** request and nothing else:
-  no session, no connection struct, no per-connection cache, no `initialize`-time snapshot.
+  The filter therefore reads the credential presented on **this** request and the registry
+  rows at **this** request, and nothing else: no session, no connection struct, no
+  per-connection or per-process cache, no `initialize`-time snapshot.
   This is also what makes revocation effective on the next request with no reconnect and no
   server push (OF-2 step 3, OF-5 step 2, D4 P-PULL).
 - **Determinism.** The manifest is a slice, never a map — Go randomizes map iteration, so a
@@ -725,11 +742,459 @@ prod monitoring, prod backup paths, or knb manifests (G115).
 
 ---
 
+## 10. Operator Client, Credential And Grant Surface (Scope 08)
+
+**Recorded 2027-01-01 by `bubbles.design`, closing D-08-1 … D-08-6 and adding D-08-7 and
+OPD-109-FLAG-PROJECTION.** Every decision below is derived from a fact read in the repository
+on that date (cited inline) and from four spec invariants: existence non-disclosure
+(R-109-UX12), read-only server, no defaults in SST, append-only ledger, and per-request
+revocation (§4, SCN-109-011). Nothing here edits `spec.md`.
+
+### 10.0 Verified facts this section rests on
+
+| Fact | Evidence |
+|---|---|
+| Highest migration on `origin/main` is `068_mcp_audit_ledger.sql`; the next number is **069**. | `git ls-tree origin/main internal/db/migrations/` at `1f5dce40`. |
+| Grants are claims-borne today: `buildCredential` reads `mcp:*` scope claims. No registry exists. | `internal/mcp/authz/authz.go` `buildCredential`. |
+| `IssueAndPersistOptions` has **no** `Audience` field; `IssueOptions` does. `IssueAndPersistToken` writes `auth_tokens`, whose `user_id` is a **FK to `auth_users`**. | `internal/auth/issue.go`; `internal/db/migrations/033_auth_per_user_bearer.sql`. |
+| `BearerStore.CountUsers` over `auth_users` gates the production bootstrap-token check. | `internal/auth/bearer_store.go` `CountUsers`; `cmd/core/wiring.go`. |
+| The **first-party** middleware verifies with `auth.VerifyAndParse` and never inspects `parsed.Audience`; it does not look the subject up either. | `internal/api/router.go:1059` (and `internal/api/web_login.go:224`). |
+| No production code mints a token carrying `aud`. | `grep Audience:` over `internal cmd` — only `internal/auth/verify.go` (parse) and test fixtures. |
+| `audit.Writer.Record` increments `smackerel_mcp_remote_egress_total` for every `remote-inference` row whose outcome is `authorized`/`degraded-fallback`/`execution-failed`. | `internal/mcp/audit/audit.go` `emit`. |
+| `transport.initialize` takes no credential and writes no ledger row. | `internal/mcp/transport/transport.go:135`. |
+| `internal/mcp/importedge_test.go` `TestPackageTree_SixSubpackages` pins the sub-package set. | `internal/mcp/importedge_test.go`. |
+| Operator CLIs are `smackerel-core <group>` subcommands reached through a `./smackerel.sh <group>` passthrough that `docker compose exec`s into the running core container. | `cmd/core/main.go:53`, `smackerel.sh` `auth)` case. |
+| `config/smackerel.yaml` `mcp.knowledge_server` is the only runtime source of the flag; no code or script reads `config/feature-flags.*.yaml`. | `scripts/commands/config.sh:1976`; `grep feature-flags` over `scripts smackerel.sh cmd internal`. |
+
+### 10.1 D-08-1 — Registry persistence (migration `069_mcp_client_registry.sql`)
+
+Three tables. Same conventions as `068`: **no DB-side DEFAULT**, the writer supplies every
+value including timestamps from an injected clock, closed vocabularies by `CHECK`, and a
+trigger-enforced history property.
+
+```sql
+CREATE TABLE IF NOT EXISTS mcp_clients (
+    client_id             TEXT        PRIMARY KEY,               -- 'mcpc_' || 32 hex (auth.GenerateTokenID)
+    display_name          TEXT        NOT NULL CHECK (display_name <> ''),
+    inference_locality    TEXT        NOT NULL,
+    requested_toolsets    TEXT[]      NOT NULL,                  -- informational (OF-1 step 1); NEVER authorizes
+    state                 TEXT        NOT NULL,
+    registered_at         TIMESTAMPTZ NOT NULL,
+    registered_by         TEXT        NOT NULL,
+    credential_token_id   TEXT        UNIQUE,                    -- the PASETO jti; the binding
+    credential_hash       TEXT        UNIQUE,                    -- auth.HashToken under auth.at_rest_hashing_key
+    credential_issued_at  TIMESTAMPTZ,
+    credential_expires_at TIMESTAMPTZ,
+    revoked_at            TIMESTAMPTZ,
+    revoked_by            TEXT,
+    revocation_reason     TEXT,
+    CONSTRAINT mcp_clients_locality_closed CHECK (inference_locality IN ('local-inference','remote-inference')),
+    CONSTRAINT mcp_clients_state_closed    CHECK (state IN ('registered','credentialed','revoked')),
+    CONSTRAINT mcp_clients_state_shape CHECK (
+        (state = 'registered'   AND credential_token_id IS NULL AND credential_hash IS NULL
+                                AND credential_issued_at IS NULL AND credential_expires_at IS NULL AND revoked_at IS NULL)
+     OR (state = 'credentialed' AND credential_token_id IS NOT NULL AND credential_hash IS NOT NULL
+                                AND credential_issued_at IS NOT NULL AND credential_expires_at IS NOT NULL AND revoked_at IS NULL)
+     OR (state = 'revoked'      AND revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND revocation_reason IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mcp_clients_live_name_idx ON mcp_clients (display_name) WHERE state <> 'revoked';
+
+CREATE TABLE IF NOT EXISTS mcp_client_grants (
+    grant_id    TEXT        PRIMARY KEY,                         -- auth.GenerateTokenID
+    client_id   TEXT        NOT NULL REFERENCES mcp_clients(client_id),
+    kind        TEXT        NOT NULL,
+    value       TEXT        NOT NULL CHECK (value <> ''),
+    granted_at  TIMESTAMPTZ NOT NULL,
+    granted_by  TEXT        NOT NULL,
+    revoked_at  TIMESTAMPTZ,
+    revoked_by  TEXT,
+    CONSTRAINT mcp_client_grants_kind_closed CHECK (kind IN ('toolset','data-scope','egress-class')),
+    CONSTRAINT mcp_client_grants_value_shape CHECK (
+        kind = 'toolset'
+     OR (kind = 'data-scope'  AND value = 'corpus')
+     OR (kind = 'egress-class' AND value = 'remote-inference')),
+    CONSTRAINT mcp_client_grants_revoke_pair CHECK ((revoked_at IS NULL) = (revoked_by IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mcp_client_grants_active_idx
+    ON mcp_client_grants (client_id, kind, value) WHERE revoked_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS mcp_client_sources (                  -- D-08-7
+    client_id TEXT NOT NULL REFERENCES mcp_clients(client_id),
+    source_id TEXT NOT NULL CHECK (source_id <> ''),
+    added_at  TIMESTAMPTZ NOT NULL, added_by TEXT NOT NULL,
+    removed_at TIMESTAMPTZ, removed_by TEXT,
+    CONSTRAINT mcp_client_sources_remove_pair CHECK ((removed_at IS NULL) = (removed_by IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mcp_client_sources_active_idx
+    ON mcp_client_sources (client_id, source_id) WHERE removed_at IS NULL;
+```
+
+Rationale, each traceable to an invariant:
+
+- **Toolset values are validated in Go against `capability.Toolsets`, not by `CHECK`.** The
+  toolset set is a hand-maintained Go manifest that the deferred write plane (§8) will grow;
+  a `CHECK` would force a migration per toolset. The two closed single-member kinds
+  (`corpus`, `remote-inference`) are in SQL because they are part of the security model.
+- **Lifecycle is stored as three values and derived as five (§10.7).** `granted` and `active`
+  are display states computed from rows; storing them would put a **write on the `/mcp`
+  request path** (first authorized request → `active`), violating the read-only server
+  invariant for no authorization benefit.
+- **One credential per client, for life** (columns on `mcp_clients`, no credentials table).
+  OF-5 step 4 makes re-issue a *new* client id, so a separate table buys nothing and allows
+  the wrong state (two live credentials for one client).
+- **History is kept.** Revoked grants and sources stay as rows. Two triggers (style of `068`):
+  `DELETE` on all three tables is rejected, and an `UPDATE` that moves `mcp_clients.state`
+  *out of* `revoked` is rejected, so a revoked identity can never be resurrected (OF-5 step 4).
+  The partial unique indexes make "one active grant per (client, kind, value)" a database
+  fact, so a racing double-grant cannot produce two rows.
+- `client_id` in `mcp_audit_ledger` stays a plain column (no FK): the ledger is append-only
+  and must outlive and not depend on registry rows.
+
+### 10.2 D-08-2 — Grant source of truth at request time: **the registry, per request**
+
+**Decision.** Claims are identity only. Gate 1 keeps its two checks (signature/expiry/issuer,
+then POSITIVE audience equality — unchanged), then adds **gate 1b: registry resolution**. The
+authorizer reads grants, locality, revocation and the source allow-list from the registry on
+every request, keyed by the verified token's `sub` (client id) and `jti` (token id).
+`mcp:*` scope claims in a presented token are **ignored** (never parsed, never a grant).
+
+**Why, from the spec's own invariants (and the conflict resolved).** Design §4 reason 4 and
+spec OF-5 step 2 require "a single MCP registry row … effective on the client's next
+request". A claims-authoritative model with a token deny-list can revoke a *whole token* but
+cannot revoke or add *one grant* (the corpus data scope, `remote-inference`) without re-issuing
+the token, and OF-2 step 5 requires exactly that ("revoking the data scope alone withdraws
+`memory.*` while leaving every other granted toolset intact", next request, no reconnect). A
+deny-list also leaves a second source of truth (token says granted, list says denied) whose
+divergence is silent. The code (`buildCredential`) implemented the claims model; **the design
+is right and the code is the conflict**. Design §5's "credential is the only input" sentence is
+reconciled above; `authz.go`'s package comment and its "Every grant the authorizer reads is a
+PASETO scope claim" block are **superseded** (§10.11), and SCN-109-011's wording "and nothing
+else" is read as "no session and no connection state" (a registry row is neither).
+
+**Contract (package `authz` declares it; `registry` implements it; `authz` never imports `registry`):**
+
+```go
+type ClientResolver interface {
+    // One statement, one snapshot: the client row, its ACTIVE grants and its ACTIVE sources.
+    Resolve(ctx context.Context, clientID, tokenID string) (ResolvedClient, error)
+}
+var (
+    ErrClientNotActive     error // unknown client, state revoked, or jti != registered credential_token_id
+    ErrRegistryUnavailable error // the lookup itself failed
+)
+// One constructor for the request path AND the operator view (D-08-6):
+func NewCredential(c ResolvedClient, tokenID string) Credential
+```
+
+| Situation at `/mcp` | Result | Why |
+|---|---|---|
+| Valid signature + audience, client `credentialed`, `jti` matches | `Credential` built from registry rows | normal path |
+| Unknown client id, `state=revoked`, or `jti` differs from the bound credential | HTTP 401 with the **same** challenge as "token did not verify"; `slog` reason `client-not-active`; no tool executes | no oracle distinguishing "never existed" from "revoked"; the holder of a once-valid token learns nothing extra |
+| Registry read fails | HTTP 503, **no** challenge, no stale fallback; `slog` reason `registry-unavailable` | fail closed; a cached grant would reintroduce stale authority. No cache exists anywhere (an in-process cache with NATS invalidation is the same mechanism spec 044 needs a backstop for; it would make "next request" a probabilistic claim) |
+
+Gate-1 rejections (including a revoked client) write **no ledger row**, exactly as bad-signature
+and wrong-audience rejections do today (`transport.go` logs only, because `client_id` is
+`NOT NULL` and an unverified subject must not be recorded). The revocation itself is a ledger
+row (§10.6); OF-5 step 3's "what did the compromised credential reach" is answered by the rows
+written *before* revocation. Attempts after revocation are visible in the structured log only.
+This is a stated, accepted asymmetry, not an oversight.
+
+**Cost.** One indexed single-statement read per `/mcp` request (PK lookup on `mcp_clients`,
+index on `(client_id, kind, value)` for grants). `/mcp` is pull-only at agent rate, and the
+guarantee is worth the round trip.
+
+### 10.3 D-08-3 — Credential binding, show-once, re-issue
+
+- **Binding.** The PASETO carries `sub = client_id`, `jti = credential_token_id`,
+  `aud = mcp.audience`, **no `scope` claim**. The registry stores `credential_token_id` and
+  `credential_hash`; gate 1b requires `jti` equality, so only the one issued credential
+  resolves, even if another token for the same `sub` were ever signed.
+- **MCP clients do not enter `auth_users` / `auth_tokens`.** The command mints with
+  `auth.IssueToken` (which already supports `Audience`) plus `auth.GenerateTokenID` and
+  `auth.HashToken`, **not** `auth.IssueAndPersistToken`. Reasons: that helper has no
+  `Audience` field; `auth_tokens.user_id` is a FK to `auth_users`, so using it would enrol every
+  MCP client as a first-party principal, polluting `auth list-users`, skewing
+  `CountUsers`-gated production bootstrap, and putting MCP credentials in the first-party
+  rotation and revocation flows. `internal/auth` is **not** modified for issuance, and
+  `auth enroll|rotate` are untouched (change boundary holds).
+- **Lifetime.** New SST key `mcp.credential_ttl_hours` (required, no code default, emitted
+  `SMACKEREL_MCP_CREDENTIAL_TTL_HOURS` with `${VAR:?}`, parsed like the other `mcp.*` ints).
+  Initial value **8760** (one year): revocation is instantaneous (§10.2), so a long TTL is safe;
+  an expired credential requires a **new client** (same as re-issue). The value is operator
+  configuration, not derivable from the repo; the owner may tighten it.
+- **Show-once.** The wire token is written to **stdout only**, after the registry transaction
+  committed. It is never logged (the command must not pass it to `slog`), never stored in
+  clear (only `credential_hash`), and not reproducible. `issue` on a client that is not
+  `registered` is refused (exit 1). If stdout is lost after commit the credential is lost: the
+  operator revokes that client and registers a new one. `show`/`list` never print it.
+- **Re-issue = new identity (OF-5 step 4).** `register` always mints a new `client_id`; there is
+  no `re-issue` verb. A revoked id can never be credentialed or granted again (trigger +
+  state guard). Grants are not copied; TP-08-01 asserts a fresh id has zero grants.
+- **Security corollary — F-109-D3-REVERSE (new finding, blocks Scope 08).** D3 forbids MCP
+  from accepting foreign tokens; the mirror is also required and is **not enforced today**:
+  `bearerAuthMiddleware` (`router.go:1059`) and the web-login verifier (`web_login.go:224`)
+  accept any token signed by the active key and never read `aud`. Until now no production
+  token carried `aud`, so this was latent; Scope 08's `issue` command makes MCP-audience tokens
+  real, and one presented to `/api/*` would authenticate as an unscoped first-party session
+  (and pass while spec 108 runs in OBSERVE). **Decision:** first-party verification adds a
+  positive allow-list `auth.FirstPartyAudienceAllowed(a) == a ∈ {"", AudienceAPIBearer,
+  AudienceBrowserSession}`, applied at both call sites; any other audience is a 401 with the
+  existing generic body. It is a closed positive set (no production code mints any other
+  audience, verified above), not a negative `aud != "smackerel-mcp"` filter, so a future
+  audience is denied by default. This is an additive change to `internal/api` and
+  `internal/auth` and requires a Change Boundary amendment in `scopes.md`.
+
+### 10.4 D-08-4 — Operator surface: CLI only
+
+**Decision.** A `smackerel-core mcp …` subcommand group (file `cmd/core/cmd_mcp.go`), mirroring
+`cmd_auth.go` (`loadAuthCLIConfig`, `openReplayPool`, `smackerel-cli@<host>` operator identity)
+and reached by a new `mcp)` case in `smackerel.sh` that copies the `auth)` passthrough
+(`require_docker`, `smackerel_generate_config`, `docker compose exec smackerel-core
+smackerel-core mcp "$@"`, no flag rewriting). **No admin HTTP API in this spec.** Reasons:
+the highest-consequence mutation in the product (`remote-inference`, D1) must not ride a
+network surface whose own authentication and mutation-trust design (spec 044 admin handlers,
+spec 116 exposure preconditions) is unfinished; the CLI's authority is host access plus the DB
+credential already in the container, and the request path needs no push from it because it
+reads the DB per request (§10.2). An admin API, if wanted, is a follow-up spec that calls the
+same `internal/mcp/registry` service functions; nothing here precludes it.
+
+| Command | Effect (each transactional; mutations also write a ledger row, §10.6) |
+|---|---|
+| `mcp client register --name N --locality {local-inference\|remote-inference} [--toolset T]…` | new `client_id`, state `registered`; prints id. No ledger row (grants nothing). |
+| `mcp client issue <client_id>` | mints, persists hash, state → `credentialed`, prints credential **once**. No ledger row. |
+| `mcp client revoke <client_id> --reason R` | state → `revoked`; ledger `operator.revoke-client`. Effective on the next request. |
+| `mcp client list` / `mcp client show <client_id>` | registry view with derived state (§10.7). |
+| `mcp client effective <client_id>` | the effective view (§10.8). |
+| `mcp grant add <client_id> <toolset\|data-scope\|egress-class> <value> [--confirm-client-id ID]` | new active grant; ledger `operator.grant:<kind>:<value>`. |
+| `mcp grant revoke <client_id> <kind> <value>` | sets `revoked_at`; ledger `operator.revoke:<kind>:<value>`. |
+| `mcp source add\|remove <client_id> <source_id>` | D-08-7; ledger `operator.source-add\|source-remove:<id>`. |
+
+Output: aligned text by default, `--json` for scripts and tests (so TP-08-06 never scrapes
+text). Exit codes follow `cmd_auth.go`: `0` success (an already-active grant is a no-op reported
+as success with a note), `1` command failure (including "no active grant to revoke"),
+`2` invocation error, **`3` confirmation required** (state unchanged). Validation (unknown
+toolset, revoked client, duplicate name among live clients) happens before any write. Grants
+to a `revoked` client are refused.
+
+Idempotence rule: a repeated `grant add` of an already-active grant, or a repeated
+`revoke`, writes **no** second ledger row, so ledger rows equal operator decisions.
+
+### 10.5 D-08-5 — `remote-inference` confirmation (R-109-UX8)
+
+**Decision.** Confirmation is a typed-back client id, stateless and non-interactive:
+
+1. `mcp grant add <cid> egress-class remote-inference` **without** `--confirm-client-id`
+   prints the consequence in plain language — projections for this client will reach a hosted
+   model; Smackerel **cannot verify** the client's declared locality (D1 is administrative and
+   auditable, not cryptographic); revocation is forward-only and cannot recall projections
+   already sent — plus the client's display name, declared locality, and the exact command to
+   re-run. It exits `3`. **Nothing is persisted**, so abandonment is the default state and
+   "unchanged" is trivially true, with no pending-confirmation state to expire or leak.
+2. The grant is created only if `--confirm-client-id` is **byte-for-byte equal** to the
+   positional `<cid>` **and** that id names an existing, non-revoked client. A mismatch, a
+   different client's id, or a prefix is exit `2`, state unchanged, no ledger row.
+3. The flag is honoured only for `egress-class remote-inference`. There is no `--yes`, no
+   environment variable, no stdin prompt (a `docker compose exec` passthrough is not a
+   reliable TTY), and no wildcard or "all clients" form (R-109-UX8: never a default, never
+   inherited, never a train flag).
+4. Success writes the grant and the ledger row **in one transaction**:
+   `client_id=<cid>`, `egress_class=remote-inference`, `outcome=authorized`,
+   `tool=operator.grant:egress-class:remote-inference` (OF-3 step 3).
+5. Revoking needs no confirmation (it moves toward safety) and writes its own row.
+
+### 10.6 Ledger encoding of operator decisions (R-109-UX9, OF-3 step 3/6, OF-5 step 1)
+
+The ledger keeps exactly its eight columns and closed vocabularies; nothing in `068` changes.
+Operator decisions reuse them:
+
+| Column | Operator row |
+|---|---|
+| `client_id` | the client acted on |
+| `tool` | reserved prefix `operator.`: `operator.grant:<kind>:<value>`, `operator.revoke:<kind>:<value>`, `operator.revoke-client`, `operator.source-add:<id>`, `operator.source-remove:<id>` |
+| `toolset` | the toolset id for `kind=toolset`, else `NULL` |
+| `outcome` | `authorized` (the operator's action was authorized and executed; the seven-token set has no "revoked" and R-109-UX1 forbids adding one, so the verb lives in `tool`) |
+| `egress_class` | for an `egress-class` grant/revoke: `remote-inference`; otherwise the client's declared `inference_locality` (the column is `NOT NULL`) |
+| `denial_reason`, `trace_token` | `NULL` |
+
+`tool` is never attacker-supplied: an invocation of a name outside the D5 inventory records
+`tool = NULL` (`068` header), so no client can forge an `operator.*` row.
+
+**Counter parity (resolves a spec tension).** OF-3 step 3 requires the grant row to carry
+`egress_class=remote-inference`, while OF-4 step 3 equates `smackerel_mcp_remote_egress_total`
+with the count of `remote-inference` rows. They agree only if operator rows are excluded from
+both sides. So: `audit.Writer` gains `RecordOperator(ctx, ex Execer, e OperatorEntry)` that
+accepts a `pgx.Tx` (registry change and ledger row commit atomically — no grant without a row,
+no row without a grant), validates the `operator.` prefix, and **does not** call `emit`'s
+invocation or remote-egress counters. The OF-4 cross-check query is
+`egress_class='remote-inference' AND (tool IS NULL OR tool NOT LIKE 'operator.%')`
+(documented in `docs/Operations.md`); listing the operator rows is `tool LIKE 'operator.%'`. (`NULL`-safe: an unknown-name invocation records `tool = NULL` and must stay in the invocation set.)
+`spec.md` OF-4 step 3 wording ("row count") should be tightened by `bubbles.analyst`; this
+design does not edit it.
+
+### 10.7 Lifecycle: stored vs derived
+
+Stored `state ∈ {registered, credentialed, revoked}`. Display state (operator views only;
+**never** consulted by authorization, which reads stored state and grant rows):
+
+```
+revoked      if stored == revoked
+active       if credentialed AND EXISTS ledger row (client_id, outcome='authorized', tool IS NULL OR tool NOT LIKE 'operator.%')
+granted      if credentialed AND >=1 active grant
+credentialed if credentialed
+registered   otherwise
+```
+
+Transitions are `registered → credentialed → revoked` and `registered → revoked` only
+(`registry.Lifecycle` rejects all others; the trigger rejects leaving `revoked`).
+
+### 10.8 D-08-6 — Effective view calls the authorizer
+
+**Decision.** `mcp client effective` builds the client's `Credential` with the **same**
+`authz.NewCredential(registry.Resolve(...))` the request path uses and runs **the same pure
+authz functions** on the same manifest; it contains no set logic of its own. To make
+"same function" structural rather than aspirational, `authz` is refactored so that
+`visible` is composed of an exported `Gate2(d, c)` (toolset ∩ data scope) and a readiness
+step, and a new pure `Effective(manifest, c) []EffectiveTool` reports per tool: gate 2 result
+(with the `Decision.Operator` reason), and the gate-4 result via `Authorize`. `List` is
+`Effective` filtered by gate 2 ∧ readiness; both call one `Gate2`.
+
+**Gate 3 is not evaluated by the CLI.** Readiness is server state (§5 "Honest caveat"), and
+the CLI process holds none of the wired services, so any readiness it computed would be
+fiction. The view says so on its first line. The OF-2 step 6 invariant is therefore defined
+exactly as §5 already defines tools/list invariance: **equality with the client's
+`tools/list` at a pinned readiness state**, and TP-08-04 pins it, for every combination of
+grants. Anything gate 3 additionally hides is in `smackerel_server_context`'s status list.
+
+Output per client (after the registry header):
+
+```
+EFFECTIVE (gates 2 and 4; gate 3 readiness is server state and is not evaluated here)
+  tool                       listed   invocation
+  smackerel_server_context   yes      allowed
+  memory.search              yes      refused: unauthorized-egress-class  (fix: grant add <cid> egress-class remote-inference --confirm-client-id <cid>)
+INERT GRANTS (granted, but the client sees nothing from them)
+  toolset memory-read        corpus data scope not granted               (fix: grant add <cid> data-scope corpus)
+  toolset hospitality-read   exports no tools in this build              (BUG-019-003; Scope 06)
+```
+
+- Inert classification uses `Authorize(...).Operator` (already "corpus data scope not granted")
+  for tools of a granted toolset that fail gate 2, and "exports no tools" when the manifest has
+  zero descriptors for a granted toolset. The operator is told the truth the client must not
+  be (R-109-UX13); the client side stays Case A byte-for-byte.
+- A `hospitality-read` grant is recorded and reported inert until Scope 06 registers its
+  descriptor; the BUG-019-003 **reason text** is Scope 06's (T9). Scope 08 must not invent it.
+
+### 10.9 D-08-7 — Source allow-list (added; derived from existing behavior)
+
+`authz.Credential.AllowedSources` (F-109-006, `mcp:source-*` claims) is a **narrowing** of the
+corpus data scope and is consumed by `SourceFilter()` in the SQL seam. With claims no longer
+authoritative it would be unreachable outside tests. It therefore moves to
+`mcp_client_sources` (§10.1), set by `mcp source add|remove`, resolved per request with the
+grants. Semantics are unchanged: **no active row = not source-restricted**; one or more =
+only those sources. It is not a fourth `GrantKind` (it restricts, it does not grant), so the
+closed `GrantKinds` set stays three. This is not an OF-1…OF-5 flow and the spec is silent on
+an operator story; the owner may instead declare source restriction test-only and drop the
+table, in which case `AllowedSources` must be deleted from `Credential` rather than left
+settable by nothing.
+
+### 10.10 OPD-109-FLAG-PROJECTION — decision
+
+**Facts (§10.0):** `mcp.knowledge_server` is the only runtime source; `config generate` does
+not read `config/feature-flags.<train>.yaml`; the spec 108 precedent *documented* "the bundle
+is the operator's per-train source; `config generate` compiles it into the env file"
+(`specs/108…/design.md` §4) but the shipped generator reads only SST, and 108's flag is `false`
+in both trains so the gap never showed. `release-trains.yaml` maps `next → staging`, `mvp →
+prod`, yet `config generate`'s environments are `dev`, `test`, `self-hosted` with **no
+train→environment mapping**, and `self-hosted` is the single production-class seam for both.
+Consequence today: a `next` promotion that the bundle says is default-ON boots with `/mcp`
+unmounted, and no SST setting can differ between the `mvp` and `next` slots without editing
+`smackerel.yaml` per deployment (defeating build-once-deploy-many, G081).
+
+**Long-term correct option: (a) bundle authoritative, projected per train at bundle-emit time.**
+Justification: the per-train difference **is** the bundle's purpose (release-train model, G081,
+G111); two independently editable sources for one fact (bundle says ON, SST says OFF) is the
+defect class the `no-defaults` policy exists to prevent; and (b) cannot express the `next`
+default-ON intent at all without per-deployment edits. Shape of (a): `config generate --bundle
+--train <id>` reads `flags_bundle` from `config/release-trains.yaml`; a declared mapping
+`feature_flag_projection: {mcpKnowledgeServer: mcp.knowledge_server, corpusGrantEnforcement:
+auth.corpus_grant_enforcement, …}` in `config/smackerel.yaml` names which SST keys a bundle
+flag drives; in train mode the bundle value **replaces** the SST value for mapped keys, a
+bundle flag with no mapping or a mapped key absent from SST is a generate-time failure, and
+dev/test keep SST plus `environments.<env>` overrides (no train there). Precedence is stated,
+not implied: bundle(train) > environment override > SST base.
+
+**Why this is not decided unilaterally.** It changes a platform pipeline shared by specs 083,
+085, 108 and 109, the `bubbles.train` cut/promote flow and the knb deploy adapter, and needs
+facts not in this repository (whether a deploy consumes `--bundle` once per train or per
+slot; whether `self-hosted` is to be split per train). That is a product/operator decision.
+
+**Conservative default shipped now: (b) intent-only + parity guard (Scope 09).** No production
+behavior changes; the intent/runtime gap is made **loud and bounded** instead of silent:
+
+1. `internal/config/mcp_flag_bundle_contract_test.go` (pattern and helpers:
+   `corpus_grant_flag_contract_test.go`, live files plus adversarial fixtures through the same
+   validator) asserts, against the live `release-trains.yaml`, both bundles and
+   `smackerel.yaml`: every train bundle declares `mcpKnowledgeServer`; exactly the spec's
+   `releaseTrain` (`next`) is `true`; **the SST base value may be `true` only if every train's
+   bundle is `true`** (so an edit can never switch `/mcp` on in `mvp` by way of the shared SST
+   key, the dangerous direction); and the known divergence (`next` bundle `true`, SST base
+   `false`) is asserted as an **explicitly recorded, named state** referencing this decision,
+   so it cannot drift unnoticed in either direction.
+2. A truth-pin: the same test asserts `scripts/commands/config.sh` and `smackerel.sh` contain no
+   code reference to `feature-flags.` other than comments. When projection (a) lands, this
+   assertion fails by design and the guard is replaced by the projection's own test (a `next`
+   render sets `SMACKEREL_MCP_KNOWLEDGE_SERVER=true`; an `mvp` render sets `false`).
+3. `docs/Operations.md` states, without hedging, that the `next` bundle is intent only and that
+   mounting `/mcp` in a deployed slot currently requires the `mcp.knowledge_server` SST change
+   plus regenerate and redeploy, and the release evidence for a `next` promote must include a
+   `/mcp` reachability check.
+
+**Owner decision requested (recorded as data, not blocking Scope 08): OD-109-OWNER-1.**
+Authorize option (a) platform-wide (all four flags), and state how a train maps to a deploy
+bundle (per-train bundle emission vs per-slot). Owner of the implementation if authorized:
+`bubbles.devops` (`config.sh`, release-train plumbing) with `bubbles.train`. Until decided,
+Scope 09 stands as the shipped state.
+
+### 10.11 Superseded by this section, and consumer impact
+
+- **Superseded (D-08-2):** `authz.go` package comment ("authorizes every request from the
+  credential presented on THAT request and nothing else") and the claims-borne grant
+  vocabulary block (`toolsetScopePrefix`, `dataScopePrefix`, `sourceScopePrefix`,
+  `ScopeEgressRemoteGrant` as a *grant*, `ScopeLocalityRemote`) and `buildCredential`'s scope
+  parsing. **`ScopeEgressRemoteGrant` is retained only as the one-scope step-up challenge
+  string** (`StepUpChallenge`, Case C), which is a challenge name, not a grant carrier.
+- **Superseded (§5):** "Per-request credential is the only authorization input".
+- **Consumer impact the plan must sweep:** `internal/mcp/mcptest` (`Mint` with scope claims →
+  registry-backed fixture; unit lanes use an in-memory `ClientResolver`, integration and e2e
+  use Postgres, never a mock of the database); every Scope 01–05 test that mints scope
+  claims; `authz.go:346` `docs/Operations.md — "Grant or revoke remote-inference"` (must resolve
+  to the runbook heading Scope 08 writes); `internal/mcp/importedge_test.go`
+  `TestPackageTree_SixSubpackages` and the §2 table (now seven sub-packages, `registry`);
+  `transport.initialize` (must take the credential and write the `authorized` row OF-1 step 3
+  requires; verified absent today); `docs/API.md`'s credential paragraph.
+
+### 10.12 Residual risks (stated, not hidden)
+
+- The declared `inference_locality` and the `remote-inference` confirmation remain
+  administrative (D1); nothing in §10 makes them cryptographic.
+- Host access to the container can edit registry rows directly in SQL; the ledger row is
+  written by the CLI, not by a trigger, so a hand-edit leaves no row. Accepted: host access is
+  the trust boundary of the CLI surface (`auth` has the same property). A database trigger that
+  writes the ledger row from grant inserts/updates would close it, at the cost of moving the
+  `client_id`/`egress_class` encoding into SQL; deferred, recorded here.
+- A DB outage denies all `/mcp` traffic (fail closed by design, §10.2).
+
+---
+
 ## Complexity Tracking
 
 | Deviation from the simplest viable approach | Simpler alternative considered | Why rejected |
 |---|---|---|
 | A new `internal/mcp/` registry instead of reusing `internal/agent` | Filter `agent.All()` down to real tools | Fail-open: F-109-005's 19 non-capabilities grow under a different contract, so a new stub ships to foreign agents by default (SCN-109-004). |
+| Grants, revocation and the source allow-list resolved from a registry on every request (§10.2) | Keep claims-borne grants and add a token deny-list | A deny-list revokes a whole token but cannot revoke one grant (OF-2 step 5) and leaves two silently divergent sources of truth; one indexed read per request is the price of "next request" being a guarantee. |
+| MCP credentials minted with `auth.IssueToken` into `mcp_clients`, not `auth_tokens` (§10.3) | `IssueAndPersistToken` (one issuance path) | It has no `Audience` field and `auth_tokens.user_id` FKs `auth_users`, which would enrol MCP clients as first-party principals and skew `CountUsers`-gated bootstrap. |
+| Operator CLI only, no admin API (§10.4) | Admin API beside the CLI | The highest-consequence grant must not ride a network surface whose authentication design is unfinished; an API can later call the same registry service. |
+| Interim intent-only flag plus parity guard, projection deferred to an owner decision (§10.10) | Implement bundle projection now | It reshapes a pipeline shared by four specs and the deploy adapter and needs train-to-deploy facts absent from the repo. |
 | A third `Grant` kind (`data-scope`) rather than two | Fold the corpus grant into the `memory-read` toolset grant | Silently deletes a gate D5 and §8.2 both state, and leaves a future second data scope no axis to attach to (§4). |
 | A dedicated audit table rather than `agent_traces` | Reuse the existing trace table | Different semantics (no band, no scenario, no LLM turn) and it turns OF-4's one-filter question into a cross-semantic join (§9.1). |
 | Consuming `confirm.Machine` directly rather than registering a transport | Register MCP as a fourth `TransportAdapter` | Inherits the band-LOW capture-acknowledgement path, making the R-109-UX21 forbidden string reachable by construction (§8). |

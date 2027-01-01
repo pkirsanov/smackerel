@@ -595,6 +595,25 @@
         "spec.md"
       ],
       "summary": "Mode transition on operator directive: product-to-planning had reached its specs_hardened ceiling; the section 18 operator review gate closed RATIFIED on 2026-07-29, so the second delivery condition was already satisfied. The packet moves to full-delivery / in_progress and the spec.md workflow-mode header is corrected; Gate G073 source-edit lockout is released with the mode. No implementation code was written by this transition and no tests were executed. certification.* is deliberately untouched and remains owned by bubbles.validate. Scope 06 remains blocked on BUG-019-003, unchanged."
+    },
+    {
+      "agent": "bubbles.design",
+      "mode": "full-delivery",
+      "phasesExecuted": [
+        "design"
+      ],
+      "startedAt": "2027-01-01T14:44:00Z",
+      "finishedAt": "2027-01-01T14:44:00Z",
+      "durationUnmeasured": true,
+      "durationUnmeasuredReason": "Single design session; no clock span captured, declared rather than backfilled.",
+      "statusBefore": "in_progress",
+      "statusAfter": "in_progress",
+      "outcome": "completed_owned",
+      "artifactsWritten": [
+        "design.md",
+        "state.json"
+      ],
+      "summary": "Closed D-08-1..D-08-6, added D-08-7 (source allow-list) and decided OPD-109-FLAG-PROJECTION in design.md section 10 (registry migration 069, per-request registry resolution superseding claims-borne grants, credential binding outside auth_users, CLI-only operator surface, typed-back client-id confirmation, authorizer-backed effective view, operator ledger encoding, first-party audience allow-list finding F-109-D3-REVERSE, flag projection target (a) with shipped interim (b)+parity guard and owner decision OD-109-OWNER-1). Reconciled design section 5 and section 2. No certification.* written, no code, no scope status change."
     }
   ]
 }
