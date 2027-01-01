@@ -141,9 +141,12 @@ func TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05(t *te
 		momentum        float64
 		n30             int
 	}{
+		// topics.momentum_score is a 4-byte REAL (24-bit mantissa): 1e9 and
+		// 1e9-1 collapse to the same float, so the fixtures are spaced far
+		// beyond float32 resolution and the ordering is deterministic.
 		{"tp0205-h-" + suffix, hot, "hot", 1e9, 41},
-		{"tp0205-a-" + suffix, active, "active", 1e9 - 1, 17},
-		{"tp0205-d-" + suffix, "tp0205-dormant-" + suffix, "dormant", 1e9 + 5, 99}, // highest momentum but NOT active
+		{"tp0205-a-" + suffix, active, "active", 9e8, 17},
+		{"tp0205-d-" + suffix, "tp0205-dormant-" + suffix, "dormant", 1.1e9, 99}, // highest momentum but NOT active
 	} {
 		if _, err := s.pool.Exec(ctx, `INSERT INTO topics (id, name, state, momentum_score, capture_count_30d) VALUES ($1,$2,$3,$4,$5)`,
 			tp.id, tp.name, tp.state, tp.momentum, tp.n30); err != nil {
