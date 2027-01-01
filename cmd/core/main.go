@@ -319,6 +319,11 @@ func run() error {
 					return fmt.Errorf("mcp memory-read domain service: %w", merr)
 				}
 				ctxSources.Memory = mem
+				people, perr := mcpdomain.NewPersonSource(svc.pg.Pool)
+				if perr != nil {
+					return fmt.Errorf("mcp person-context domain service: %w", perr)
+				}
+				ctxSources.People = people
 			}
 		}
 		if err := mountMCP(router, mcpCfg, cfg, auditDB, version, ctxSources); err != nil {

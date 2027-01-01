@@ -201,7 +201,13 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 	if err != nil {
 		return fmt.Errorf("mcp: memory-read manifest is invalid: %w", err)
 	}
-	manifest, err := capability.Manifest(ctxManifest, memManifest)
+	personManifest, err := capability.PersonManifest(capability.PersonDeps{
+		People: ctxSources.People, ToolTimeout: settings.ToolTimeout,
+	})
+	if err != nil {
+		return fmt.Errorf("mcp: person-context manifest is invalid: %w", err)
+	}
+	manifest, err := capability.Manifest(ctxManifest, memManifest, personManifest)
 	if err != nil {
 		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
 	}

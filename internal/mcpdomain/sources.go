@@ -30,6 +30,10 @@ type Sources struct {
 	// routing.Executor over the corpus store. Nil registers its tools
 	// not-ready.
 	Memory capability.MemorySource
+	// People backs the `person-context` toolset (spec 109 SCOPE-04): the
+	// person/entity service over the people table. Nil registers its tool
+	// not-ready.
+	People capability.PersonSource
 }
 
 // digestBriefSource adapts the synthesis service (internal/digest) to the
@@ -103,4 +107,10 @@ func NewMemorySource(db Querier, cfg config.RetrievalRoutingConfig) (capability.
 		return nil, fmt.Errorf("mcpdomain: routing executor: %w", err)
 	}
 	return NewMemory(exec, corpus, reg)
+}
+
+// NewPersonSource wires the `person-context` domain service over the existing
+// people and edges tables. It opens no second store.
+func NewPersonSource(db Querier) (capability.PersonSource, error) {
+	return NewPeople(db)
 }

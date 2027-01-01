@@ -172,3 +172,46 @@ func TestMarshal_NeverEmitsRawContentKey_AndDetectorFires(t *testing.T) {
 		t.Fatalf("wire object has %d keys %v, want 16", len(keys), keys)
 	}
 }
+
+// TP-04-01 support — projection.Person is closed in the same way as Artifact:
+// the json field set equals PersonClosedFieldSet in both directions, no open
+// kind, and none of the forbidden fields exists.
+func TestPersonTypeIsClosed_TP_04_01(t *testing.T) {
+	typ := reflect.TypeOf(Person{})
+	got := map[string]bool{}
+	for i := 0; i < typ.NumField(); i++ {
+		f := typ.Field(i)
+		if f.Anonymous {
+			t.Errorf("field %s embeds a type", f.Name)
+		}
+		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "" || name == "-" || strings.Contains(opts, "inline") {
+			t.Errorf("field %s has a bad json tag %q", f.Name, f.Tag.Get("json"))
+		}
+		assertClosedKind(t, f.Name, f.Type)
+		got[name] = true
+	}
+	want := map[string]bool{}
+	for _, n := range PersonClosedFieldSet {
+		want[n] = true
+	}
+	for n := range got {
+		if !want[n] {
+			t.Errorf("Person carries field %q outside the closed set", n)
+		}
+	}
+	for n := range want {
+		if !got[n] {
+			t.Errorf("closed field %q is missing from Person", n)
+		}
+	}
+	for _, forbidden := range []string{"content_raw", "external_ref", "email", "phone", "notes", "follow_ups", "interests", "aliases", "context"} {
+		if got[forbidden] {
+			t.Errorf("Person must never carry %q", forbidden)
+		}
+	}
+	b, err := json.Marshal(Person{PersonID: "p_1"})
+	if err != nil || ContainsRawContentKey(b) {
+		t.Fatalf("marshal %s: %v", b, err)
+	}
+}
