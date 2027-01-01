@@ -25,9 +25,11 @@ import (
 	"github.com/smackerel/smackerel/internal/db"
 	"github.com/smackerel/smackerel/internal/mcp/audit"
 	"github.com/smackerel/smackerel/internal/mcp/authz"
+	"github.com/smackerel/smackerel/internal/mcp/capability"
 	"github.com/smackerel/smackerel/internal/mcp/mcptest"
 	"github.com/smackerel/smackerel/internal/mcp/registry"
 	"github.com/smackerel/smackerel/internal/mcp/registry/opcli"
+	"github.com/smackerel/smackerel/internal/mcp/transport"
 )
 
 type opStack struct {
@@ -211,6 +213,23 @@ func TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09(t *testing.T) {
 	if !errors.Is(oerr, authz.ErrRegistryUnavailable) {
 		t.Fatalf("outage error = %v, want ErrRegistryUnavailable", oerr)
 	}
+	// Over HTTP: the same outage through the real transport is a 503 with no
+	// WWW-Authenticate challenge, and no tool runs.
+	dw := mustWriter(t, s.pool)
+	srv, err := transport.New(transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return nil },
+		Audit: dw, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hreq := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+	hreq.Header.Set("Authorization", "Bearer "+tok)
+	hreq.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, hreq)
+	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("WWW-Authenticate") != "" {
+		t.Fatalf("registry outage over HTTP = %d challenge=%q, want 503 and no challenge", rec.Code, rec.Header().Get("WWW-Authenticate"))
+	}
+
 	// The outage must never read as a credential failure: the transport maps it
 	// to 503 with no WWW-Authenticate at all (proved in transport registry_test).
 	if c := authz.Challenge(oerr); strings.Contains(c, "invalid_token") {
