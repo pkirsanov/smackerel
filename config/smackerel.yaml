@@ -1167,9 +1167,11 @@ auth:
 mcp:
   # The mcpKnowledgeServer flag (spec §15). false mounts nothing: /mcp does not
   # exist on the listener. Closed two-value vocabulary "true"/"false"; anything
-  # else is REFUSED-BOOT. Default-ON in exactly one train (`next`) is delivered
-  # by the Scope 07 flag bundles; until then it stays false here and is true only
-  # in environments.test, so the disposable lane exercises the real mount.
+  # else is REFUSED-BOOT. Release-train intent (default-ON in exactly one train,
+  # `next`; OFF in `mvp`) is recorded in config/feature-flags.<train>.yaml
+  # (mcpKnowledgeServer). Those bundles do not feed this key: the value below is
+  # the runtime switch, false unless an environment overrides it (true in
+  # environments.test so the disposable lane exercises the real mount).
   knowledge_server: false
   # The audience (`aud` claim) an MCP credential MUST carry. Verified by
   # POSITIVE equality at /mcp, so a legacy first-party token (no aud) is
@@ -2728,7 +2730,7 @@ environments:
     auth_enabled: false
     # Spec 109 SCOPE-01 — the disposable test stack mounts /mcp so the live
     # e2e lane exercises the real endpoint. Every other environment inherits
-    # mcp.knowledge_server (false) until the Scope 07 train bundles land.
+    # mcp.knowledge_server (false) unless it sets its own override.
     mcp_knowledge_server: true
     # Spec 064 SCOPE-07 — test stack auto-starts SearxNG so the integration
     # leg runs `TestSearxNGIntegration_Smoke` against a real container.

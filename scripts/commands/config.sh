@@ -1969,9 +1969,10 @@ SMACKEREL_AUTH_CORPUS_GRANT_ENFORCEMENT="$(required_value auth.corpus_grant_enfo
 # Spec 109 SCOPE-01 — MCP knowledge server. REQUIRED, no default: every key below
 # is read with required_value (aborts `config generate` when absent) and emitted
 # with the fail-loud ${VAR:?...} form, so an empty resolution can never reach a
-# generated env file. mcp.knowledge_server is the mcpKnowledgeServer flag; the
-# per-train bundles that set it are Scope 07, so until then it is false except
-# in the disposable test environment.
+# generated env file. mcp.knowledge_server is the runtime value of the
+# mcpKnowledgeServer flag; config/feature-flags.<train>.yaml records the
+# per-train intent and does not feed it, so it is false except where an
+# environment override sets it (the disposable test environment does).
 SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
 SMACKEREL_MCP_AUDIENCE="$(required_value mcp.audience)"
 SMACKEREL_MCP_MAX_REQUEST_BYTES="$(required_value mcp.max_request_bytes)"

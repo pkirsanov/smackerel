@@ -12,6 +12,8 @@ flags:
   # 'next' (specs/108-corpus-grant-enforcement/); default-OFF in EVERY train per
   # R-108-FL3. 'mvp' observes and counts would-be denials, and never denies.
   corpusGrantEnforcement: false
+  # Spec 109 — MCP knowledge server. Owned by train 'next'; default-OFF here (G111).
+  mcpKnowledgeServer: false
 metadata:
   card_rewards:
     owning_spec: specs/083-card-rewards-companion/
@@ -25,3 +27,7 @@ metadata:
     owning_spec: specs/108-corpus-grant-enforcement/
     introduced_in_train: next
     introduced_at: "2026-08-11"
+  mcpKnowledgeServer:
+    owning_spec: specs/109-mcp-knowledge-server/
+    introduced_in_train: next
+    introduced_at: "2027-01-01"

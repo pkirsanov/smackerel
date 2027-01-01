@@ -16,4 +16,10 @@ flags:
   # premature true would arrive already-enforcing and break callers that have not
   # yet had the corpus:read token rotation required by docs/smackerel.md §17.2.
   corpusGrantEnforcement: false
+  # Spec 109 — MCP knowledge server. 'next' is the OWNING train, so this is the
+  # one train where it is default-ON; 'mvp' carries false (G111). The runtime
+  # switch is the SST key mcp.knowledge_server (no fallback default); this bundle
+  # records the train intent. remote-inference is deliberately NOT a flag: it is a
+  # per-client credential grant, so no build can enable it globally.
+  mcpKnowledgeServer: true
 metadata: {}
