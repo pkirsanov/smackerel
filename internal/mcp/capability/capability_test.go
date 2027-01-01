@@ -18,15 +18,6 @@ func okDesc(id ToolID, ts ToolsetID) Descriptor {
 	}
 }
 
-func TestManifest_EmptyInScope01_AndACopy(t *testing.T) {
-	if got := Manifest(); len(got) != 0 {
-		t.Fatalf("scope 01 exports %d tools; the foundation must export none (no fabricated capability)", len(got))
-	}
-	if err := Validate(Manifest()); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestInventory_NineNamesMatchSpecD5(t *testing.T) {
 	if len(Inventory) != 9 {
 		t.Fatalf("inventory has %d names, spec D5 lists 9", len(Inventory))

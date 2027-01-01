@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -18,15 +19,19 @@ import (
 // offending key.
 func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 	good := map[string]string{
-		mcpKnowledgeServerEnvVar: "true",
-		mcpAudienceEnvVar:        "smackerel-mcp-test",
-		mcpMaxRequestBytesEnvVar: "1048576",
+		mcpKnowledgeServerEnvVar:   "true",
+		mcpAudienceEnvVar:          "smackerel-mcp-test",
+		mcpMaxRequestBytesEnvVar:   "1048576",
+		mcpToolTimeoutEnvVar:       "7",
+		mcpActiveTopicsLimitEnvVar: "13",
 	}
 	s, err := resolveMCPSettings(good)
-	if err != nil || !s.Enabled || s.Audience != "smackerel-mcp-test" || s.MaxRequestBytes != 1048576 {
+	if err != nil || !s.Enabled || s.Audience != "smackerel-mcp-test" || s.MaxRequestBytes != 1048576 ||
+		s.ToolTimeout != 7*time.Second || s.ActiveTopicsLimit != 13 {
 		t.Fatalf("good env: %+v err=%v", s, err)
 	}
-	off := map[string]string{mcpKnowledgeServerEnvVar: "false", mcpAudienceEnvVar: "a", mcpMaxRequestBytesEnvVar: "10"}
+	off := map[string]string{mcpKnowledgeServerEnvVar: "false", mcpAudienceEnvVar: "a", mcpMaxRequestBytesEnvVar: "10",
+		mcpToolTimeoutEnvVar: "1", mcpActiveTopicsLimitEnvVar: "1"}
 	if s, err := resolveMCPSettings(off); err != nil || s.Enabled {
 		t.Fatalf("explicit false must resolve to disabled: %+v %v", s, err)
 	}
@@ -59,6 +64,12 @@ func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 		"bound zero":       {clone("", map[string]string{mcpMaxRequestBytesEnvVar: "0"}), mcpMaxRequestBytesEnvVar},
 		"bound negative":   {clone("", map[string]string{mcpMaxRequestBytesEnvVar: "-5"}), mcpMaxRequestBytesEnvVar},
 		"bound not number": {clone("", map[string]string{mcpMaxRequestBytesEnvVar: "lots"}), mcpMaxRequestBytesEnvVar},
+		"timeout absent":   {clone(mcpToolTimeoutEnvVar, nil), mcpToolTimeoutEnvVar},
+		"timeout zero":     {clone("", map[string]string{mcpToolTimeoutEnvVar: "0"}), mcpToolTimeoutEnvVar},
+		"timeout not num":  {clone("", map[string]string{mcpToolTimeoutEnvVar: "soon"}), mcpToolTimeoutEnvVar},
+		"limit absent":     {clone(mcpActiveTopicsLimitEnvVar, nil), mcpActiveTopicsLimitEnvVar},
+		"limit empty":      {clone("", map[string]string{mcpActiveTopicsLimitEnvVar: ""}), mcpActiveTopicsLimitEnvVar},
+		"limit negative":   {clone("", map[string]string{mcpActiveTopicsLimitEnvVar: "-1"}), mcpActiveTopicsLimitEnvVar},
 		"everything empty": {map[string]string{}, mcpKnowledgeServerEnvVar},
 	}
 	for name, c := range cases {
@@ -76,7 +87,7 @@ func TestResolveMCPSettings_FailLoudNoDefault(t *testing.T) {
 func TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP(t *testing.T) {
 	mux := chi.NewRouter()
 	cfg := &config.Config{}
-	if err := mountMCP(mux, mcpSettings{Enabled: false}, cfg, nil, "t"); err != nil {
+	if err := mountMCP(mux, mcpSettings{Enabled: false}, cfg, nil, "t", mcpContextSources{}); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
@@ -87,9 +98,18 @@ func TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP(t *testing.T) {
 
 	// Enabled with no signing key must REFUSE to mount, not mount a verifier
 	// that can never succeed (or worse, one that skips verification).
-	err := mountMCP(mux, mcpSettings{Enabled: true, Audience: "a", MaxRequestBytes: 10}, cfg, nopExec{}, "t")
+	valid := mcpSettings{Enabled: true, Audience: "a", MaxRequestBytes: 10, ToolTimeout: time.Second, ActiveTopicsLimit: 5}
+	err := mountMCP(mux, valid, cfg, nopExec{}, "t", mcpContextSources{})
 	if err == nil || !strings.Contains(err.Error(), "signing") {
 		t.Fatalf("enabled without signing material must refuse: %v", err)
+	}
+
+	// A zero per-tool timeout has no default to fall back on: the manifest
+	// refuses to build and /mcp is not mounted.
+	noTimeout := valid
+	noTimeout.ToolTimeout = 0
+	if err := mountMCP(mux, noTimeout, cfg, nopExec{}, "t", mcpContextSources{}); err == nil || !strings.Contains(err.Error(), "ToolTimeout") {
+		t.Fatalf("zero tool timeout must refuse to mount: %v", err)
 	}
 }
 

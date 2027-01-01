@@ -168,3 +168,50 @@ func (l *Lifecycle) UpdateAllMomentum(ctx context.Context) error {
 
 	return nil
 }
+
+// ActiveTopic is one topic currently in the hot or active lifecycle state.
+type ActiveTopic struct {
+	Name            string
+	State           State
+	CaptureCount30d int
+	Momentum        float64
+}
+
+// ListActive returns the topics in the hot or active lifecycle state, highest
+// momentum first, at most limit rows. The name tie-break makes the order a
+// total order, so repeated reads of unchanged data are identical. limit must
+// be positive: the bound comes from the caller's configuration, never from
+// here.
+func (l *Lifecycle) ListActive(ctx context.Context, limit int) ([]ActiveTopic, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("list active topics: limit must be positive, got %d", limit)
+	}
+	rows, err := l.Pool.Query(ctx, `
+		SELECT name, state, COALESCE(capture_count_30d, 0), COALESCE(momentum_score, 0)
+		FROM topics
+		WHERE state IN ('hot', 'active')
+		ORDER BY momentum_score DESC NULLS LAST, name ASC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list active topics: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ActiveTopic
+	for rows.Next() {
+		var t ActiveTopic
+		var st string
+		var mom float32
+		if err := rows.Scan(&t.Name, &st, &t.CaptureCount30d, &mom); err != nil {
+			return nil, fmt.Errorf("list active topics scan: %w", err)
+		}
+		t.State = State(st)
+		t.Momentum = float64(mom)
+		out = append(out, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list active topics: %w", err)
+	}
+	return out, nil
+}

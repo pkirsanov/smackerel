@@ -109,6 +109,26 @@ type Invocation struct {
 	Tool      ToolID
 	Arguments []byte
 	Egress    EgressClass
+
+	// Granted is the toolset list of THIS request's credential, in credential
+	// order. It is derived from the per-request credential by the transport
+	// and read from nowhere else (no session, no cache).
+	Granted []ToolsetID
+	// ProtocolVersion is the MCP protocol version in effect for this request
+	// (the stateless server's reading of the MCP-Protocol-Version header).
+	ProtocolVersion string
+	// ToolStatuses resolves, lazily, the per-tool readiness of every tool in a
+	// toolset this credential is granted. It is a pure function of
+	// (manifest, credential, readiness) and may be nil outside the transport.
+	ToolStatuses func(context.Context) []ToolStatus
+}
+
+// ToolStatus is one granted tool and whether the server can currently serve
+// it. Readiness is a function of server state, never of the credential.
+type ToolStatus struct {
+	ID        ToolID
+	Toolset   ToolsetID
+	Available bool
 }
 
 // Result is what a handler returns. Content is typed by the handler's

@@ -156,8 +156,10 @@ func TestE2E_MCP_FullSessionEmitsNoServerInitiatedMessages_TP_01_07(t *testing.T
 
 	list := l.do(t, http.MethodPost, tok, rpc(2, "tools/list", ""))
 	lm := exactlyOneAnswer(t, "tools/list", list, 2)
-	if got := lm["result"].(map[string]any)["tools"].([]any); len(got) != 0 {
-		t.Fatalf("scope 01 exports no tools, tools/list returned %v", got)
+	// Scope 02 delivers the `context` toolset: a context-only credential sees
+	// exactly its three tools (the memory-read name below stays unexported).
+	if got := lm["result"].(map[string]any)["tools"].([]any); len(got) != 3 {
+		t.Fatalf("a context-only credential must see exactly the 3 context tools, tools/list returned %v", got)
 	}
 
 	call := l.do(t, http.MethodPost, tok, rpc(3, "tools/call", `{"name":"smackerel_recall","arguments":{}}`))

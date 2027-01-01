@@ -148,7 +148,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "tools/list":
 		s.toolsList(w, r.Context(), req, cred)
 	case "tools/call":
-		s.toolsCall(w, r.Context(), req, cred)
+		s.toolsCall(w, r, req, cred)
 	default:
 		writeRPC(w, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{codeMethodNotFound, "Method not found"}})
 	}
@@ -241,7 +241,33 @@ type toolResult struct {
 	IsError           bool            `json:"isError"`
 }
 
-func (s *Server) toolsCall(w http.ResponseWriter, ctx context.Context, req rpcRequest, cred authz.Credential) {
+// protocolVersionHeader is the MCP per-request protocol-version header. The
+// server is stateless, so the version "in effect" is what each request states.
+const protocolVersionHeader = "MCP-Protocol-Version"
+
+// legacyProtocolVersion is what the MCP specification says a server must
+// assume when a client omits the header.
+const legacyProtocolVersion = "2025-03-26"
+
+// requestProtocolVersion reads the version from THIS request only: a supported
+// header value is echoed; an absent header is the MCP-specified legacy
+// assumption; an unsupported value falls to the newest supported version, the
+// same rule initialize applies.
+func requestProtocolVersion(r *http.Request) string {
+	h := r.Header.Get(protocolVersionHeader)
+	if h == "" {
+		return legacyProtocolVersion
+	}
+	for _, v := range SupportedProtocolVersions {
+		if v == h {
+			return v
+		}
+	}
+	return SupportedProtocolVersions[0]
+}
+
+func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcRequest, cred authz.Credential) {
+	ctx := r.Context()
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -285,6 +311,11 @@ func (s *Server) toolsCall(w http.ResponseWriter, ctx context.Context, req rpcRe
 	defer cancel()
 	res, herr := d.Handler(hctx, capability.Invocation{
 		ClientID: cred.ClientID, Toolset: d.Toolset, Tool: d.ID, Arguments: p.Arguments, Egress: cred.Locality,
+		Granted:         append([]capability.ToolsetID(nil), cred.Toolsets...),
+		ProtocolVersion: requestProtocolVersion(r),
+		ToolStatuses: func(c context.Context) []capability.ToolStatus {
+			return authz.GrantedStatuses(c, manifest, cred)
+		},
 	})
 	if herr == nil && hctx.Err() != nil {
 		herr = hctx.Err()

@@ -203,6 +203,34 @@ func List(ctx context.Context, manifest []capability.Descriptor, c Credential) [
 	return out
 }
 
+// GrantedStatuses reports, for every manifest tool that passes gate 2
+// (toolset ∩ data scope) for THIS credential, whether the server can currently
+// serve it. It is pure in (manifest, credential, readiness) and backs
+// smackerel_server_context. Tools the credential is not granted are absent, so
+// the result is never an existence oracle for an ungranted tool.
+func GrantedStatuses(ctx context.Context, manifest []capability.Descriptor, c Credential) []capability.ToolStatus {
+	out := make([]capability.ToolStatus, 0, len(manifest))
+	for _, d := range manifest {
+		if !c.HasToolset(d.Toolset) {
+			continue
+		}
+		granted := true
+		for _, need := range d.RequiredData {
+			if !c.HasData(need) {
+				granted = false
+			}
+		}
+		if !granted {
+			continue
+		}
+		out = append(out, capability.ToolStatus{
+			ID: d.ID, Toolset: d.Toolset,
+			Available: d.Readiness != nil && d.Readiness(ctx).Available,
+		})
+	}
+	return out
+}
+
 // Authorize runs gates 2, 3 and 4 in their fixed order for a tools/call.
 // Gates 2 and 3 fully precede gate 4, so an unlisted tool can never leak its
 // existence through an egress envelope.

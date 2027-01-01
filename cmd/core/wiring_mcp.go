@@ -17,7 +17,18 @@ import (
 	"github.com/smackerel/smackerel/internal/mcp/authz"
 	"github.com/smackerel/smackerel/internal/mcp/capability"
 	"github.com/smackerel/smackerel/internal/mcp/transport"
+	"github.com/smackerel/smackerel/internal/mcpdomain"
 )
+
+// mcpContextSources are the production domain services behind the `context`
+// toolset (spec 109 SCOPE-02); the adapters live in internal/mcpdomain so the
+// integration lane exercises the same code cmd/core wires.
+type mcpContextSources = mcpdomain.Sources
+
+// newMCPContextSources adapts the booted synthesis and topic-lifecycle
+// services. A nil service yields a nil source, which registers its tool as
+// not-ready rather than serving a fabricated answer.
+var newMCPContextSources = mcpdomain.NewSources
 
 // Generated-env keys for the MCP knowledge server (spec 109 §15). Declared as
 // mcp.knowledge_server / mcp.audience / mcp.max_request_bytes in
@@ -27,6 +38,10 @@ const (
 	mcpKnowledgeServerEnvVar = "SMACKEREL_MCP_KNOWLEDGE_SERVER"
 	mcpAudienceEnvVar        = "SMACKEREL_MCP_AUDIENCE"
 	mcpMaxRequestBytesEnvVar = "SMACKEREL_MCP_MAX_REQUEST_BYTES"
+	// Spec 109 SCOPE-02: the per-tool timeout and the active-topics bound of the
+	// `context` toolset. Neither has a code default.
+	mcpToolTimeoutEnvVar       = "SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS"
+	mcpActiveTopicsLimitEnvVar = "SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT"
 
 	// mcpMountPath is the /mcp mount on the EXISTING smackerel-core listener:
 	// no new port, no new service, no new container.
@@ -38,13 +53,17 @@ type mcpSettings struct {
 	Enabled         bool
 	Audience        auth.Audience
 	MaxRequestBytes int64
+	// ToolTimeout is the per-tool dispatch deadline (mcp.tool_timeout_seconds).
+	ToolTimeout time.Duration
+	// ActiveTopicsLimit bounds smackerel_active_topics (mcp.active_topics_limit).
+	ActiveTopicsLimit int
 }
 
 // mcpEnv snapshots the three keys with os.LookupEnv (not os.Getenv) so an
 // absent key stays distinguishable from an empty one.
 func mcpEnv() map[string]string {
 	env := map[string]string{}
-	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar} {
+	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar} {
 		if v, present := os.LookupEnv(k); present {
 			env[k] = v
 		}
@@ -88,7 +107,33 @@ func resolveMCPSettings(env map[string]string) (mcpSettings, error) {
 		return s, fmt.Errorf("%s has value %q, which is not a positive integer — refusing to start", mcpMaxRequestBytesEnvVar, raw)
 	}
 	s.MaxRequestBytes = n
+
+	secs, err := requiredPositiveInt(env, mcpToolTimeoutEnvVar, "mcp.tool_timeout_seconds", "the per-tool timeout has no default")
+	if err != nil {
+		return s, err
+	}
+	s.ToolTimeout = time.Duration(secs) * time.Second
+
+	lim, err := requiredPositiveInt(env, mcpActiveTopicsLimitEnvVar, "mcp.active_topics_limit", "the active-topics bound has no default")
+	if err != nil {
+		return s, err
+	}
+	s.ActiveTopicsLimit = int(lim)
 	return s, nil
+}
+
+// requiredPositiveInt reads one MCP integer key with no fallback: absent,
+// empty, non-numeric or non-positive is a refusal naming the key.
+func requiredPositiveInt(env map[string]string, envVar, yamlKey, why string) (int64, error) {
+	raw, present := env[envVar]
+	if !present || raw == "" {
+		return 0, fmt.Errorf("%s is absent or empty — refusing to start (spec 109: %s). Set %s in config/smackerel.yaml and run ./smackerel.sh config generate", envVar, why, yamlKey)
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("%s has value %q, which is not a positive integer — refusing to start", envVar, raw)
+	}
+	return n, nil
 }
 
 // mcpVerifyOptions builds the gate-1 verifier inputs from the auth signing
@@ -117,7 +162,7 @@ func mcpVerifyOptions(cfg *config.Config) (auth.VerifyOptions, error) {
 // registers nothing on internal/api's bearer-authenticated groups and is NOT
 // an assistant TransportAdapter. A disabled flag mounts nothing at all: the
 // path does not exist on the listener.
-func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db audit.Execer, serverVersion string) error {
+func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db audit.Execer, serverVersion string, ctxSources mcpContextSources) error {
 	if !settings.Enabled {
 		slog.Info("mcp knowledge server not mounted", "env_var", mcpKnowledgeServerEnvVar, "enabled", false)
 		return nil
@@ -129,8 +174,16 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 	if db == nil {
 		return errors.New("mcp: a database handle is required for the audit ledger")
 	}
-	manifest := capability.Manifest()
-	if err := capability.Validate(manifest); err != nil {
+	const serverName = "smackerel"
+	manifest, err := capability.ContextManifest(capability.ContextDeps{
+		Briefs:            ctxSources.Briefs,
+		Topics:            ctxSources.Topics,
+		ActiveTopicsLimit: settings.ActiveTopicsLimit,
+		ToolTimeout:       settings.ToolTimeout,
+		ServerName:        serverName,
+		ServerVersion:     serverVersion,
+	})
+	if err != nil {
 		return fmt.Errorf("mcp: export manifest is invalid: %w", err)
 	}
 	opts, err := mcpVerifyOptions(cfg)
@@ -147,9 +200,9 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 	}
 	srv, err := transport.New(transport.Config{
 		Verifier:        verifier,
-		Manifest:        capability.Manifest,
+		Manifest:        func() []capability.Descriptor { return append([]capability.Descriptor(nil), manifest...) },
 		Audit:           ledger,
-		ServerName:      "smackerel",
+		ServerName:      serverName,
 		ServerVersion:   serverVersion,
 		MaxRequestBytes: settings.MaxRequestBytes,
 	})

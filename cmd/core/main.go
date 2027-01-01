@@ -306,10 +306,14 @@ func run() error {
 	// (D3). Mounts nothing when mcp.knowledge_server is false.
 	{
 		var auditDB audit.Execer
+		var ctxSources mcpContextSources
 		if svc != nil && svc.pg != nil && svc.pg.Pool != nil {
 			auditDB = svc.pg.Pool
 		}
-		if err := mountMCP(router, mcpCfg, cfg, auditDB, version); err != nil {
+		if svc != nil {
+			ctxSources = newMCPContextSources(svc.digestGen, svc.topicLifecycle)
+		}
+		if err := mountMCP(router, mcpCfg, cfg, auditDB, version, ctxSources); err != nil {
 			return fmt.Errorf("mcp knowledge server mount: %w", err)
 		}
 	}
