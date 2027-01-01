@@ -3,10 +3,10 @@
   "feature": "109-mcp-knowledge-server",
   "specDir": "specs/109-mcp-knowledge-server",
   "generatedBy": "bubbles.plan",
-  "generatedAt": "2026-07-29T00:00:00Z",
+  "generatedAt": "2027-01-01T00:00:00Z",
   "workflowMode": "product-to-planning",
   "statusCeiling": "specs_hardened",
-  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-P01 through SCN-109-P05 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to.",
+  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-P01 through SCN-109-P10 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to. Revised 2027-01-01 after design.md section 10: Scope 08 ready (P06-P08 unblocked, P09 added), Scope 09 added (P10); Scope 06 remains blocked on BUG-019-003. This manifest version records no behaviorTraits/obligations.",
   "scenarios": [
     {
       "id": "SCN-109-001",
@@ -14,11 +14,27 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-03",
       "status": "planned",
-      "traces": ["D2", "P-PROJ", "spec.md#9"],
+      "traces": [
+        "D2",
+        "P-PROJ",
+        "spec.md#9"
+      ],
       "expectedTests": [
-        { "id": "TP-03-04", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-03-08", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
-        { "id": "TP-01-04", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-03-04",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-03-08",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        },
+        {
+          "id": "TP-01-04",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ]
     },
     {
@@ -27,10 +43,22 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-01",
       "status": "planned",
-      "traces": ["D3", "F-109-004", "P-AUTHZ"],
+      "traces": [
+        "D3",
+        "F-109-004",
+        "P-AUTHZ"
+      ],
       "expectedTests": [
-        { "id": "TP-01-01", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-01-02", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-01-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-01-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ]
     },
     {
@@ -38,15 +66,44 @@
       "title": "tools/list reflects the presented credential",
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-02",
-      "alsoPlannedIn": ["SCOPE-03", "SCOPE-04", "SCOPE-05"],
+      "alsoPlannedIn": [
+        "SCOPE-03",
+        "SCOPE-04",
+        "SCOPE-05"
+      ],
       "status": "planned",
-      "traces": ["P-DETERMINISTIC", "R-109-UX11", "R-109-UX12", "UC-109-002"],
+      "traces": [
+        "P-DETERMINISTIC",
+        "R-109-UX11",
+        "R-109-UX12",
+        "UC-109-002"
+      ],
       "expectedTests": [
-        { "id": "TP-02-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-02-04", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-03-03", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-04-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-05-04", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-02-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-02-04",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-03-03",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-04-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-05-04",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ],
       "sliceNote": "Scope 02 proves the context-only half and byte-identity; the client-B memory-read half is proven in Scope 03 (TP-03-03) because memory-read does not exist until then. Scopes 04 and 05 prove the opt-in toolset slices."
     },
@@ -55,14 +112,37 @@
       "title": "No fabricated capability is advertised",
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-02",
-      "alsoPlannedIn": ["SCOPE-04", "SCOPE-07"],
+      "alsoPlannedIn": [
+        "SCOPE-04",
+        "SCOPE-07"
+      ],
       "status": "planned",
-      "traces": ["F-109-005", "P8 Trust Through Transparency", "P-SVC"],
+      "traces": [
+        "F-109-005",
+        "P8 Trust Through Transparency",
+        "P-SVC"
+      ],
       "expectedTests": [
-        { "id": "TP-02-03", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-02-05", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-04-03", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-07-04", "category": "integration", "command": "./smackerel.sh test integration" }
+        {
+          "id": "TP-02-03",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-02-05",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-04-03",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-07-04",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ]
     },
     {
@@ -71,9 +151,17 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-03",
       "status": "planned",
-      "traces": ["D1", "P-EGRESS", "OF-3 step 5"],
+      "traces": [
+        "D1",
+        "P-EGRESS",
+        "OF-3 step 5"
+      ],
       "expectedTests": [
-        { "id": "TP-03-05", "category": "integration", "command": "./smackerel.sh test integration" }
+        {
+          "id": "TP-03-05",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ]
     },
     {
@@ -82,9 +170,18 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-03",
       "status": "planned",
-      "traces": ["D1", "UC-109-007", "OF-4 step 3", "R-109-UX9"],
+      "traces": [
+        "D1",
+        "UC-109-007",
+        "OF-4 step 3",
+        "R-109-UX9"
+      ],
       "expectedTests": [
-        { "id": "TP-03-06", "category": "integration", "command": "./smackerel.sh test integration" }
+        {
+          "id": "TP-03-06",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ]
     },
     {
@@ -93,10 +190,24 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-03",
       "status": "planned",
-      "traces": ["UC-109-004", "R-109-UX15", "R-109-UX16", "R-109-UX17", "F-109-002"],
+      "traces": [
+        "UC-109-004",
+        "R-109-UX15",
+        "R-109-UX16",
+        "R-109-UX17",
+        "F-109-002"
+      ],
       "expectedTests": [
-        { "id": "TP-03-01", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-03-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-03-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-03-07",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ]
     },
     {
@@ -105,9 +216,20 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-01",
       "status": "planned",
-      "traces": ["P-HONEST", "R-109-UX19", "R-109-UX20", "R-109-UX21", "BUG-061-008", "BUG-061-009"],
+      "traces": [
+        "P-HONEST",
+        "R-109-UX19",
+        "R-109-UX20",
+        "R-109-UX21",
+        "BUG-061-008",
+        "BUG-061-009"
+      ],
       "expectedTests": [
-        { "id": "TP-01-05", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-01-05",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ]
     },
     {
@@ -116,9 +238,16 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-01",
       "status": "planned",
-      "traces": ["R-109-UX22", "spec.md#12 OutcomeInputSchemaViolation carve-out"],
+      "traces": [
+        "R-109-UX22",
+        "spec.md#12 OutcomeInputSchemaViolation carve-out"
+      ],
       "expectedTests": [
-        { "id": "TP-01-05", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-01-05",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ]
     },
     {
@@ -127,11 +256,29 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-05",
       "status": "planned",
-      "traces": ["R-109-UX14", "R-109-UX7", "spec.md#10 Scope Minimization", "UC-109-005", "F-109-SC05-A"],
+      "traces": [
+        "R-109-UX14",
+        "R-109-UX7",
+        "spec.md#10 Scope Minimization",
+        "UC-109-005",
+        "F-109-SC05-A"
+      ],
       "expectedTests": [
-        { "id": "TP-05-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-05-03", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-05-05", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-05-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-05-03",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-05-05",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ],
       "note": "Rewritten per F-109-SC05-A to the gate-4 case: a client holding graph-read that is remote-inference without the egress grant receives an isError tool result plus a challenge naming exactly mcp:egress-remote-inference. The earlier context-only-client reading is superseded and is now SCN-109-016 (Case A). Carriage (HTTP 200 plus header versus 403) is open question OQ-SC05-1."
     },
@@ -141,11 +288,29 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-05",
       "status": "planned",
-      "traces": ["R-109-UX12", "R-109-UX14", "UC-109-005", "spec.md#10", "F-109-SC05-A"],
+      "traces": [
+        "R-109-UX12",
+        "R-109-UX14",
+        "UC-109-005",
+        "spec.md#10",
+        "F-109-SC05-A"
+      ],
       "expectedTests": [
-        { "id": "TP-05-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-05-06", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-05-05", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-05-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-05-06",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-05-05",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ],
       "note": "Case A: a context-only client calling a graph.* tool gets method-not-found with no challenge and no envelope, bytes identical to a nonexistent name; ledger outcome=unauthorized-toolset with denial_reason. Bytes, header and outcome are covered by existing passing tests; the denial_reason column assertion is not yet in any test and is owed via TP-05-06."
     },
@@ -155,9 +320,17 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-01",
       "status": "planned",
-      "traces": ["D3", "P-AUTHZ", "OF-5 step 2"],
+      "traces": [
+        "D3",
+        "P-AUTHZ",
+        "OF-5 step 2"
+      ],
       "expectedTests": [
-        { "id": "TP-01-03", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-01-03",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ]
     },
     {
@@ -166,12 +339,31 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-06",
       "status": "planned-blocked",
-      "blockedBy": ["BUG-019-003"],
-      "traces": ["F-109-001", "R-109-UX13", "spec.md#9 external-reference honesty rule", "spec.md#18 item 5"],
+      "blockedBy": [
+        "BUG-019-003"
+      ],
+      "traces": [
+        "F-109-001",
+        "R-109-UX13",
+        "spec.md#9 external-reference honesty rule",
+        "spec.md#18 item 5"
+      ],
       "expectedTests": [
-        { "id": "TP-06-01", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-06-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-06-03", "category": "integration", "command": "./smackerel.sh test integration" }
+        {
+          "id": "TP-06-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-06-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-06-03",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ],
       "note": "The honestly-unavailable behavior IS testable now and is planned. SERVING guest context is blocked until BUG-019-003 persists artifacts.source_ref."
     },
@@ -181,7 +373,11 @@
       "origin": "spec.md#7",
       "plannedIn": null,
       "status": "deferred",
-      "traces": ["D5 memory-write off (later)", "UC-109-006", "design.md#8"],
+      "traces": [
+        "D5 memory-write off (later)",
+        "UC-109-006",
+        "design.md#8"
+      ],
       "expectedTests": [],
       "note": "memory-write is off by decision D5. design.md section 8 settles the confirm.Machine mapping now so the deferral does not become a redesign, but no scope in this packet delivers it. Planning it here would ship an off-by-decision toolset."
     },
@@ -191,7 +387,11 @@
       "origin": "spec.md#7",
       "plannedIn": null,
       "status": "deferred",
-      "traces": ["D5 memory-write off (later)", "UC-109-006 alternative", "design.md#8"],
+      "traces": [
+        "D5 memory-write off (later)",
+        "UC-109-006 alternative",
+        "design.md#8"
+      ],
       "expectedTests": [],
       "note": "Deferred with SCN-109-013 for the same reason."
     },
@@ -201,9 +401,18 @@
       "origin": "spec.md#7",
       "plannedIn": "SCOPE-01",
       "status": "planned",
-      "traces": ["D4", "P-PULL", "docs/smackerel.md section 1.4 budget", "P6"],
+      "traces": [
+        "D4",
+        "P-PULL",
+        "docs/smackerel.md section 1.4 budget",
+        "P6"
+      ],
       "expectedTests": [
-        { "id": "TP-01-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-01-07",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ]
     },
     {
@@ -213,9 +422,16 @@
       "tracesRequirement": "spec.md#15 Documentation table",
       "plannedIn": "SCOPE-07",
       "status": "planned",
-      "traces": ["spec.md#15", "UX-F-002"],
+      "traces": [
+        "spec.md#15",
+        "UX-F-002"
+      ],
       "expectedTests": [
-        { "id": "TP-07-03", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-07-03",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ]
     },
     {
@@ -225,12 +441,30 @@
       "tracesRequirement": "spec.md#15 Flag contract, spec.md#17 Release Train",
       "plannedIn": "SCOPE-07",
       "status": "planned",
-      "traces": ["spec.md#15", "spec.md#17", "bubbles-release-trains policy", "smackerel-no-defaults"],
+      "traces": [
+        "spec.md#15",
+        "spec.md#17",
+        "bubbles-release-trains policy",
+        "smackerel-no-defaults"
+      ],
       "expectedTests": [
-        { "id": "TP-07-01", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-07-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-07-05", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
-      ]
+        {
+          "id": "TP-07-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-07-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-07-05",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
+      ],
+      "note": "TP-07-05 is test-side projection only (OPD-109-FLAG-PROJECTION, design.md section 10.10); the intent/runtime parity guard is SCN-109-P10 in Scope 09."
     },
     {
       "id": "SCN-109-P03",
@@ -239,10 +473,23 @@
       "tracesRequirement": "spec.md D1 honest limitation, spec.md#15, spec.md#16",
       "plannedIn": "SCOPE-07",
       "status": "planned",
-      "traces": ["D1", "spec.md#15", "spec.md#16", "UX-F-005"],
+      "traces": [
+        "D1",
+        "spec.md#15",
+        "spec.md#16",
+        "UX-F-005"
+      ],
       "expectedTests": [
-        { "id": "TP-07-03", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-07-04", "category": "integration", "command": "./smackerel.sh test integration" }
+        {
+          "id": "TP-07-03",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-07-04",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ]
     },
     {
@@ -252,9 +499,19 @@
       "tracesRequirement": "spec.md D5 Tool Inventory, T1 name rule, T2 ordering contract",
       "plannedIn": "SCOPE-02",
       "status": "planned",
-      "traces": ["spec.md#3 D5", "spec.md#8.2", "P-DETERMINISTIC", "F-109-005", "design.md#3"],
+      "traces": [
+        "spec.md#3 D5",
+        "spec.md#8.2",
+        "P-DETERMINISTIC",
+        "F-109-005",
+        "design.md#3"
+      ],
       "expectedTests": [
-        { "id": "TP-02-07", "category": "unit", "command": "./smackerel.sh test unit" }
+        {
+          "id": "TP-02-07",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        }
       ],
       "note": "Closes F-109-TOOLNAME. The packet previously named toolsets but never named the individual tools a client sees in tools/list. A tool name is a public wire contract that clients pin in config, so the D5 Tool Inventory is now normative and manifest registration refuses any name absent from it."
     },
@@ -265,9 +522,20 @@
       "tracesRequirement": "spec.md section 9B R-109-RES2 URI templates, R-109-RES3 no-PII constraint, section 9B.2 no-enumeration exclusion",
       "plannedIn": "SCOPE-03",
       "status": "planned",
-      "traces": ["spec.md#9B", "D2", "P-PROJ", "R-109-UX12", "F-109-006", "design.md#7"],
+      "traces": [
+        "spec.md#9B",
+        "D2",
+        "P-PROJ",
+        "R-109-UX12",
+        "F-109-006",
+        "design.md#7"
+      ],
       "expectedTests": [
-        { "id": "TP-03-10", "category": "integration", "command": "./smackerel.sh test integration" }
+        {
+          "id": "TP-03-10",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ],
       "note": "Closes F-109-RESOURCES. D4a deletes resource SUBSCRIPTIONS only, so Resources as a read primitive were neither specified nor excluded. resource_link plus the five URI templates are in scope and reinforce D2; an enumerable resources/list is permanently excluded as a corpus-enumeration oracle."
     },
@@ -278,14 +546,47 @@
       "tracesRequirement": "spec.md section 9A.3 OF-1, OF-5; D3; F-109-004",
       "plannedIn": "SCOPE-08",
       "status": "planned",
-      "blockedOn": "design D-08-1..D-08-6 (bubbles.design)",
-      "traces": ["spec.md#9A.3", "design.md#4"],
+      "traces": [
+        "spec.md#9A.3",
+        "design.md#4",
+        "design.md#10"
+      ],
       "expectedTests": [
-        { "id": "TP-08-01", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-08-02", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-08-03", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-08-06", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
-        { "id": "TP-08-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-08-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-08-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-08-03",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-08-06",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        },
+        {
+          "id": "TP-08-07",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        },
+        {
+          "id": "TP-08-09",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-08-10",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        }
       ]
     },
     {
@@ -295,12 +596,27 @@
       "tracesRequirement": "spec.md section 9A.3 OF-2; F-109-OF2-AMEND",
       "plannedIn": "SCOPE-08",
       "status": "planned",
-      "blockedOn": "design D-08-1..D-08-6 (bubbles.design)",
-      "traces": ["spec.md#9A.3", "design.md#4"],
+      "traces": [
+        "spec.md#9A.3",
+        "design.md#4",
+        "design.md#10"
+      ],
       "expectedTests": [
-        { "id": "TP-08-04", "category": "unit", "command": "./smackerel.sh test unit" },
-        { "id": "TP-08-06", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
-        { "id": "TP-08-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-08-04",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-08-06",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        },
+        {
+          "id": "TP-08-07",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ]
     },
     {
@@ -310,22 +626,97 @@
       "tracesRequirement": "spec.md section 9A.3 OF-3; D1; R-109-UX8; R-109-UX9",
       "plannedIn": "SCOPE-08",
       "status": "planned",
-      "blockedOn": "design D-08-1..D-08-6 (bubbles.design)",
-      "traces": ["spec.md#9A.3", "design.md#4"],
+      "traces": [
+        "spec.md#9A.3",
+        "design.md#4",
+        "design.md#10"
+      ],
       "expectedTests": [
-        { "id": "TP-08-05", "category": "integration", "command": "./smackerel.sh test integration" },
-        { "id": "TP-08-06", "category": "e2e-api", "command": "./smackerel.sh test e2e" },
-        { "id": "TP-08-07", "category": "e2e-api", "command": "./smackerel.sh test e2e" }
+        {
+          "id": "TP-08-05",
+          "category": "integration",
+          "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-08-06",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        },
+        {
+          "id": "TP-08-07",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
       ]
+    },
+    {
+      "id": "SCN-109-P09",
+      "title": "An MCP-audience credential is not a first-party credential",
+      "origin": "plan-derived",
+      "tracesRequirement": "spec.md D3 (mirror direction); design.md section 10.3 F-109-D3-REVERSE",
+      "plannedIn": "SCOPE-08",
+      "status": "planned",
+      "traces": [
+        "D3",
+        "F-109-D3-REVERSE",
+        "F-109-004",
+        "design.md#10.3"
+      ],
+      "expectedTests": [
+        {
+          "id": "TP-08-08",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-08-07",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
+      ],
+      "note": "Positive allow-list {empty, AudienceAPIBearer, AudienceBrowserSession}, not a negative aud != smackerel-mcp filter. A legacy token with no aud must still be accepted."
+    },
+    {
+      "id": "SCN-109-P10",
+      "title": "The release-bundle versus SST flag gap for mcpKnowledgeServer is bounded and cannot drift silently",
+      "origin": "plan-derived",
+      "tracesRequirement": "design.md section 10.10 OPD-109-FLAG-PROJECTION; spec.md#15 flag contract, spec.md#17",
+      "plannedIn": "SCOPE-09",
+      "status": "planned",
+      "traces": [
+        "spec.md#15",
+        "spec.md#17",
+        "OPD-109-FLAG-PROJECTION",
+        "smackerel-no-defaults",
+        "bubbles-release-trains policy"
+      ],
+      "expectedTests": [
+        {
+          "id": "TP-09-01",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-09-02",
+          "category": "unit",
+          "command": "./smackerel.sh test unit"
+        },
+        {
+          "id": "TP-09-03",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
+        }
+      ],
+      "note": "No production change. Projection option (a) is owner decision OD-109-OWNER-1 and is not planned here."
     }
   ],
   "coverage": {
     "specScenarioCount": 16,
-    "planDerivedScenarioCount": 8,
-    "plannedScenarioCount": 22,
+    "planDerivedScenarioCount": 10,
+    "plannedScenarioCount": 24,
     "deferredScenarioCount": 2,
-    "totalTestPlanRows": 53,
-    "totalTestDodItems": 69,
+    "totalTestPlanRows": 59,
+    "totalTestDodItems": 77,
     "parity": true
   }
 }
