@@ -72,6 +72,36 @@
         "integration": "2 baseline failures only (R-021, R-022)",
         "e2e": "exit 0"
       }
+    },
+    "auditRoundRemediation": {
+      "date": "2027-01-02",
+      "agent": "bubbles.implement",
+      "addressed": [
+        "F-109-AUD-02",
+        "F-109-AUD-03",
+        "F-109-AUD-04",
+        "F-109-AUD-05",
+        "F-109-AUD-06",
+        "F-109-AUD-07",
+        "F-109-AUD-10",
+        "F-109-AUD-11",
+        "F-109-AUD-12",
+        "F-109-AUD-13",
+        "F-109-AUD-14",
+        "F-109-AUD-15"
+      ],
+      "dodTicked": 32,
+      "openItems": [
+        "Scope 01 regression e2e for bounds/Origin/gate-1 counter not written",
+        "Scope 06 blocked (OD-109-OWNER-1, OQ-SC05-1 undecided)",
+        "Scope 08 items not in this audit round remain open"
+      ],
+      "sstApproved2027_01_02": [
+        "mcp.credential_ttl_hours",
+        "mcp.recall_query_max_chars",
+        "mcp.rate_limit_per_client_per_minute",
+        "mcp.allowed_origins"
+      ]
     }
   },
   "certification": {

@@ -2692,3 +2692,1242 @@ Anti-fabrication checks: evidence blocks inspected in the Scope 01-05, 07, 08, 0
 - F-109-AUD-06, -14: bubbles.test
 - F-109-AUD-08 (certification.scopeProgress): bubbles.validate
 - F-109-AUD-17: orchestrator
+
+## bubbles.implement audit-round remediation (2027-01-02)
+
+**Phase:** implement · **Claim Source:** executed unless a block says otherwise. Raw command output captured in this session; nothing below is summarised or edited.
+
+### Owner approval record
+
+The owner approved on 2027-01-02: `mcp.credential_ttl_hours` 8760, `mcp.recall_query_max_chars` 256, `mcp.rate_limit_per_client_per_minute` 30, `mcp.allowed_origins` empty list. The "proposal" wording was removed for these four keys only (`config/smackerel.yaml`, `docs/Operations.md`, the SST contract test). `OD-109-OWNER-1` and `OQ-SC05-1` are not decided here and SCOPE-06 stays Blocked.
+
+### SST keys `mcp.recall_query_max_chars` (256), `mcp.rate_limit_per_client_per_minute` (30) and `mcp.allowed_orig
+
+**Command:** `grep -n 'recall_query_max_chars\|rate_limit_per_client_per_minute\|allowed_origins\|credential_ttl_hours' config/smackerel.yaml`
+```text
+172:  allowed_origins: []
+1199:  credential_ttl_hours: 8760
+1205:  recall_query_max_chars: 256
+1211:  rate_limit_per_client_per_minute: 30
+1218:  allowed_origins: []
+1434:      cors_allowed_origins: [] # REQUIRED: explicit origin list (empty = same-origin only)
+```
+
+**Command:** `grep -n 'RECALL_QUERY_MAX_CHARS\|RATE_LIMIT_PER_CLIENT\|ALLOWED_ORIGINS' scripts/commands/config.sh`
+```text
+1624:CORS_ALLOWED_ORIGINS_JSON="$(yaml_get_json cors.allowed_origins 2>/dev/null)" || CORS_ALLOWED_ORIGINS_JSON="[]"
+1626:CORS_ALLOWED_ORIGINS=""
+1627:if [[ "$CORS_ALLOWED_ORIGINS_JSON" != "[]" && -n "$CORS_ALLOWED_ORIGINS_JSON" ]]; then
+1628:  CORS_ALLOWED_ORIGINS="$(python3 -c "import json,sys; print(','.join(json.loads(sys.argv[1])))" "$CORS_ALLOWED_ORIGINS_JSON" 2>/dev/null)" || CORS_ALLOWED_ORIGINS=""
+1632:# Mirrors the CORS_ALLOWED_ORIGINS pattern: YAML list → JSON → CSV env var.
+1984:SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS="$(required_value mcp.recall_query_max_chars)"
+1985:SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE="$(required_value mcp.rate_limit_per_client_per_minute)"
+1986:SMACKEREL_MCP_ALLOWED_ORIGINS_JSON="$(required_json_value mcp.allowed_origins)"
+2129:ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS_JSON="$(yaml_get_json assistant.transports.http.cors_allowed_origins 2>/dev/null)" || ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS_JSON="[]"
+2130:ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS=""
+2131:if [[ "$ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS_JSON" != "[]" && -n "$ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS_JSON" ]]; then
+2132:  ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS="$(python3 -c "import json,sys; print(','.join(json.loads(sys.argv[1])))" "$ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS_JSON" 2>/dev/null)" || ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS=""
+2935:SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS=${SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS:?mcp.recall_query_max_chars resolved empty — spec 109 forbids a default recall query bound}
+2936:SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE=${SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE:?mcp.rate_limit_per_client_per_minute resolved empty — spec 109 forbids a default per-client rate limit}
+2937:SMACKEREL_MCP_ALLOWED_ORIGINS_JSON=${SMACKEREL_MCP_ALLOWED_ORIGINS_JSON:?mcp.allowed_origins resolved empty — spec 109 forbids a default origin list (an explicit [] is required)}
+2979:CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
+3072:ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS=${ASSISTANT_TRANSPORTS_HTTP_CORS_ALLOWED_ORIGINS}
+```
+
+**Command:** `grep -n 'SMACKEREL_MCP' config/generated/dev.env`
+```text
+451:SMACKEREL_MCP_KNOWLEDGE_SERVER=false
+452:SMACKEREL_MCP_AUDIENCE=smackerel-mcp
+453:SMACKEREL_MCP_MAX_REQUEST_BYTES=1048576
+454:SMACKEREL_MCP_TOOL_TIMEOUT_SECONDS=10
+455:SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=20
+456:SMACKEREL_MCP_RECALL_LIMIT=10
+457:SMACKEREL_MCP_GRAPH_LIMIT=25
+458:SMACKEREL_MCP_CREDENTIAL_TTL_HOURS=8760
+459:SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS=256
+460:SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE=30
+461:SMACKEREL_MCP_ALLOWED_ORIGINS_JSON=[]
+```
+
+**Command:** `grep -n 'RecallQueryMaxChars\|RateLimitPerClientPerMinute\|AllowedOrigins\|requiredStringList' cmd/core/wiring_mcp.go`
+```text
+55:	mcpRecallQueryMaxCharsEnvVar = "SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS"
+57:	mcpAllowedOriginsJSONEnvVar  = "SMACKEREL_MCP_ALLOWED_ORIGINS_JSON"
+81:	// RecallQueryMaxChars bounds the smackerel_recall query in characters
+83:	RecallQueryMaxChars int
+84:	// RateLimitPerClientPerMinute is the per-client /mcp request budget
+86:	RateLimitPerClientPerMinute int
+87:	// AllowedOrigins is the browser-origin allow-list (mcp.allowed_origins). An
+89:	AllowedOrigins []string
+96:	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar, mcpGraphLimitEnvVar, mcpCredentialTTLEnvVar, mcpRecallQueryMaxCharsEnvVar, mcpRateLimitPerClientEnvVar, mcpAllowedOriginsJSONEnvVar} {
+171:	qc, err := requiredPositiveInt(env, mcpRecallQueryMaxCharsEnvVar, "mcp.recall_query_max_chars", "the recall query length bound has no default")
+175:	s.RecallQueryMaxChars = int(qc)
+181:	s.RateLimitPerClientPerMinute = int(rpm)
+183:	origins, err := requiredStringList(env, mcpAllowedOriginsJSONEnvVar, "mcp.allowed_origins", "the browser-origin allow-list has no default; an explicit empty list is required to allow none")
+187:	s.AllowedOrigins = origins
+191:// requiredStringList reads one MCP JSON string-array key with no fallback:
+194:func requiredStringList(env map[string]string, envVar, yamlKey, why string) ([]string, error) {
+268:		Memory: ctxSources.Memory, RecallLimit: settings.RecallLimit, QueryMaxChars: settings.RecallQueryMaxChars, ToolTimeout: settings.ToolTimeout,
+347:		RateLimitPerClientPerMinute: settings.RateLimitPerClientPerMinute,
+348:		AllowedOrigins:              append([]string(nil), settings.AllowedOrigins...),
+```
+
+**Command:** `go test -v -count=1 ./internal/config/ -run MCP  (raw, head)`
+```text
+=== RUN   TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
+=== RUN   TestMCPKnowledgeServerFlag_Adversarial_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_Adversarial_TP_07_01 (0.00s)
+=== RUN   TestMCPFlagParity_LiveFiles_TP_09_01
+--- PASS: TestMCPFlagParity_LiveFiles_TP_09_01 (0.01s)
+=== RUN   TestMCPFlagParity_Adversarial_TP_09_02
+--- PASS: TestMCPFlagParity_Adversarial_TP_09_02 (0.00s)
+=== RUN   TestMCPSST_LiveFiles
+--- PASS: TestMCPSST_LiveFiles (0.04s)
+=== RUN   TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+=== RUN   TestModelConnections_MultipleOperatorGlobalConnections_Spec096
+--- PASS: TestModelConnections_MultipleOperatorGlobalConnections_Spec096 (0.00s)
+=== RUN   TestModelConnections_UnknownKindRejectedFailLoud_Spec096
+--- PASS: TestModelConnections_UnknownKindRejectedFailLoud_Spec096 (0.00s)
+=== RUN   TestModelConnections_PerKindParams_AzureFoundryRichest_Spec096
+--- PASS: TestModelConnections_PerKindParams_AzureFoundryRichest_Spec096 (0.00s)
+```
+
+**Command:** `go test -v -count=1 ./cmd/core/ -run MCP`
+```text
+=== RUN   TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02
+--- PASS: TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02 (0.00s)
+=== RUN   TestMCPOperatorSurface_NeverUsesFirstPartyPersistence_TP_08_02
+--- PASS: TestMCPOperatorSurface_NeverUsesFirstPartyPersistence_TP_08_02 (0.00s)
+=== RUN   TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05
+2027/01/02 17:27:51 INFO mcp knowledge server mounted path=/mcp tools_exported=8
+2027/01/02 17:27:51 INFO mcp knowledge server not mounted env_var=SMACKEREL_MCP_KNOWLEDGE_SERVER enabled=false
+--- PASS: TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05 (0.00s)
+=== RUN   TestResolveMCPSettings_FailLoudNoDefault
+--- PASS: TestResolveMCPSettings_FailLoudNoDefault (0.00s)
+=== RUN   TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP
+2027/01/02 17:27:51 INFO mcp knowledge server not mounted env_var=SMACKEREL_MCP_KNOWLEDGE_SERVER enabled=false
+--- PASS: TestMountMCP_DisabledMountsNothing_EnabledMountsAtMCP (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/cmd/core	3.125s
+```
+
+### `TP-01-09` integration test passes — oversize recall query refused before SQL, config-generation test fails on
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPBounds_OversizeRecallQueryRefusedBeforeDataSource_TP_01_09
+--- PASS: TestMCPBounds_OversizeRecallQueryRefusedBeforeDataSource_TP_01_09 (0.01s)
+=== RUN   TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10
+--- PASS: TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10 (0.02s)
+=== RUN   TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12
+--- PASS: TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12 (0.02s)
+=== RUN   TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15
+--- PASS: TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (0.01s)
+=== RUN   TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05
+--- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
+=== RUN   TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
+=== RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
+--- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
+=== RUN   TestMCPDocsEqualServedSet_TP_07_04
+--- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+=== RUN   TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.04s)
+=== RUN   TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07
+--- PASS: TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (0.02s)
+=== RUN   TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/capability/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_01_09_RecallQueryBoundGeneratedRefusedBeforeSource
+--- PASS: TestTP_01_09_RecallQueryBoundGeneratedRefusedBeforeSource (0.00s)
+=== RUN   TestMemoryManifest_RequiresQueryBound
+--- PASS: TestMemoryManifest_RequiresQueryBound (0.00s)
+=== RUN   TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01
+--- PASS: TestPersonDescriptor_OptInNoDataScopeExplicitAnnotations_TP_04_01 (0.00s)
+=== RUN   TestPersonHandler_ServiceBackedAndVariesWithData
+--- PASS: TestPersonHandler_ServiceBackedAndVariesWithData (0.00s)
+=== RUN   TestPersonHandler_SchemaViolationsNotFoundAndErrors
+--- PASS: TestPersonHandler_SchemaViolationsNotFoundAndErrors (0.00s)
+```
+
+**Command:** `go test -v -count=1 ./internal/config/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
+=== RUN   TestMCPKnowledgeServerFlag_Adversarial_TP_07_01
+--- PASS: TestMCPKnowledgeServerFlag_Adversarial_TP_07_01 (0.00s)
+=== RUN   TestMCPFlagParity_LiveFiles_TP_09_01
+--- PASS: TestMCPFlagParity_LiveFiles_TP_09_01 (0.01s)
+=== RUN   TestMCPFlagParity_Adversarial_TP_09_02
+--- PASS: TestMCPFlagParity_Adversarial_TP_09_02 (0.00s)
+=== RUN   TestMCPSST_LiveFiles
+--- PASS: TestMCPSST_LiveFiles (0.04s)
+=== RUN   TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused
+--- PASS: TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused (0.00s)
+=== RUN   TestModelConnections_MultipleOperatorGlobalConnections_Spec096
+--- PASS: TestModelConnections_MultipleOperatorGlobalConnections_Spec096 (0.00s)
+```
+
+### `TP-01-10` integration test passes — per-client 429, no ledger row, other client unaffected (scenario 109-029)
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10
+--- PASS: TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10 (0.02s)
+=== RUN   TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12
+--- PASS: TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12 (0.02s)
+=== RUN   TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15
+--- PASS: TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (0.01s)
+=== RUN   TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05
+--- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
+=== RUN   TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
+=== RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
+--- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
+=== RUN   TestMCPDocsEqualServedSet_TP_07_04
+--- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+=== RUN   TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.04s)
+=== RUN   TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07
+--- PASS: TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (0.02s)
+=== RUN   TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+=== RUN   TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04
+--- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestRateLimit_PerClient429NoLedgerRow
+2027/01/02 17:27:02 WARN mcp request rate limited client_id=client-a retry_after_seconds=57
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+```
+
+### `TP-01-11` unit test passes — one gate-1 denied counter increment per reason, zero ledger rows (scenario 109-0
+
+**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=wrong-audience
+2027/01/02 17:27:02 WARN mcp credential rejected reason=invalid
+2027/01/02 17:27:02 WARN mcp credential rejected reason=client-not-active
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 ERROR mcp request refused reason=registry-unavailable error="mcp authz: client registry is unavailable: registry down"
+--- PASS: TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered (0.00s)
+=== RUN   TestTP_01_12_OriginRefusedBeforeCredentialWork
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+--- PASS: TestTP_01_12_OriginRefusedBeforeCredentialWork (0.00s)
+```
+
+**Command:** `grep -n 'MCPGate1Denied' internal/metrics/mcp.go internal/mcp/transport/transport.go`
+```text
+internal/metrics/mcp.go:62:// MCPGate1Denied counts requests refused before any tool ran, by closed
+internal/metrics/mcp.go:68:var MCPGate1Denied = prometheus.NewCounterVec(
+internal/metrics/mcp.go:76:// MCPGate1DeniedReasons is the closed reason set of MCPGate1Denied.
+internal/metrics/mcp.go:77:var MCPGate1DeniedReasons = []string{"missing", "wrong-audience", "client-not-active", "invalid", "registry-unavailable", "origin"}
+internal/metrics/mcp.go:90:	for _, r := range MCPGate1DeniedReasons {
+internal/metrics/mcp.go:91:		MCPGate1Denied.WithLabelValues(r)
+internal/metrics/mcp.go:94:		MCPGate1Denied,
+internal/mcp/transport/transport.go:190:			metrics.MCPGate1Denied.WithLabelValues(reasonOrigin).Inc()
+internal/mcp/transport/transport.go:199:		metrics.MCPGate1Denied.WithLabelValues(gate1Reason(err)).Inc()
+```
+
+### `TP-01-12` integration test passes — `Origin` refused with 403 before credential work (SCN-109-030)
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12
+--- PASS: TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12 (0.02s)
+=== RUN   TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15
+--- PASS: TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (0.01s)
+=== RUN   TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05
+--- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
+=== RUN   TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
+=== RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
+--- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
+=== RUN   TestMCPDocsEqualServedSet_TP_07_04
+--- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+=== RUN   TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.04s)
+=== RUN   TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07
+--- PASS: TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (0.02s)
+=== RUN   TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+=== RUN   TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04
+--- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05
+--- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_01_12_OriginRefusedBeforeCredentialWork
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+2027/01/02 17:27:02 WARN mcp request refused reason=origin
+--- PASS: TestTP_01_12_OriginRefusedBeforeCredentialWork (0.00s)
+=== RUN   TestRateLimit_PerClient429NoLedgerRow
+2027/01/02 17:27:02 WARN mcp request rate limited client_id=client-a retry_after_seconds=57
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
+```
+
+### `TP-01-13` unit test passes — failed-call cause is logged server-side and absent from the wire (SCN-109-037, F
+
+**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire
+--- PASS: TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire (0.00s)
+=== RUN   TestOutcomeErrorTextOmitsCause
+--- PASS: TestOutcomeErrorTextOmitsCause (0.00s)
+=== RUN   TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading
+--- PASS: TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading (0.08s)
+=== RUN   TestExecutionFailureEnvelopeCarriesResolvableReference
+--- PASS: TestExecutionFailureEnvelopeCarriesResolvableReference (0.00s)
+=== RUN   TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow
+--- PASS: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
+```
+
+**Command:** `grep -n 'mcp tool call failed\|Cause' internal/mcp/transport/transport.go internal/mcp/capability/capability.go`
+```text
+internal/mcp/transport/transport.go:474:		s.failedCall(w, ctx, req, cred, d, res.TraceToken, &capability.OutcomeError{Outcome: agent.OutcomeToolReturnInvalid, Cause: merr})
+internal/mcp/transport/transport.go:523:	if oe != nil && oe.Cause != nil {
+internal/mcp/transport/transport.go:524:		cause = oe.Cause
+internal/mcp/transport/transport.go:526:	slog.Error("mcp tool call failed", "client_id", cred.ClientID, "toolset", string(d.Toolset), "tool", string(d.ID),
+internal/mcp/transport/transport.go:538:		Observed:    "tool " + string(d.ID) + " ended with cause " + r.Cause,
+internal/mcp/capability/capability.go:156:	// Cause is the underlying error of the failed call, for the SERVER log only
+internal/mcp/capability/capability.go:159:	Cause error
+internal/mcp/capability/capability.go:167:func (e *OutcomeError) Unwrap() error { return e.Cause }
+```
+
+### `TP-01-14` unit test passes — every emitted `reference:` resolves to a real heading in `docs/Operations.md` or
+
+**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading
+--- PASS: TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading (0.08s)
+=== RUN   TestExecutionFailureEnvelopeCarriesResolvableReference
+--- PASS: TestExecutionFailureEnvelopeCarriesResolvableReference (0.00s)
+=== RUN   TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow
+--- PASS: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
+=== RUN   TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections
+--- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
+=== RUN   TestToolsCall_UngrantedAndNonexistentAreByteIdentical
+--- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
+```
+
+**Command:** `grep -n 'Reading the audit ledger (OF-4)' docs/Operations.md internal/mcp/transport/transport.go`
+```text
+docs/Operations.md:5930:### Reading the audit ledger (OF-4)
+internal/mcp/transport/transport.go:502:	ExecutionFailureReference = `docs/Operations.md — "Reading the audit ledger (OF-4)"`
+```
+
+### `TP-01-15` integration test passes — oversize request body refused with the documented shape (scenario 109-029
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15
+--- PASS: TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (0.01s)
+=== RUN   TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05
+--- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
+=== RUN   TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04
+--- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
+=== RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
+--- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
+=== RUN   TestMCPDocsEqualServedSet_TP_07_04
+--- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+=== RUN   TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.04s)
+=== RUN   TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07
+--- PASS: TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (0.02s)
+=== RUN   TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+=== RUN   TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04
+--- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05
+--- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06
+--- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow
+--- PASS: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
+=== RUN   TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections
+--- PASS: TestToolsList_ContextOnlyCredential_ByteIdenticalAcrossConnections (0.00s)
+=== RUN   TestToolsCall_UngrantedAndNonexistentAreByteIdentical
+--- PASS: TestToolsCall_UngrantedAndNonexistentAreByteIdentical (0.00s)
+=== RUN   TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow
+--- PASS: TestToolsCall_DailyBrief_ServiceOutputAndOneLedgerRow (0.00s)
+=== RUN   TestToolsCall_ServerContext_VariesWithCredentialAndRequest
+--- PASS: TestToolsCall_ServerContext_VariesWithCredentialAndRequest (0.00s)
+```
+
+### `docs/API.md` states the oversize-body response and the JSON-RPC batch-array limitation (HTTP status question 
+
+**Command:** `grep -n 'Oversize body\|Batch arrays\|Origin\.\|Rate limit\.\|Recall matches' docs/API.md`
+```text
+544:- **Recall matches `title` and `summary` only.** `content_raw` is never matched or used for ordering, so a query cannot probe raw content. The query is capped at `mcp.recall_query_max_chars` characters (256, counted in runes after trimming); a longer query is an input-schema violation (`-32602`) and the source is not called.
+545:- **Oversize body.** A body above `mcp.max_request_bytes` is answered with HTTP `200` and JSON-RPC error `-32600` with a `null` id. No tool runs and no ledger row is written.
+546:- **Batch arrays.** A JSON-RPC batch (a top-level array) is not supported and is answered with `-32700`.
+547:- **Origin.** A request carrying an `Origin` header that is not in `mcp.allowed_origins` is refused with HTTP `403` and no detail, before the credential is verified. The approved list is empty, so any browser origin is refused.
+548:- **Rate limit.** Each client is limited to `mcp.rate_limit_per_client_per_minute` requests (30) in a sliding one-minute window. The next request is refused with HTTP `429` and a `Retry-After` header. A rate-limited request writes no ledger row.
+```
+
+**Command:** `git diff --stat -- docs/API.md`
+```text
+ docs/API.md | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+```
+
+**Command:** `sed -n '/Request limits, origin/,/Scope-challenge behavior/p' docs/API.md`
+```text
+### Request limits, origin and recall semantics (spec 109 audit round)
+- **Recall matches `title` and `summary` only.** `content_raw` is never matched or used for ordering, so a query cannot probe raw content. The query is capped at `mcp.recall_query_max_chars` characters (256, counted in runes after trimming); a longer query is an input-schema violation (`-32602`) and the source is not called.
+- **Oversize body.** A body above `mcp.max_request_bytes` is answered with HTTP `200` and JSON-RPC error `-32600` with a `null` id. No tool runs and no ledger row is written.
+- **Batch arrays.** A JSON-RPC batch (a top-level array) is not supported and is answered with `-32700`.
+- **Origin.** A request carrying an `Origin` header that is not in `mcp.allowed_origins` is refused with HTTP `403` and no detail, before the credential is verified. The approved list is empty, so any browser origin is refused.
+- **Rate limit.** Each client is limited to `mcp.rate_limit_per_client_per_minute` requests (30) in a sliding one-minute window. The next request is refused with HTTP `429` and a `Retry-After` header. A rate-limited request writes no ledger row.
+- **Source-restricted credentials.** A credential restricted to a source allow-list is not offered `smackerel_daily_brief` or `smackerel_active_topics`, because they derive from every source. A call to either is refused exactly like an ungranted toolset.
+- **Withheld aggregates.** For a source-restricted credential, person `interaction_count` and `last_interaction` and topic `capture_count_30d` are JSON `null` and `aggregates_withheld` is `true`. The person `artifact_count` counts only artifacts from the credential's sources.
+- **Ambiguous person name.** When a name matches more than one person, the result has `status: "ambiguous"` and a capped `candidates` list (three fields per candidate) with no `person` object. `status` is otherwise `found` or `not-found`.
+### Scope-challenge behavior
+```
+
+### Mutation evidence recorded by the implementer: removing the request-size `MaxBytesReader`, the per-client limi
+
+**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+```text
+== M2 remove MaxBytesReader | exit 1
+--- FAIL: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/transport	0.964s
+FAIL
+== M3 limiter keyed globally | exit 1
+--- FAIL: TestRateLimit_PerClient429NoLedgerRow (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/transport	0.918s
+FAIL
+== M4 drop Origin check | exit 1
+--- FAIL: TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered (0.00s)
+--- FAIL: TestTP_01_12_OriginRefusedBeforeCredentialWork (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/transport	0.923s
+FAIL
+== M5 drop failed-call log | exit 1
+FAIL	github.com/smackerel/smackerel/internal/mcp/transport [build failed]
+FAIL
+== M5 drop failed-call log | exit 1
+--- FAIL: TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/transport	0.967s
+FAIL
+```
+
+### Descriptor field `DerivedAcrossSources` exists, defaults to `false`, is `true` only on `daily_brief` and `acti
+
+**Command:** `grep -n 'DerivedAcrossSources' internal/mcp/capability/capability.go internal/mcp/capability/context.go internal/mcp/authz/authz.go`
+```text
+internal/mcp/capability/capability.go:178:	// DerivedAcrossSources marks a tool whose answer is a pre-synthesised or
+internal/mcp/capability/capability.go:183:	DerivedAcrossSources bool
+internal/mcp/capability/context.go:109:			DerivedAcrossSources: true,
+internal/mcp/capability/context.go:131:			DerivedAcrossSources: true,
+internal/mcp/authz/authz.go:293:	if d.DerivedAcrossSources && c.SourceRestricted() {
+internal/mcp/authz/authz.go:341:	if d.DerivedAcrossSources && c.SourceRestricted() {
+internal/mcp/authz/authz.go:377:		granted := !(d.DerivedAcrossSources && c.SourceRestricted())
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics
+--- PASS: TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics (0.00s)
+=== RUN   TestVerify_LegacyNoAudBearerRejected_TP_01_02
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+=== RUN   TestNewVerifier_RefusesEmptyAudience
+--- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
+=== RUN   TestVerify_MissingAndMalformedAndForeignKey
+--- PASS: TestVerify_MissingAndMalformedAndForeignKey (0.00s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
+--- PASS: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
+=== RUN   TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics
+--- PASS: TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics (0.00s)
+=== RUN   TestVerify_LegacyNoAudBearerRejected_TP_01_02
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+=== RUN   TestNewVerifier_RefusesEmptyAudience
+--- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
+=== RUN   TestVerify_MissingAndMalformedAndForeignKey
+--- PASS: TestVerify_MissingAndMalformedAndForeignKey (0.00s)
+```
+
+### `TP-02-08` integration test passes — restricted clients are not offered the brief or topics and a direct call 
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
+--- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
+=== RUN   TestMCPDocsEqualServedSet_TP_07_04
+--- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
+=== RUN   TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03
+--- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.04s)
+=== RUN   TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07
+--- PASS: TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (0.02s)
+=== RUN   TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+=== RUN   TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04
+--- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05
+--- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06
+--- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
+=== RUN   TestMCPMemory_ResourceLinksCarryNoPII_TP_03_10
+--- PASS: TestMCPMemory_ResourceLinksCarryNoPII_TP_03_10 (0.02s)
+=== RUN   TestMCPMemory_SourcePredicateAppliedBeforeRankingAndLimit
+--- PASS: TestMCPMemory_SourcePredicateAppliedBeforeRankingAndLimit (0.02s)
+=== RUN   TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11
+--- PASS: TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11 (0.03s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
+--- PASS: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
+=== RUN   TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics
+--- PASS: TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics (0.00s)
+=== RUN   TestVerify_LegacyNoAudBearerRejected_TP_01_02
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+=== RUN   TestNewVerifier_RefusesEmptyAudience
+--- PASS: TestNewVerifier_RefusesEmptyAudience (0.00s)
+=== RUN   TestVerify_MissingAndMalformedAndForeignKey
+--- PASS: TestVerify_MissingAndMalformedAndForeignKey (0.00s)
+```
+
+**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+```text
+== M6 drop DerivedAcrossSources predicate in Gate2 | exit 1
+--- FAIL: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/authz	0.389s
+FAIL
+```
+
+### `recallIDsSQL` matches and orders only on `title` and `summary` per `design.md` §11.1; `content_raw` appears i
+
+**Command:** `sed -n '/recallIDsSQL = /,/^`/p' internal/mcpdomain/corpus.go`
+```text
+const recallIDsSQL = `
+SELECT id FROM artifacts
+WHERE (
+        title % $1
+     OR title ILIKE '%' || $2 || '%' ESCAPE '\'
+     OR summary ILIKE '%' || $2 || '%' ESCAPE '\'
+     OR to_tsvector('simple', title || ' ' || COALESCE(summary, '')) @@ websearch_to_tsquery('simple', $1)
+      )
+  AND (NOT $4::boolean OR source_id = ANY($5::text[]))
+ORDER BY CASE
+    WHEN title ILIKE '%' || $2 || '%' ESCAPE '\' THEN 3
+    WHEN summary ILIKE '%' || $2 || '%' ESCAPE '\' THEN 2
+    WHEN to_tsvector('simple', title || ' ' || COALESCE(summary, '')) @@ websearch_to_tsquery('simple', $1) THEN 1
+    ELSE 0
+  END DESC, similarity(title, $1) DESC, created_at DESC, id ASC
+LIMIT $3`
+// RecallStatement returns the recall SQL so an integration test can run EXPLAIN
+// on exactly the statement production executes (design.md section 11.3,
+// TP-03-15). It is read-only text; nothing can execute through it.
+func RecallStatement() string { return recallIDsSQL }
+// VagueRecall satisfies routing.VagueRecallExecutor for unrestricted callers
+// that carry no limit; the MCP path always uses VagueRecallFor.
+func (c *Corpus) VagueRecall(ctx context.Context, query string) (routing.RetrievalResult, error) {
+	return routing.RetrievalResult{}, fmt.Errorf("mcpdomain: the corpus executor requires a request (limit and source predicate); use VagueRecallFor")
+}
+// VagueRecallFor implements routing.RequestScopedVagueRecall.
+func (c *Corpus) VagueRecallFor(ctx context.Context, req routing.RetrievalRequest) (routing.RetrievalResult, error) {
+	if req.Limit <= 0 {
+		return routing.RetrievalResult{}, fmt.Errorf("mcpdomain: recall requires a positive limit")
+	}
+	allowed := req.Sources.Allowed
+	if allowed == nil {
+		allowed = []string{}
+	}
+	rows, err := c.db.Query(ctx, recallIDsSQL, req.Query, stringutil.EscapeLikePattern(req.Query), req.Limit, req.Sources.Restrict, allowed)
+	if err != nil {
+		return routing.RetrievalResult{}, fmt.Errorf("corpus recall: %w", err)
+	}
+	defer rows.Close()
+	res := routing.RetrievalResult{Strategy: routing.StrategyVagueRecall}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return routing.RetrievalResult{}, fmt.Errorf("corpus recall scan: %w", err)
+		}
+		res.Sources = append(res.Sources, routing.RetrievedSource{Kind: routing.SourceVagueRecallSet, ArtifactID: id, Detail: "text recall"})
+	}
+```
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_03_13_NoUndisclosedColumnInAnyStatement
+--- PASS: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
+=== RUN   TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments
+--- PASS: TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments (0.00s)
+=== RUN   TestRecallTsvectorExpressionMatchesMigration070Index
+--- PASS: TestRecallTsvectorExpressionMatchesMigration070Index (0.00s)
+=== RUN   TestTP_03_16_DecodeFailuresAreLoggedNotDropped
+--- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestRecallTsvectorExpressionMatchesMigration070Index
+--- PASS: TestRecallTsvectorExpressionMatchesMigration070Index (0.00s)
+=== RUN   TestTP_03_16_DecodeFailuresAreLoggedNotDropped
+--- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
+=== RUN   TestParseEntities_DeterministicOrder
+--- PASS: TestParseEntities_DeterministicOrder (0.00s)
+```
+
+### `TP-03-11` integration test passes — canary only in `content_raw` is never returned, control in `summary` is, 
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11
+--- PASS: TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11 (0.03s)
+=== RUN   TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12
+--- PASS: TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12 (0.02s)
+=== RUN   TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15
+--- PASS: TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15 (0.05s)
+```
+
+**Command:** `./smackerel.sh remote-run test integration WITH MUTATION applied (content_raw ILIKE re-added; trigger mcp_client_grants_no_unrevoke removed); log scratchpad/int-mut.log`
+```text
+=== RUN   TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11
+    mcp_memory_toolset_test.go:490: full token / unrestricted: artifact A (canary only in content_raw) was returned for "zq9-canary-7f3": [tp0311-b-011949930236317 tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: full token / restricted to A's source: artifact A (canary only in content_raw) was returned for "zq9-canary-7f3": [tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: longer infix / unrestricted: artifact A (canary only in content_raw) was returned for "canary-7": [tp0311-b-011949930236317 tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: longer infix / restricted to A's source: artifact A (canary only in content_raw) was returned for "canary-7": [tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: suffix / restricted to A's source: artifact A (canary only in content_raw) was returned for "y-7f3": [tp0311-a-011949930236317]
+```
+
+### `TP-03-12` integration test passes — ordering oracle closed (scenario 109-032)
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12
+--- PASS: TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12 (0.02s)
+=== RUN   TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15
+--- PASS: TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15 (0.05s)
+=== RUN   TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03
+--- PASS: TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03 (0.02s)
+=== RUN   TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06
+--- PASS: TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06 (0.02s)
+```
+
+**Command:** `sed -n '/^func TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12/,/^}/p' tests/integration/mcp_memory_toolset_test.go`
+```text
+func TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12(t *testing.T) {
+	s := newMCPMemStack(t)
+	x := strings.ReplaceAll(sfx(), ".", "")
+	title := "Quarterly budget review zqx" + x
+	query := "Quarterly budget reviews zqx" + x // one extra character: no substring match
+	created := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	a, b := "tp0312-a-"+x, "tp0312-b-"+x
+	s.seedFixed(t, a, "tp0312-src-"+x, title, "identical summary", "raw body including "+query, created)
+	s.seedFixed(t, b, "tp0312-src-"+x, title, "identical summary", "raw body without the phrase", created)
+	_, tok := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0312-"+x, mcptest.Local(capability.ToolsetMemoryRead).WithCorpus())
+	only := func(ids []string) []string { // leftover rows of other tests are not part of the claim
+		out := []string{}
+		for _, id := range ids {
+			if id == a || id == b {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	first := only(recallIDs(t, s.recall(t, tok, query)))
+	if len(first) != 2 || first[0] != a || first[1] != b {
+		t.Fatalf("order = %v, want exactly [%s %s] (similarity, created_at, id ASC)", first, a, b)
+	}
+	// Swap the raw bodies: the order must not move.
+	if _, err := s.pool.Exec(context.Background(), `UPDATE artifacts SET content_raw = CASE id WHEN $1 THEN 'raw body without the phrase' ELSE 'raw body including '||$3 END WHERE id = ANY($2)`,
+		a, []string{a, b}, query); err != nil {
+		t.Fatal(err)
+	}
+	second := only(recallIDs(t, s.recall(t, tok, query)))
+```
+
+### `TP-03-13` unit test passes — static SQL guard, `memory_test.go:203` rewritten not relaxed (scenario 109-032)
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_03_13_NoUndisclosedColumnInAnyStatement
+--- PASS: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
+=== RUN   TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments
+--- PASS: TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments (0.00s)
+=== RUN   TestRecallTsvectorExpressionMatchesMigration070Index
+--- PASS: TestRecallTsvectorExpressionMatchesMigration070Index (0.00s)
+=== RUN   TestTP_03_16_DecodeFailuresAreLoggedNotDropped
+--- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
+=== RUN   TestParseEntities_DeterministicOrder
+--- PASS: TestParseEntities_DeterministicOrder (0.00s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments
+--- PASS: TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments (0.00s)
+=== RUN   TestRecallTsvectorExpressionMatchesMigration070Index
+--- PASS: TestRecallTsvectorExpressionMatchesMigration070Index (0.00s)
+=== RUN   TestTP_03_16_DecodeFailuresAreLoggedNotDropped
+--- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
+```
+
+**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+```text
+== M1 re-add content_raw ILIKE to recall predicate | exit 1
+--- FAIL: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcpdomain	0.620s
+FAIL
+```
+
+### `TP-03-14` e2e-api test passes — canary over `/mcp` returns the no-match envelope (scenario 109-032)
+
+**Command:** `./smackerel.sh remote-run test e2e  (raw log from the test onward; log scratchpad/e2e-r4.log)`
+```text
+=== RUN   TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14
+--- PASS: TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14 (0.04s)
+=== RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+=== RUN   TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+```
+
+**Command:** `grep -n 'TP_03_14\|nowhere' tests/e2e/mcp/mcp_memory_e2e_test.go`
+```text
+304:// no-match result as a token that exists nowhere: a success (not an error), the
+308:func TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14(t *testing.T) {
+350:	// a token that exists nowhere.
+353:	ghostCall := l.callTool(t, rtok, "smackerel_recall", map[string]any{"query": "zq9-nowhere-qjvk"})
+```
+
+### `TP-03-15` integration test passes — `EXPLAIN` uses both new indexes (after Scope 08 migration `070`) (scenari
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15
+--- PASS: TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15 (0.05s)
+=== RUN   TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03
+--- PASS: TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03 (0.02s)
+=== RUN   TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06
+--- PASS: TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06 (0.02s)
+=== RUN   TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07
+--- PASS: TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07 (0.01s)
+```
+
+**Command:** `./smackerel.sh remote-run test integration WITH MUTATION applied (content_raw ILIKE re-added; trigger mcp_client_grants_no_unrevoke removed); log scratchpad/int-mut.log`
+```text
+=== RUN   TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15
+    mcp_memory_toolset_test.go:616: the recall plan does not use idx_artifacts_summary_trgm:
+        Limit  (cost=10000000241.64..10000000241.67 rows=10 width=42)
+          ->  Sort  (cost=10000000241.64..10000000242.64 rows=400 width=42)
+                Sort Key: (CASE WHEN (title ~~* '%plan corpus summary%'::text) THEN 3 WHEN (summary ~~* '%plan corpus summary%'::text) THEN 2 WHEN (to_tsvector('simple'::regconfig, ((title || ' '::text) || COALESCE(summary, ''::text))) @@ '''plan'' & ''corpus'' & ''summary'''::tsquery) THEN 1 ELSE 0 END) DESC, (similarity(title, 'plan corpus summary'::text)) DESC, created_at DESC, id
+                ->  Seq Scan on artifacts  (cost=10000000000.00..10000000233.00 rows=400 width=42)
+                      Filter: ((title % 'plan corpus summary'::text) OR (content_raw ~~* '%plan corpus summary%'::text) OR (title ~~* '%plan corpus summary%'::text) OR (summary ~~* '%plan corpus summary%'::text) OR (to_tsvector('simple'::regconfig, ((title || ' '::text) || COALESCE(summary, ''::text))) @@ '''plan'' & ''corpus'' & ''summary'''::tsquery))
+        JIT:
+```
+
+**Command:** `grep -n 'idx_artifacts' internal/db/migrations/070_mcp_audit_round_hardening.sql`
+```text
+8:--    idx_artifacts_title_trgm (001). This adds the summary trigram index and a
+16:CREATE INDEX IF NOT EXISTS idx_artifacts_summary_trgm
+19:CREATE INDEX IF NOT EXISTS idx_artifacts_recall_tsv
+```
+
+### `TP-03-16` unit test passes — decode failures are logged, not dropped (SCN-109-039, F-109-AUD-12)
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_03_16_DecodeFailuresAreLoggedNotDropped
+--- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
+=== RUN   TestParseEntities_DeterministicOrder
+--- PASS: TestParseEntities_DeterministicOrder (0.00s)
+=== RUN   TestRealExecutor_FallbackIsReportedAndPredicateSurvives
+--- PASS: TestRealExecutor_FallbackIsReportedAndPredicateSurvives (0.00s)
+=== RUN   TestNewPeople_RequiresDatabase
+--- PASS: TestNewPeople_RequiresDatabase (0.00s)
+=== RUN   TestPeopleLookup_ExactlyOneSelector
+--- PASS: TestPeopleLookup_ExactlyOneSelector (0.00s)
+=== RUN   TestPersonSQL_SelectsNoPIIColumn
+--- PASS: TestPersonSQL_SelectsNoPIIColumn (0.00s)
+=== RUN   TestPeopleLookup_AmbiguousNameReturnsCandidatesOnly
+--- PASS: TestPeopleLookup_AmbiguousNameReturnsCandidatesOnly (0.00s)
+```
+
+**Command:** `grep -n 'decodeFailure\|slog.Warn' internal/mcpdomain/corpus.go`
+```text
+169:		slog.Warn("mcp corpus: artifact topics could not be decoded; served without topics",
+170:			"artifact_id", artifactID, "field", "topics", "failure", decodeFailure(err))
+188:		slog.Warn("mcp corpus: artifact entities could not be decoded; served without entities",
+189:			"artifact_id", artifactID, "field", "entities", "failure", decodeFailure(err))
+208:// decodeFailure classifies a JSON decode error without echoing any part of the
+211:func decodeFailure(err error) string {
+```
+
+### Mutation evidence recorded by the implementer: re-adding `OR content_raw ILIKE ...` turns `TP-03-11` and `TP-0
+
+**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+```text
+== M1 re-add content_raw ILIKE to recall predicate | exit 1
+--- FAIL: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcpdomain	0.620s
+FAIL
+```
+
+**Command:** `./smackerel.sh remote-run test integration WITH MUTATION applied (content_raw ILIKE re-added; trigger mcp_client_grants_no_unrevoke removed); log scratchpad/int-mut.log`
+```text
+=== RUN   TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11
+    mcp_memory_toolset_test.go:490: full token / unrestricted: artifact A (canary only in content_raw) was returned for "zq9-canary-7f3": [tp0311-b-011949930236317 tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: full token / restricted to A's source: artifact A (canary only in content_raw) was returned for "zq9-canary-7f3": [tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: longer infix / unrestricted: artifact A (canary only in content_raw) was returned for "canary-7": [tp0311-b-011949930236317 tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: longer infix / restricted to A's source: artifact A (canary only in content_raw) was returned for "canary-7": [tp0311-a-011949930236317]
+    mcp_memory_toolset_test.go:490: suffix / restricted to A's source: artifact A (canary only in content_raw) was returned for "y-7f3": [tp0311-a-011949930236317]
+```
+
+**Command:** `git diff --stat -- internal/mcpdomain/corpus.go`
+```text
+ internal/mcpdomain/corpus.go | 74 +++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 59 insertions(+), 15 deletions(-)
+```
+
+### Scenario-specific regression E2E for the canary (`TP-03-14`) is part of the `/mcp` regression suite and the br
+
+**Command:** `./smackerel.sh remote-run test e2e  (raw log from the test onward; log scratchpad/e2e-r4.log)`
+```text
+=== RUN   TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14
+--- PASS: TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14 (0.04s)
+=== RUN   TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06
+--- PASS: TestE2E_MCP_OperatorFlows_OF1toOF5_TP_08_06 (0.01s)
+=== RUN   TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07
+--- PASS: TestE2E_MCP_RegistryRegression_FirstPartyRejectsMCPAudience_TP_08_07 (0.01s)
+```
+
+**Command:** `broader e2e suite summary (raw lines of the same run)`
+```text
+--- restarting the core process ---
+--- restarting the actual core with the read-back relation still broken ---
+--- PASS: TestAdminAgentTraces_FilterRecommendationScenarios (0.01s)
+--- PASS: TestAnnotationEditingUI_FullFlow (164.04s)
+--- PASS: TestE2E_MealPlanShoppingList_PopulatedAfterRecipeAssign (2.01s)
+--- PASS: TestBrowserHistory_E2E_SearchRequestsUsePOSTContract (0.00s)
+--- PASS: TestBrowserHistory_E2E_InitialSyncProducesArtifacts (1.24s)
+--- PASS: TestBrowserHistory_E2E_ConditionalRegistration (0.00s)
+--- PASS: TestBrowserHistory_E2E_SocialMediaAggregateInStore (2.00s)
+--- PASS: TestBrowserHistory_E2E_HighDwellArticleSearchable (2.01s)
+--- PASS: TestE2E_CaptureProcessSearch (4.01s)
+--- PASS: TestE2E_CaptureProcessSearch_AdversarialEmptyStatus (0.00s)
+--- PASS: TestCardRewardsAPICRUDRoundTrip_B08 (0.01s)
+--- PASS: TestCardRewardsRecommendationsE2E_G08 (0.01s)
+== remote-run: live stack 'smackerel-home-lab' after (exit of CLI: 0) ==
+```
+
+### `person.get_context` recomputes `artifact_count` in SQL over the allowed sources and withholds `interaction_co
+
+**Command:** `sed -n '/personSQL = /,/^`/p' internal/mcpdomain/person.go`
+```text
+const personSQL = `
+SELECT p.id,
+       COALESCE(p.name, p.id),
+       COALESCE(p.organization, ''),
+       COALESCE(p.interaction_count, 0),
+       p.last_interaction,
+       (SELECT COUNT(DISTINCT e.src_id)
+          FROM edges e
+          LEFT JOIN artifacts a ON a.id = e.src_id
+         WHERE e.dst_id = p.id AND e.dst_type = 'person' AND e.src_type = 'artifact'
+           AND (NOT $3::boolean OR a.source_id = ANY($4::text[])))
+  FROM people p
+ WHERE ($1 <> '' AND p.id = $1)
+    OR ($2 <> '' AND lower(p.name) = lower($2))
+ ORDER BY p.id
+ LIMIT 2`
+// Lookup implements capability.PersonSource. A name that matches more than one
+// person returns *capability.AmbiguousPersonError carrying only the three
+// candidate fields; it never silently picks the lowest id.
+func (s *People) Lookup(ctx context.Context, q capability.PersonQuery) (projection.Person, bool, error) {
+	if (q.ID == "") == (strings.TrimSpace(q.Name) == "") {
+		return projection.Person{}, false, errors.New("mcpdomain: exactly one of person id or name is required")
+	}
+	restrict, allowed := sourceArgs(q.Sources)
+	rows, err := s.db.Query(ctx, personSQL, q.ID, q.Name, restrict, allowed)
+	if err != nil {
+		return projection.Person{}, false, fmt.Errorf("mcpdomain: person lookup: %w", err)
+	}
+	defer rows.Close()
+```
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestPeopleLookup_RestrictedWithholdsStoredAggregates
+--- PASS: TestPeopleLookup_RestrictedWithholdsStoredAggregates (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.473s
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestPersonMarshal_WithheldAggregatesAreNullNotZero
+--- PASS: TestPersonMarshal_WithheldAggregatesAreNullNotZero (0.00s)
+=== RUN   TestGraphTopicMarshal_WithheldCountIsNull
+--- PASS: TestGraphTopicMarshal_WithheldCountIsNull (0.00s)
+=== RUN   TestAuditRoundTypesStayClosedKind
+--- PASS: TestAuditRoundTypesStayClosedKind (0.00s)
+```
+
+### `TP-04-06` integration test passes — scoped count, withheld aggregates, full values for unrestricted; mutation
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06
+--- PASS: TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06 (0.02s)
+=== RUN   TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07
+--- PASS: TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07 (0.01s)
+=== RUN   TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01
+    mcp_registry_operator_test.go:124: duplicate live name refused: stderr=smackerel mcp client register: mcp registry: a live client already has this display name
+--- PASS: TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01 (0.01s)
+=== RUN   TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09
+--- PASS: TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09 (0.01s)
+=== RUN   TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05
+```
+
+**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+```text
+== M7 remove source join predicate in personSQL | exit 1
+--- FAIL: TestPeopleLookup_RestrictedWithholdsStoredAggregates (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcpdomain	0.398s
+FAIL
+```
+
+### `TP-04-07` integration test passes — ambiguous name reported with capped candidates and no other person data (
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07
+--- PASS: TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07 (0.01s)
+=== RUN   TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01
+    mcp_registry_operator_test.go:124: duplicate live name refused: stderr=smackerel mcp client register: mcp registry: a live client already has this display name
+--- PASS: TestMCPRegistry_ReRegisterGetsNewIDAndNoGrants_TP_08_01 (0.01s)
+=== RUN   TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09
+--- PASS: TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09 (0.01s)
+=== RUN   TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05
+    mcp_registry_operator_test.go:267: ledger before confirmation: []
+--- PASS: TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05 (0.01s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestPeopleLookup_AmbiguousNameReturnsCandidatesOnly
+--- PASS: TestPeopleLookup_AmbiguousNameReturnsCandidatesOnly (0.00s)
+=== RUN   TestPeopleLookup_RestrictedWithholdsStoredAggregates
+--- PASS: TestPeopleLookup_RestrictedWithholdsStoredAggregates (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.473s
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/capability/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestPersonHandler_AmbiguousNameIsAResultWithCappedCandidates
+--- PASS: TestPersonHandler_AmbiguousNameIsAResultWithCappedCandidates (0.00s)
+=== RUN   TestPersonHandler_PassesSourcePredicate
+--- PASS: TestPersonHandler_PassesSourcePredicate (0.00s)
+PASS
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.445s
+```
+
+### `docs/API.md` states which person and topic fields are withheld for restricted credentials and the `ambiguous`
+
+**Command:** `grep -n 'Withheld aggregates\|Ambiguous person name\|Source-restricted credentials' docs/API.md`
+```text
+549:- **Source-restricted credentials.** A credential restricted to a source allow-list is not offered `smackerel_daily_brief` or `smackerel_active_topics`, because they derive from every source. A call to either is refused exactly like an ungranted toolset.
+550:- **Withheld aggregates.** For a source-restricted credential, person `interaction_count` and `last_interaction` and topic `capture_count_30d` are JSON `null` and `aggregates_withheld` is `true`. The person `artifact_count` counts only artifacts from the credential's sources.
+551:- **Ambiguous person name.** When a name matches more than one person, the result has `status: "ambiguous"` and a capped `candidates` list (three fields per candidate) with no `person` object. `status` is otherwise `found` or `not-found`.
+```
+
+**Command:** `git diff --stat -- docs/API.md`
+```text
+ docs/API.md | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+```
+
+**Command:** `grep -n 'aggregates_withheld\|ambiguous' docs/API.md`
+```text
+550:- **Withheld aggregates.** For a source-restricted credential, person `interaction_count` and `last_interaction` and topic `capture_count_30d` are JSON `null` and `aggregates_withheld` is `true`. The person `artifact_count` counts only artifacts from the credential's sources.
+551:- **Ambiguous person name.** When a name matches more than one person, the result has `status: "ambiguous"` and a capped `candidates` list (three fields per candidate) with no `person` object. `status` is otherwise `found` or `not-found`.
+```
+
+**Command:** `grep -n 'aggregates_withheld\|AggregatesWithheld' internal/mcp/projection/person.go`
+```text
+28:	// AggregatesWithheld is true when the credential is source-restricted:
+34:	AggregatesWithheld bool `json:"aggregates_withheld"`
+48:		AggregatesWithheld bool    `json:"aggregates_withheld"`
+51:		ArtifactCount: p.ArtifactCount, AggregatesWithheld: p.AggregatesWithheld}
+52:	if !p.AggregatesWithheld {
+74:	"interaction_count", "last_interaction", "artifact_count", "aggregates_withheld",
+```
+
+### `smackerel_graph_topic` withholds `capture_count_30d` as `null` with `aggregates_withheld: true` for restricte
+
+**Command:** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestGraphTopicMarshal_WithheldCountIsNull
+--- PASS: TestGraphTopicMarshal_WithheldCountIsNull (0.00s)
+=== RUN   TestAuditRoundTypesStayClosedKind
+--- PASS: TestAuditRoundTypesStayClosedKind (0.00s)
+=== RUN   TestPersonCandidateIsExactlyThreeFields
+--- PASS: TestPersonCandidateIsExactlyThreeFields (0.00s)
+=== RUN   TestResourceURI_FiveTemplatesOnly
+--- PASS: TestResourceURI_FiveTemplatesOnly (0.00s)
+=== RUN   TestNewOpaqueID_RejectsPIIShapes
+--- PASS: TestNewOpaqueID_RejectsPIIShapes (0.00s)
+```
+
+**Command:** `grep -n 'AggregatesWithheld\|capture_count_30d' internal/mcp/projection/graph.go internal/mcpdomain/graph.go`
+```text
+internal/mcp/projection/graph.go:61:	CaptureCount30d int                `json:"capture_count_30d"`
+internal/mcp/projection/graph.go:64:	// AggregatesWithheld is true when the credential is source-restricted:
+internal/mcp/projection/graph.go:65:	// capture_count_30d is a stored cross-source counter, so it is serialised as
+internal/mcp/projection/graph.go:67:	AggregatesWithheld bool `json:"aggregates_withheld"`
+internal/mcp/projection/graph.go:77:		CaptureCount30d    *int               `json:"capture_count_30d"`
+internal/mcp/projection/graph.go:80:		AggregatesWithheld bool               `json:"aggregates_withheld"`
+internal/mcp/projection/graph.go:83:		Truncated: t.Truncated, AggregatesWithheld: t.AggregatesWithheld}
+internal/mcp/projection/graph.go:84:	if !t.AggregatesWithheld {
+internal/mcp/projection/graph.go:97:	GraphTopicClosedFieldSet       = []string{"topic_id", "name", "lifecycle_state", "capture_count_30d", "artifacts", "truncated", "aggregates_withheld"}
+internal/mcpdomain/graph.go:72:SELECT t.id, t.name, COALESCE(t.state, ''), COALESCE(t.capture_count_30d, 0)
+internal/mcpdomain/graph.go:171:			// capture_count_30d is a stored cross-source counter: withheld (null
+internal/mcpdomain/graph.go:173:			t.CaptureCount30d, t.AggregatesWithheld = 0, true
+```
+
+### `TP-05-07` integration test passes — restricted withheld, unrestricted full (SCN-109-035)
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07
+--- PASS: TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (0.02s)
+=== RUN   TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03
+--- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
+=== RUN   TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04
+--- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05
+--- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
+=== RUN   TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06
+--- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
+```
+
+**Command:** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestGraphTopicMarshal_WithheldCountIsNull
+--- PASS: TestGraphTopicMarshal_WithheldCountIsNull (0.00s)
+=== RUN   TestAuditRoundTypesStayClosedKind
+--- PASS: TestAuditRoundTypesStayClosedKind (0.00s)
+=== RUN   TestPersonCandidateIsExactlyThreeFields
+--- PASS: TestPersonCandidateIsExactlyThreeFields (0.00s)
+```
+
+### `docs/` configuration and metrics documentation covers the three new SST keys (`mcp.recall_query_max_chars`, `
+
+**Command:** `grep -n 'recall_query_max_chars\|rate_limit_per_client_per_minute\|allowed_origins' docs/Operations.md`
+```text
+5831:`mcp.knowledge_server` in `config/smackerel.yaml` is the runtime switch. It has no fallback default: `./smackerel.sh config generate` aborts when it is absent, and `smackerel-core` refuses to start when the generated value is absent or not `true`/`false`. `mcp.audience`, `mcp.max_request_bytes`, `mcp.tool_timeout_seconds`, `mcp.active_topics_limit`, `mcp.recall_limit`, `mcp.graph_limit`, `mcp.credential_ttl_hours`, `mcp.recall_query_max_chars`, `mcp.rate_limit_per_client_per_minute` and `mcp.allowed_origins` (a JSON list, empty by owner decision) are required in the same way. Release-train intent is recorded in `config/feature-flags.next.yaml` (`mcpKnowledgeServer: true`, the owning train) and `config/feature-flags.mvp.yaml` (`false`).
+5955:| `smackerel_mcp_rate_limited_total` | Requests refused with `429` by the per-client limit (`mcp.rate_limit_per_client_per_minute`). No ledger row is written. |
+```
+
+**Command:** `grep -n 'smackerel_mcp_gate1_denied_total\|smackerel_mcp_rate_limited_total' docs/Operations.md`
+```text
+5915:A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected. The refusal happens at gate 1, before any ledger row is written, so it is observed on `smackerel_mcp_gate1_denied_total{reason="client-not-active"}` and in the log, not in the ledger.
+5954:| `smackerel_mcp_gate1_denied_total{reason}` | Requests refused before authorization, by `missing`, `wrong-audience`, `client-not-active`, `invalid`, `registry-unavailable` or `origin`. A revoked client shows here, not in the ledger. |
+5955:| `smackerel_mcp_rate_limited_total` | Requests refused with `429` by the per-client limit (`mcp.rate_limit_per_client_per_minute`). No ledger row is written. |
+```
+
+**Command:** `grep -n '070_mcp_audit_round_hardening' docs/Development.md`
+```text
+46:- Database migrations through `070_mcp_audit_round_hardening.sql`; migrations 002-017 remain consolidated into `001_initial_schema.sql`
+589:| 070 | `070_mcp_audit_round_hardening.sql` | Spec 109 audit round — recall indexes (`idx_artifacts_summary_trgm`, `idx_artifacts_recall_tsv` over title and summary only), `mcp_audit_ledger_client_idx (client_id, ts DESC)`, `BEFORE TRUNCATE` rejection on the three registry tables, and a trigger that rejects un-revoking a grant |
+```
+
+**Command:** `go test -v -count=1 ./internal/docfreshness/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestDocFreshness_AllMigrationsDocumented
+    doc_freshness_test.go:182: migration freshness: 53 migration files on disk, 0 undocumented
+--- PASS: TestDocFreshness_AllMigrationsDocumented (0.00s)
+=== RUN   TestDocFreshness_AllPromptContractsDocumented
+    doc_freshness_test.go:203: prompt-contract freshness: 27 contracts on disk, 0 undocumented
+--- PASS: TestDocFreshness_AllPromptContractsDocumented (0.00s)
+```
+
+**Command:** `git diff --stat -- docs`
+```text
+ docs/API.md         | 11 +++++++++++
+ docs/Development.md |  3 ++-
+ docs/Operations.md  |  8 +++++---
+ 3 files changed, 18 insertions(+), 4 deletions(-)
+```
+
+### Migration `070` exists with the two `artifacts` indexes, the ledger `(client_id, ts DESC)` index, the three `B
+
+**Command:** `grep -n 'CREATE\|DROP TRIGGER' internal/db/migrations/070_mcp_audit_round_hardening.sql`
+```text
+16:CREATE INDEX IF NOT EXISTS idx_artifacts_summary_trgm
+19:CREATE INDEX IF NOT EXISTS idx_artifacts_recall_tsv
+23:CREATE INDEX IF NOT EXISTS mcp_audit_ledger_client_idx
+28:DROP TRIGGER IF EXISTS mcp_clients_reject_truncate ON mcp_clients;
+29:CREATE TRIGGER mcp_clients_reject_truncate
+33:DROP TRIGGER IF EXISTS mcp_client_grants_reject_truncate ON mcp_client_grants;
+34:CREATE TRIGGER mcp_client_grants_reject_truncate
+38:DROP TRIGGER IF EXISTS mcp_client_sources_reject_truncate ON mcp_client_sources;
+39:CREATE TRIGGER mcp_client_sources_reject_truncate
+46:CREATE OR REPLACE FUNCTION reject_mcp_grant_unrevoke()
+59:DROP TRIGGER IF EXISTS mcp_client_grants_no_unrevoke ON mcp_client_grants;
+60:CREATE TRIGGER mcp_client_grants_no_unrevoke
+```
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12
+--- PASS: TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12 (0.01s)
+=== RUN   TestMLReadiness_WaitForHealthy
+    ml_readiness_test.go:56: ML sidecar became ready after 2.000599985s
+--- PASS: TestMLReadiness_WaitForHealthy (2.00s)
+=== RUN   TestMLReadiness_TimeoutFallback
+```
+
+**Command:** `ls internal/db/migrations | tail -3`
+```text
+069_mcp_client_registry.sql
+070_mcp_audit_round_hardening.sql
+archive
+```
+
+### `TP-08-12` integration test passes — the three trigger rejections, the legitimate revoke and re-grant paths, a
+
+**Command:** `./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)`
+```text
+=== RUN   TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12
+--- PASS: TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12 (0.01s)
+=== RUN   TestMLReadiness_WaitForHealthy
+    ml_readiness_test.go:56: ML sidecar became ready after 2.000599985s
+--- PASS: TestMLReadiness_WaitForHealthy (2.00s)
+=== RUN   TestMLReadiness_TimeoutFallback
+```
+
+**Command:** `./smackerel.sh remote-run test integration WITH MUTATION applied (content_raw ILIKE re-added; trigger mcp_client_grants_no_unrevoke removed); log scratchpad/int-mut.log`
+```text
+=== RUN   TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12
+    mcp_registry_operator_test.go:451: un-revoking a grant (revoked_at non-NULL to NULL) succeeded
+--- FAIL: TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12 (0.01s)
+=== RUN   TestMLReadiness_WaitForHealthy
+    ml_readiness_test.go:56: ML sidecar became ready after 2.000547281s
+--- PASS: TestMLReadiness_WaitForHealthy (2.00s)
+=== RUN   TestMLReadiness_TimeoutFallback
+    ml_readiness_test.go:85: readiness timed out after 3.001143751s (expected text fallback)
+--- PASS: TestMLReadiness_TimeoutFallback (3.00s)
+=== RUN   TestMLReadiness_EmptyURL
+```
+
+**Command:** `grep -n 'TRUNCATE\|unrevoke\|un-revoke' tests/integration/mcp_registry_operator_test.go`
+```text
+384://   - each of the three registry tables rejects TRUNCATE (the trigger exists and
+405:	// Seed one client, one grant and one source so TRUNCATE has something to lose.
+426:			t.Errorf("%s has no enabled BEFORE TRUNCATE trigger %s_reject_truncate (count %d, err %v)", tbl, tbl, n, err)
+430:		"mcp_client_grants":   `TRUNCATE mcp_client_grants`,
+431:		"mcp_client_sources":  `TRUNCATE mcp_client_sources`,
+432:		"mcp_clients cascade": `TRUNCATE mcp_clients CASCADE`,
+436:			t.Errorf("%s: TRUNCATE succeeded; the registry is not history-keeping", name)
+438:			t.Errorf("%s: TRUNCATE refused for the wrong reason: %v", name, err)
+442:		t.Fatalf("rows changed under rejected TRUNCATE: clients %d->%d grants %d->%d sources %d->%d", c0, c1, g0, g1, s0, s1)
+452:	} else if !strings.Contains(err.Error(), "un-revoked") {
+453:		t.Fatalf("un-revoke refused for the wrong reason: %v", err)
+458:		t.Fatal("the grant is no longer revoked after the rejected un-revoke")
+```
+
+### `TP-08-13` unit test passes — resolver client mismatch refused as a bad token; mutation evidence recorded (SCN
+
+**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+```text
+=== RUN   TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken
+--- PASS: TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken (0.00s)
+=== RUN   TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
+--- PASS: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
+=== RUN   TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics
+--- PASS: TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics (0.00s)
+=== RUN   TestVerify_LegacyNoAudBearerRejected_TP_01_02
+--- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
+```
+
+**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+```text
+== M8 drop rc.ClientID != parsed.UserID check | exit 1
+--- FAIL: TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken (0.00s)
+FAIL
+FAIL	github.com/smackerel/smackerel/internal/mcp/authz	0.394s
+FAIL
+```
+
+**Command:** `grep -n 'parsed.UserID' internal/mcp/authz/authz.go`
+```text
+220:	rc, err := v.resolver.Resolve(r.Context(), parsed.UserID, parsed.TokenID)
+227:	if rc.ClientID != parsed.UserID {
+```
+
+### `docs/Operations.md` OF-5 step 4 states that a refused revoked client is observed on the gate-1 counter and in
+
+**Command:** `grep -n 'gate1_denied\|gate 1, before any ledger' docs/Operations.md`
+```text
+5915:A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected. The refusal happens at gate 1, before any ledger row is written, so it is observed on `smackerel_mcp_gate1_denied_total{reason="client-not-active"}` and in the log, not in the ledger.
+5954:| `smackerel_mcp_gate1_denied_total{reason}` | Requests refused before authorization, by `missing`, `wrong-audience`, `client-not-active`, `invalid`, `registry-unavailable` or `origin`. A revoked client shows here, not in the ledger. |
+```
+
+**Command:** `grep -n 'smackerel_mcp_rate_limited_total' docs/Operations.md`
+```text
+5955:| `smackerel_mcp_rate_limited_total` | Requests refused with `429` by the per-client limit (`mcp.rate_limit_per_client_per_minute`). No ledger row is written. |
+```
+
+**Command:** `git diff --stat -- docs/Operations.md`
+```text
+ docs/Operations.md | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+```
+
+**Command:** `sed -n '/#### OF-5/,/Listing the operator/p' docs/Operations.md`
+```text
+#### OF-5: revoke a client
+```
+./smackerel.sh mcp client revoke <client-id> --reason "<why>"
+./smackerel.sh mcp client list
+./smackerel.sh mcp client show <client-id>
+```
+A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected. The refusal happens at gate 1, before any ledger row is written, so it is observed on `smackerel_mcp_gate1_denied_total{reason="client-not-active"}` and in the log, not in the ledger.
+```
+
