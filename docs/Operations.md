@@ -5828,7 +5828,7 @@ shapes get exercised — a healthy stack never reaches them on its own.
 
 ### Turning it on
 
-`mcp.knowledge_server` in `config/smackerel.yaml` is the runtime switch. It has no fallback default: `./smackerel.sh config generate` aborts when it is absent, and `smackerel-core` refuses to start when the generated value is absent or not `true`/`false`. `mcp.audience`, `mcp.max_request_bytes`, `mcp.tool_timeout_seconds`, `mcp.active_topics_limit`, `mcp.recall_limit`, `mcp.graph_limit` and `mcp.credential_ttl_hours` are required in the same way. Release-train intent is recorded in `config/feature-flags.next.yaml` (`mcpKnowledgeServer: true`, the owning train) and `config/feature-flags.mvp.yaml` (`false`).
+`mcp.knowledge_server` in `config/smackerel.yaml` is the runtime switch. It has no fallback default: `./smackerel.sh config generate` aborts when it is absent, and `smackerel-core` refuses to start when the generated value is absent or not `true`/`false`. `mcp.audience`, `mcp.max_request_bytes`, `mcp.tool_timeout_seconds`, `mcp.active_topics_limit`, `mcp.recall_limit`, `mcp.graph_limit`, `mcp.credential_ttl_hours`, `mcp.recall_query_max_chars`, `mcp.rate_limit_per_client_per_minute` and `mcp.allowed_origins` (a JSON list, empty by owner decision) are required in the same way. Release-train intent is recorded in `config/feature-flags.next.yaml` (`mcpKnowledgeServer: true`, the owning train) and `config/feature-flags.mvp.yaml` (`false`).
 
 **The release-train bundle is intent only (OPD-109-FLAG-PROJECTION).** `config/feature-flags.next.yaml` says `mcpKnowledgeServer: true` and `config/feature-flags.mvp.yaml` says `false`, but nothing reads either file at runtime: `./smackerel.sh config generate` reads only `config/smackerel.yaml`, where `mcp.knowledge_server` is `false`. A `next` deployment therefore boots with `/mcp` unmounted. Mounting `/mcp` in a deployed slot currently requires setting `mcp.knowledge_server` to `true` in the SST for that deployment, running `./smackerel.sh config generate`, and redeploying. The release evidence for a `next` promotion must include a `/mcp` reachability check (an authenticated `initialize` against the deployed slot returns a result, not 404). `internal/config/mcp_flag_bundle_contract_test.go` bounds the gap: the SST base value may be `true` only if every train bundle is `true`, the current divergence is a recorded state that fails on drift, and neither `config.sh` nor `smackerel.sh` may read a feature-flags file in code. Projecting the bundle into the SST per train is a platform decision recorded as OD-109-OWNER-1 in `specs/109-mcp-knowledge-server/scopes.md`.
 
@@ -5838,7 +5838,7 @@ Requires `auth.signing.active_private_key` and `active_key_id`. Without them the
 
 A credential is a signed token that proves **identity only**: `sub` is the MCP client id (`mcpc_...`), `jti` is the token id, `aud` equals `mcp.audience`, and it carries no scope claim. It grants nothing. Every request is checked twice: gate 1 verifies signature, expiry, issuer and audience; gate 1b then reads the client's row and its active grants and sources from the registry (`mcp_clients`, `mcp_client_grants`, `mcp_client_sources`, migration 069) on that request, with no cache. An unknown client, a revoked client and a token id that is not the client's registered one are all the same `401` with the same challenge as a bad token. If the registry cannot be read the answer is `503` with no challenge, never a fallback to claims. A `scope` claim on a token is ignored (`mcp:*` values are never grants), so a grant change takes effect on the client's next request with no reconnect and no re-issue.
 
-The operator surface is `./smackerel.sh mcp` (a passthrough to `smackerel-core mcp` inside the running core container). Exit codes: `0` success, `1` failure, `2` invocation error, `3` confirmation required (nothing changed). Every command accepts `--json`. The credential lifetime is the required SST key `mcp.credential_ttl_hours` (value `8760` in `config/smackerel.yaml`: the design's proposed value, not an owner-confirmed policy; it has no code default, and an expired credential requires registering a new client).
+The operator surface is `./smackerel.sh mcp` (a passthrough to `smackerel-core mcp` inside the running core container). Exit codes: `0` success, `1` failure, `2` invocation error, `3` confirmation required (nothing changed). Every command accepts `--json`. The credential lifetime is the required SST key `mcp.credential_ttl_hours` (value `8760` in `config/smackerel.yaml`, owner-approved on 2027-01-02; it has no code default, and an expired credential requires registering a new client).
 
 Every operator decision (grant, revoke, source change, client revoke) writes one ledger row in the same transaction as the change, with `tool` starting `operator.` and `outcome` `authorized`. Operator rows are excluded from the invocation and remote-egress counters.
 
@@ -5912,7 +5912,7 @@ Re-run with `--confirm-client-id` set to exactly the client id. A mismatch fails
 ./smackerel.sh mcp client show <client-id>
 ```
 
-A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected.
+A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected. The refusal happens at gate 1, before any ledger row is written, so it is observed on `smackerel_mcp_gate1_denied_total{reason="client-not-active"}` and in the log, not in the ledger.
 
 Listing the operator decisions and checking counter parity:
 
@@ -5951,6 +5951,8 @@ docker exec -it <postgres-container> psql -U <user> -d <db> -c \
 | `smackerel_mcp_tool_denied_total{toolset,tool,reason}` | Authorization pressure; a sustained rise means a client is calling tools it was not granted. |
 | `smackerel_mcp_remote_egress_total{client_id,toolset}` | Remote-inference accountability. It must equal the number of `remote-inference` ledger rows; disagreement is an incident. |
 | `smackerel_mcp_execution_error_surfaced_total{outcome}` | Proves failures are surfaced as failures. |
+| `smackerel_mcp_gate1_denied_total{reason}` | Requests refused before authorization, by `missing`, `wrong-audience`, `client-not-active`, `invalid`, `registry-unavailable` or `origin`. A revoked client shows here, not in the ledger. |
+| `smackerel_mcp_rate_limited_total` | Requests refused with `429` by the per-client limit (`mcp.rate_limit_per_client_per_minute`). No ledger row is written. |
 | `smackerel_mcp_projection_raw_content_blocked_total` | **Must always be 0.** Non-zero means raw content reached the projection boundary: treat as a P0 and stop exposing `/mcp`. |
 
 ### Toolsets that are not served

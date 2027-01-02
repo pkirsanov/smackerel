@@ -43,7 +43,7 @@ Implemented runtime capabilities:
 - PWA share target for mobile capture and browser extension (Chrome MV3 / Firefox) for desktop capture
 - OAuth2 flow with CSRF protection, token storage, auto-refresh
 - Data export endpoint with cursor pagination (JSONL streaming)
-- Database migrations through `069_mcp_client_registry.sql`; migrations 002-017 remain consolidated into `001_initial_schema.sql`
+- Database migrations through `070_mcp_audit_round_hardening.sql`; migrations 002-017 remain consolidated into `001_initial_schema.sql`
 - NATS JetStream with token authentication (11 streams: ARTIFACTS, SEARCH, DIGEST, KEEP, INTELLIGENCE, ALERTS, SYNTHESIS, DOMAIN, ANNOTATIONS, LISTS, DEADLETTER)
 - Security: CSP, rate limiting, dedup unique index, config validation, body size limits
 - CI/CD pipeline (GitHub Actions workflows, Docker image versioning, branch protection)
@@ -586,6 +586,7 @@ Migrations 002–017 were consolidated into `001_initial_schema.sql` during a sc
 | 067 | `067_synthesis_causal_event_truth.sql` | BUG-004-004 SCOPE-03A causal event truth — links numbered attempts to runs and outputs, adds immutable run-and-attempt-linked `synthesis_run_events`, projects principal/cadence/window lifecycle identity onto outputs, enforces one current output per window, adds causal-history indexes and foreign keys, and rejects event `UPDATE` or `DELETE` |
 | 068 | `068_mcp_audit_ledger.sql` | Spec 109 SCOPE-01 — append-only `mcp_audit_ledger` (eight closed columns; `outcome` and `denial_reason` CHECK-constrained to the seven-token vocabulary; `egress_class` a separate column) with `UPDATE`/`DELETE`/`TRUNCATE` rejected by trigger; deliberately not `agent_traces` |
 | 069 | `069_mcp_client_registry.sql` | Spec 109 SCOPE-08 — the MCP client registry: `mcp_clients`, `mcp_client_grants`, `mcp_client_sources` (no DB defaults, closed vocabularies by CHECK, `DELETE` rejected by trigger, no resurrection of a revoked client); grants are read per request by gate 1b |
+| 070 | `070_mcp_audit_round_hardening.sql` | Spec 109 audit round — recall indexes (`idx_artifacts_summary_trgm`, `idx_artifacts_recall_tsv` over title and summary only), `mcp_audit_ledger_client_idx (client_id, ts DESC)`, `BEFORE TRUNCATE` rejection on the three registry tables, and a trigger that rejects un-revoking a grant |
 
 Migration `036_notification_intelligence.sql` is additive and follows the existing application-written ID/timestamp pattern: it uses `CHECK` constraints for enum-like values, JSONB for redaction/rationale envelopes, and no database-side runtime fallback values. Raw source input is stored in `notification_raw_events` before a normalized notification can be processed downstream.
 

@@ -539,6 +539,17 @@ Every artifact is returned as a closed-field Projection. Returned fields: `artif
 
 Every outcome is one of seven tokens: `authorized`, `unauthorized-toolset`, `unauthorized-egress-class`, `capability-unavailable`, `degraded-fallback`, `refused`, `execution-failed`. A degraded-fallback retrieval is a successful answer with `retrieval_fell_back: true`, never an error and never presented as confidence.
 
+### Request limits, origin and recall semantics (spec 109 audit round)
+
+- **Recall matches `title` and `summary` only.** `content_raw` is never matched or used for ordering, so a query cannot probe raw content. The query is capped at `mcp.recall_query_max_chars` characters (256, counted in runes after trimming); a longer query is an input-schema violation (`-32602`) and the source is not called.
+- **Oversize body.** A body above `mcp.max_request_bytes` is answered with HTTP `200` and JSON-RPC error `-32600` with a `null` id. No tool runs and no ledger row is written.
+- **Batch arrays.** A JSON-RPC batch (a top-level array) is not supported and is answered with `-32700`.
+- **Origin.** A request carrying an `Origin` header that is not in `mcp.allowed_origins` is refused with HTTP `403` and no detail, before the credential is verified. The approved list is empty, so any browser origin is refused.
+- **Rate limit.** Each client is limited to `mcp.rate_limit_per_client_per_minute` requests (30) in a sliding one-minute window. The next request is refused with HTTP `429` and a `Retry-After` header. A rate-limited request writes no ledger row.
+- **Source-restricted credentials.** A credential restricted to a source allow-list is not offered `smackerel_daily_brief` or `smackerel_active_topics`, because they derive from every source. A call to either is refused exactly like an ungranted toolset.
+- **Withheld aggregates.** For a source-restricted credential, person `interaction_count` and `last_interaction` and topic `capture_count_30d` are JSON `null` and `aggregates_withheld` is `true`. The person `artifact_count` counts only artifacts from the credential's sources.
+- **Ambiguous person name.** When a name matches more than one person, the result has `status: "ambiguous"` and a capped `candidates` list (three fields per candidate) with no `person` object. `status` is otherwise `found` or `not-found`.
+
 ### Scope-challenge behavior
 
 Only the egress-class denial (gate 4) carries a step-up challenge. It names exactly one scope, `mcp:egress-remote-inference`, and no toolset or data-scope name. A toolset or data-scope denial returns the same bytes as a nonexistent tool so that a denial cannot be used to learn what exists.
