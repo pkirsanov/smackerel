@@ -167,24 +167,63 @@ seven-token set: `authorized`, `unauthorized-toolset`, `unauthorized-egress-clas
 
 ---
 
+## Owner Decision Record — SST Values (2027-01-02)
+
+**Decision.** On **2027-01-02** the owner (Philippe) APPROVED the SST values that `design.md` §11 had marked PROPOSED:
+
+| SST key | Approved value |
+|---|---|
+| `mcp.credential_ttl_hours` | `8760` |
+| `mcp.recall_query_max_chars` | `256` |
+| `mcp.rate_limit_per_client_per_minute` | `30` |
+| `mcp.allowed_origins` | empty list |
+
+**Effect.** The `design.md` §11 blocker (implementation gated on the owner setting the SST values) is **lifted**. No scope in this plan carries a "blocked until SST values are set" gate. The values themselves are set by `bubbles.implement` in `config/smackerel.yaml` (required keys, no code default, `config.sh` `required_value`, `${VAR:?}` env form, config-generation test fails on a missing key); this plan does not edit SST files. `mcp.credential_ttl_hours` 8760 already exists in `config/smackerel.yaml` (Scope 08, ticked); the other three are new open items in Scope 01.
+
+**Still OPEN owner decisions (not decided here):** `OD-109-OWNER-1` (platform-wide flag projection; see *Open Planning Decisions*) and `OQ-SC05-1` (carriage of the gate-4 denial, HTTP 200 `isError` versus HTTP 403; Scope 05).
+
+### Audit-Round Plan Packet (2027-01-02, from `design.md` §11 and the `bubbles.audit` final audit)
+
+New items are all **unticked**. No ticked item is re-opened; claims that narrow are named in the scope's addendum. Scenario ids SCN-109-029 to SCN-109-039 are new and appear in `scenario-manifest.json`.
+
+| Finding | Scope | Rows | Scenario |
+|---|---|---|---|
+| AUD-02 recall oracle | 03 | TP-03-11, -12, -13, -14 | SCN-109-032 |
+| AUD-07 bounds, rate limit, index support | 01, 03, 08 | TP-01-09, -10; TP-03-15; migration `070` | SCN-109-029, SCN-109-032 |
+| AUD-03 derived tools and aggregates under a source restriction | 02, 04, 05 | TP-02-08, TP-04-06, TP-05-07 | SCN-109-031, SCN-109-033, SCN-109-035 |
+| AUD-13 ambiguous person name | 04 | TP-04-07 | SCN-109-034 |
+| AUD-11 gate-1 denial counter; AUD-15 `Origin` | 01 | TP-01-11, TP-01-12 | SCN-109-030 |
+| AUD-10 ledger index, TRUNCATE and un-revoke triggers | 08 | TP-08-12 (`TP-08-08` is taken by the first-party audience test, verified) | SCN-109-036 |
+| AUD-04 failed-call cause logged | 01 | TP-01-13 | SCN-109-037 |
+| AUD-05 envelope reference must resolve | 01 | TP-01-14 | SCN-109-037 |
+| AUD-06 request size bound | 01 | TP-01-15 | SCN-109-029 |
+| AUD-12 silent decode failures | 03 | TP-03-16 | SCN-109-039 |
+| AUD-14 resolver client mismatch | 08 | TP-08-13 | SCN-109-038 |
+| AUD-09 stale design rows | none | fixed in `design.md` §11.4 | none |
+| AUD-16 issuer literal | none | the audit says "only if the repo convention is changed"; `design.md` §11 does not decide it; no item planned | none |
+| AUD-08 progress claims in `state.json` | none | not a plan item; `state.json` is not edited here (routed to `bubbles.implement` and `bubbles.validate` by the audit) | none |
+
+Open design question carried forward: the HTTP status for an oversize request body (`design.md` is silent; `TP-01-15` pins whatever `docs/API.md` documents). Routed to `bubbles.design`.
+
+---
+
 ## Scope Table
 
 | # | Scope | Surfaces | Depends On | Tests | Status |
 |---|---|---|---|---|---|
-| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 8 (5 unit, 1 integration, 2 e2e-api) | In Progress, 14/14 DoD (not certified; awaiting validate/audit) |
-| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 7 (4 unit, 2 integration, 1 e2e-api) | In Progress, 13/13 DoD (not certified; awaiting validate/audit) |
-| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 10 (2 unit, 5 integration, 3 e2e-api) | In Progress, 18/18 DoD (not certified; awaiting validate/audit) |
-| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 5 (2 unit, 1 integration, 2 e2e-api) | In Progress, 10/10 DoD (not certified; awaiting validate/audit) |
-| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 6 (2 unit, 2 integration, 2 e2e-api) | In Progress, 11/11 DoD (not certified; awaiting validate/audit) |
+| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 15 (8 unit, 5 integration, 2 e2e-api) | In Progress, 14 of 25 DoD ticked, 11 open from the 2027-01-02 audit-round packet (not certified) |
+| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 8 (4 unit, 3 integration, 1 e2e-api) | In Progress, 13 of 15 DoD ticked, 2 open from the audit-round packet (not certified) |
+| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 16 (4 unit, 8 integration, 4 e2e-api) | In Progress, 18 of 27 DoD ticked, 9 open from the audit-round packet (not certified) |
+| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 7 (2 unit, 3 integration, 2 e2e-api) | In Progress, 10 of 14 DoD ticked, 4 open from the audit-round packet (not certified) |
+| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 7 (2 unit, 3 integration, 2 e2e-api) | In Progress, 11 of 13 DoD ticked, 2 open from the audit-round packet (not certified) |
 | 06 | `hospitality-read` Toolset (**BLOCKED**) | `internal/mcp/capability`, hospitality projection | 01, 02 | 4 (2 unit, 1 integration, 1 e2e-api) | **Blocked** |
-| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | In Progress, 24/24 DoD (not certified; awaiting validate/audit); OF-1..OF-5 runbook transferred to 08 |
-| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` + `internal/api` (audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md` | 01, 02, 03, 05 (design §10 closed D-08-1..D-08-7) | 11 (5 unit, 4 integration, 2 e2e-api) | In Progress, 20 of 25 DoD ticked, 5 open (not certified); the open items are the canary suite, the rollback verification, the Shared Infrastructure Impact Sweep, the operator runbook and the `./smackerel.sh mcp` passthrough wrapper |
+| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | In Progress, 24 of 25 DoD ticked, 1 open from the audit-round packet (not certified); OF-1..OF-5 runbook transferred to 08 |
+| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` + `internal/api` (audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md` | 01, 02, 03, 05 (design §10 closed D-08-1..D-08-7) | 13 (6 unit, 5 integration, 2 e2e-api) | In Progress, 21 of 29 DoD ticked, 8 open (not certified; 4 of them from the 2027-01-02 audit-round packet: migration 070, TP-08-12, TP-08-13, OF-5 step 4 wording); the open items are the canary suite, the rollback verification, the Shared Infrastructure Impact Sweep, the operator runbook and the `./smackerel.sh mcp` passthrough wrapper |
 | 09 | Flag-Projection Parity Guard (no production change) | `internal/config` (test only), `docs/Operations.md` | — | 3 (2 unit, 1 e2e-api) | In Progress, 8/8 DoD (not certified; awaiting validate/audit) |
 
-Total Test Plan rows: **60** (53 through Scope 07, plus 11 in Scope 08 of which 4 are new since the
-design packet, plus 3 in Scope 09; Scope 08 was 7 rows before `design.md` §10). Each has a matching DoD item. Plus **18 standing regression DoD
+Total Test Plan rows: **79** (60 before the 2027-01-02 audit-round packet, plus 19 new rows: 7 in Scope 01, 1 in Scope 02, 6 in Scope 03, 2 in Scope 04, 1 in Scope 05, 2 in Scope 08; the 60 were 53 through Scope 07, 11 in Scope 08 and 3 in Scope 09). Each has a matching DoD item. Plus **18 standing regression DoD
 items** (two per scope across nine scopes: scenario-specific regression coverage and the broader regression suite),
-for **78 test DoD items** in total. Every scope carries a persistent scenario-specific
+for **78 test DoD items** before the audit-round packet and **97** with the 19 new per-row items, plus further open non-row DoD items listed per scope (SST keys, migration `070`, mutation evidence, docs). Every scope carries a persistent scenario-specific
 **Regression E2E** row (`TP-01-08`, `TP-02-06`, `TP-03-09`, `TP-04-05`, `TP-05-05`, `TP-06-04`,
 `TP-07-06`, `TP-08-07`, `TP-09-03`) so each behavior this feature introduces stays protected after the scope closes.
 **Scope 06 remains Blocked** (BUG-019-003); it is unchanged by this revision and is not a dependency of Scopes 08 or 09.
@@ -210,7 +249,7 @@ files still use the old ids in comments and names; they are routed to their owne
 
 ## Scope 01: MCP Foundation — Credential, Authorizer, Projection, Refusal, Audit, Transport
 
-**Status:** In Progress (14/14 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (14 of 25 DoD ticked; 11 open from the 2027-01-02 audit-round packet, design.md section 11; implementation evidenced for the 14, not certified; awaiting bubbles.implement for the open items, then validate / audit)
 **Depends On:** — (root scope; blocks 02, 03, 04, 05, 06, 07)
 **Foundation:** `foundation: true` — this is the capability foundation (`design.md` § Capability Foundation)
 **Resolves:** F-109-004 (missing `aud` claim — conformance blocker)
@@ -270,6 +309,42 @@ Then the server sends no notification, no subscription event, and no tools/list_
 And the client observes changes only by calling a tool
 ```
 
+**SCN-109-029 — Recall input and request rate are bounded**
+
+```gherkin
+Scenario: SCN-109-029 — Recall input and request rate are bounded
+Given the SST sets mcp.recall_query_max_chars, mcp.rate_limit_per_client_per_minute and mcp.max_request_bytes
+When a client calls smackerel_recall with a query longer than mcp.recall_query_max_chars
+Then the call is refused as an invalid-arguments schema violation and no SQL statement runs
+And a request body larger than mcp.max_request_bytes is refused before any handler runs, with the documented response
+When one client exceeds mcp.rate_limit_per_client_per_minute calls in a minute
+Then the excess call receives HTTP 429 with Retry-After and no ledger row is written
+And a different client in the same minute is unaffected
+```
+
+**SCN-109-030 — A refused gate-1 request is observable without a ledger row, and a browser Origin is refused**
+
+```gherkin
+Scenario: SCN-109-030 — A refused gate-1 request is observable without a ledger row, and a browser Origin is refused
+Given a revoked client, a wrong-audience token, a missing token and an invalid token
+When each presents itself at /mcp
+Then smackerel_mcp_gate1_denied_total increments once per closed reason and zero ledger rows are written
+When a request carries an Origin header that is not in mcp.allowed_origins
+Then it is refused with HTTP 403 before credential work and counted under reason "origin"
+And a request with no Origin header is unaffected
+```
+
+**SCN-109-037 — A failed tool call is diagnosable on the server and stays opaque on the wire**
+
+```gherkin
+Scenario: SCN-109-037 — A failed tool call is diagnosable on the server and stays opaque on the wire
+Given a tool handler whose data source fails
+When a client calls the tool
+Then the wrapped cause is logged server-side with the client id, tool name and trace token
+And the client receives only the execution-failure envelope
+And the envelope reference names a heading that exists in docs/Operations.md
+```
+
 ### Implementation Plan
 
 - **Package tree.** Create `internal/mcp/` with exactly the six sub-packages of `design.md` §2, one
@@ -314,6 +389,12 @@ And the client observes changes only by calling a tool
   `SMACKEREL_MCP_KNOWLEDGE_SERVER` in `${VAR:?…}` fail-loud form. No `${VAR:-…}`, no
   `os.Getenv`-with-default (`smackerel-no-defaults.instructions.md`).
 
+- **Audit-round addendum (2027-01-02, `design.md` §11.3, §11.4, audit F-109-AUD-04/05/06/07/11/15).** (1) Three REQUIRED SST keys with no code default, values approved by the owner on 2027-01-02 (see *Owner Decision Record*): `mcp.recall_query_max_chars` 256, `mcp.rate_limit_per_client_per_minute` 30, `mcp.allowed_origins` empty. `bubbles.implement` sets them in `config/smackerel.yaml` and wires `scripts/commands/config.sh` (`required_value`, `${VAR:?}` form) and the Go parse; the config-generation test fails when any key is missing.
+- (addendum, continued) (2) Per-client in-process token bucket after gate 1 and before body parsing; breach is HTTP 429 with `Retry-After`, no ledger row, a `slog.Warn`, and `smackerel_mcp_rate_limited_total` (no per-client label). (3) `Origin` check before gate 1. (4) `smackerel_mcp_gate1_denied_total{reason}` with the closed `gate1Reason` set plus `origin`.
+- (addendum, continued) (5) `failedCall` logs the wrapped error (client id, tool, trace token), never on the wire. (6) The execution-failure `reference:` string points at a real `docs/Operations.md` heading.
+- (addendum, continued) (7) The request-size bound gets a test; the oversize response shape is whatever `docs/API.md` states, and `design.md` is silent on the HTTP status (shipped behaviour is HTTP 200 with JSON-RPC -32600 per the audit), so the test pins the documented shape and the status code stays an open question routed to `bubbles.design`.
+- **Change Boundary addendum (Scope 01):** allowed: `internal/mcp/transport`, `internal/mcp/authz` (tests), `internal/mcp/metrics` or `internal/metrics` (two counters), `internal/mcp/capability` (recall input schema `maxLength` generated from the SST key), `config/smackerel.yaml`, `scripts/commands/config.sh`, `internal/config` (contract tests), `docs/API.md` (oversize shape), `docs/Operations.md` (heading). Excluded: the `068` ledger schema and outcome vocabulary (no new outcome), `internal/auth`, `internal/agent`, specs 114-118.
+
 ### Test Plan
 
 | ID | Type | File/Location | What it proves | Command |
@@ -326,6 +407,13 @@ And the client observes changes only by calling a tool
 | TP-01-06 | integration | `internal/mcp/audit` against the ephemeral test stack | Every non-`authorized` disposition writes exactly one append-only row carrying a token from the closed seven; `egress_class` is a separate column never folded into `outcome`; no row lands in `agent_traces` (R-109-UX23) | `./smackerel.sh test integration` |
 | TP-01-07 | e2e-api | `tests/e2e/mcp/mcp_foundation_e2e_test.go` `/mcp` transport test on the ephemeral stack | A full `initialize` → `tools/call` session against the real listener emits **zero** server-initiated messages: no notification, no subscription event, and no `tools/list_changed` (SCN-109-015) | `./smackerel.sh test e2e` |
 | TP-01-08 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-002, scenario 109-008, scenario 109-009, scenario 109-011 and scenario 109-015 against the live stack: a no-`aud` bearer is still rejected, a credential-less post-`initialize` request is still rejected, the refusal vocabulary still contains only the closed seven with no banned word, and a full session still emits zero server-initiated messages. Fails if audience checking is loosened to a negative filter, if session state is ever consulted for authorization, or if a push/notification capability is advertised; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-01-09 | integration | `tests/integration/mcp_audit_ledger_test.go`, counting fake data source | An oversize recall `query` (longer than `mcp.recall_query_max_chars`, read from the test SST value, not a literal) is refused on the invalid-arguments path; the handler and the SQL layer are never invoked, proven by a counting fake; the input schema `maxLength` equals the SST key (generated, not hard-coded); a query exactly at the bound is served. The config-generation test fails when `mcp.recall_query_max_chars`, `mcp.rate_limit_per_client_per_minute` or `mcp.allowed_origins` is absent. (SCN-109-029) | `./smackerel.sh test integration` |
+| TP-01-10 | integration | `tests/integration/mcp_audit_ledger_test.go` against the ephemeral stack | The (limit+1)th call in one minute for client A gets HTTP 429 with `Retry-After`, writes no ledger row, increments `smackerel_mcp_rate_limited_total`, and leaves client B unaffected; the limit is read from the test SST value. Adversarial: a limiter keyed globally, or one that writes a refusal row, fails. (scenario 109-029) | `./smackerel.sh test integration` |
+| TP-01-11 | unit | `internal/mcp/transport/transport_test.go` gate-1 counter test | One `smackerel_mcp_gate1_denied_total` increment per reason (`missing`, `wrong-audience`, `client-not-active`, `invalid`, `registry-unavailable`, `origin`) and zero ledger rows for each. (scenario 109-030) | `./smackerel.sh test unit` |
+| TP-01-12 | integration | `tests/integration/mcp_audit_ledger_test.go` against the ephemeral stack | A request with `Origin: http://evil.example` is refused with HTTP 403 before credential work and no body detail; a request with no `Origin` is unaffected; an origin listed in `mcp.allowed_origins` is accepted. (SCN-109-030) | `./smackerel.sh test integration` |
+| TP-01-13 | unit | `internal/mcp/transport/transport_test.go` failed-call test with a capturing `slog` handler | A handler whose source returns an error produces one server-side log record carrying the wrapped cause, client id, tool name and trace token; the response body and the ledger row contain none of the cause text. Adversarial: the shipped `failedCall` logs nothing and fails this. (SCN-109-037, F-109-AUD-04) | `./smackerel.sh test unit` |
+| TP-01-14 | unit | `internal/mcp/transport/transport_test.go` reading `docs/Operations.md` and `docs/API.md` | Every `reference:` heading any MCP surface can emit (execution-failure included) resolves to an existing heading in the named document. Adversarial: the shipped string `Read the MCP audit ledger` names no heading and fails. (scenario 109-037, F-109-AUD-05) | `./smackerel.sh test unit` |
+| TP-01-15 | integration | `tests/integration/mcp_audit_ledger_test.go` against the ephemeral stack | A body larger than `mcp.max_request_bytes` is refused with the response shape `docs/API.md` documents and no handler runs. Mutation: removing `http.MaxBytesReader` turns this red (it survived in the audit). (scenario 109-029, F-109-AUD-06) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -503,11 +591,23 @@ And the client observes changes only by calling a tool
     ./smackerel.sh format --check  -> exit=0, 25.2s, "78 files already formatted"
     ```
 
+- [ ] SST keys `mcp.recall_query_max_chars` (256), `mcp.rate_limit_per_client_per_minute` (30) and `mcp.allowed_origins` (empty) exist with no code default in `config/smackerel.yaml`, `scripts/commands/config.sh` and the Go parse, with the recall schema `maxLength` generated from the key (owner-approved values, *Owner Decision Record*; scenario 109-029)
+- [ ] `TP-01-09` integration test passes — oversize recall query refused before SQL, config-generation test fails on a missing key (SCN-109-029)
+- [ ] `TP-01-10` integration test passes — per-client 429, no ledger row, other client unaffected (scenario 109-029)
+- [ ] `TP-01-11` unit test passes — one gate-1 denied counter increment per reason, zero ledger rows (scenario 109-030)
+- [ ] `TP-01-12` integration test passes — `Origin` refused with 403 before credential work (SCN-109-030)
+- [ ] `TP-01-13` unit test passes — failed-call cause is logged server-side and absent from the wire (SCN-109-037, F-109-AUD-04)
+- [ ] `TP-01-14` unit test passes — every emitted `reference:` resolves to a real heading in `docs/Operations.md` or `docs/API.md` (scenario 109-037, F-109-AUD-05)
+- [ ] `TP-01-15` integration test passes — oversize request body refused with the documented shape (scenario 109-029, F-109-AUD-06)
+- [ ] `docs/API.md` states the oversize-body response and the JSON-RPC batch-array limitation (HTTP status question routed to `bubbles.design`; owner of the text: `bubbles.docs`)
+- [ ] Mutation evidence recorded by the implementer: removing the request-size `MaxBytesReader`, the per-client limiter, the `Origin` check and the failed-call log each turns a named test in this scope red
+- [ ] Scenario-specific regression E2E for the new behaviours (bounds, Origin, gate-1 counter) is added to the `/mcp` regression suite and the broader e2e suite passes (`./smackerel.sh test e2e`)
+
 ---
 
 ## Scope 02: `context` Toolset + Readiness-Filtered Deterministic Discovery
 
-**Status:** In Progress (13/13 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (13 of 15 DoD ticked; 2 open from the 2027-01-02 audit-round packet; implementation evidenced for the 13, not certified; awaiting bubbles.implement for the open items, then validate / audit)
 **Depends On:** Scope 01 (the capability foundation)
 **Resolves:** F-109-005 (the general agent registry is not an MCP source of truth)
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, synthesis / lifecycle services
@@ -554,6 +654,17 @@ And each name is 1 to 128 characters drawn only from A-Za-z0-9_-. and is unique 
 And the response order equals the Tool Inventory row order
 ```
 
+**SCN-109-031 — A source-restricted client is not offered the cross-source derived tools**
+
+```gherkin
+Scenario: SCN-109-031 — A source-restricted client is not offered the cross-source derived tools
+Given client R is restricted to one source and client U holds no source restriction
+When each calls tools/list
+Then R does not see smackerel_daily_brief or smackerel_active_topics and U does
+When R calls smackerel_daily_brief directly
+Then the response bytes equal those for a tool name that is in no manifest, the ledger tool column is NULL, and no challenge is issued
+```
+
 ### Implementation Plan
 
 - Register `context.get_daily_brief`, `context.get_active_topics`, and
@@ -587,6 +698,10 @@ And the response order equals the Tool Inventory row order
   **byte-identical** to a name that has never existed. No envelope, no `required` scope, no
   "this tool exists but you lack X" (R-109-UX11, R-109-UX12).
 
+- **Audit-round addendum (2027-01-02, `design.md` §11.2, F-109-AUD-03).** Descriptor field `DerivedAcrossSources bool` (default `false`, `true` on `daily_brief` and `active_topics`) consumed by the gate-2 manifest filter; adds no ledger outcome and no gate number. Unrestricted credentials keep both tools (ratified, default-on, no data scope).
+- (addendum, continued) **A ticked claim changes:** the existing Scope 02 items that say the `context` tools are served to every credential hold for unrestricted credentials only; they are not re-opened, and TP-02-08 adds the restricted case.
+- **Change Boundary addendum (Scope 02):** allowed: `internal/mcp/capability` (descriptor field and two flags), `internal/mcp/authz` (gate-2 predicate and tests), `tests/integration`. Excluded: the seven-value ledger CHECK, refusal vocabulary, `internal/mcpdomain` query code.
+
 ### Test Plan
 
 | ID | Type | File/Location | What it proves | Command |
@@ -598,6 +713,7 @@ And the response order equals the Tool Inventory row order
 | TP-02-05 | integration | `internal/mcp` against the ephemeral test stack | `context.get_daily_brief` and `context.get_active_topics` return real synthesis/lifecycle output — not a constant — and | `./smackerel.sh test integration` |
 | TP-02-06 | e2e-api | `tests/e2e/mcp/mcp_context_e2e_test.go` `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-003 and SCN-109-004 against the live stack: repeated `tools/list` calls on distinct connections stay byte-identical for the same credential, and none of the 19 `agent.All()` non-capabilities ever appears in the served manifest. Fails if discovery regains a `range`-over-map ordering or if the manifest is ever re-derived from the general agent registry; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 | TP-02-07 | unit | `internal/mcp/capability/context_test.go` `internal/mcp/capability` tool-name conformance test | The set of `Descriptor.ID` values equals the `spec.md` D5 Tool Inventory by **two-way set equality**; every name satisfies T1 (1–128 chars, `^[A-Za-z0-9_.-]+$`, unique, case-sensitive); and the manifest slice order equals the inventory row order (T2). Adversarial: registration of a well-formed name that is **absent from the inventory** must be refused — the natural implementation accepts any handler a developer registers, which passes a "names are well-formed" test and fails this one (SCN-109-020) | `./smackerel.sh test unit` |
+| TP-02-08 | integration | `tests/integration/mcp_context_toolset_test.go` against the ephemeral stack (two restricted credentials: one source row, and the empty allow-list row case; one unrestricted) | Restricted clients see neither `smackerel_daily_brief` nor `smackerel_active_topics` in `tools/list`; a direct call is byte-identical to a call of a nonexistent tool name (modulo trace token); the ledger row has `tool` NULL; the unrestricted client still sees both. Mutation: dropping the `DerivedAcrossSources` predicate turns it red. (SCN-109-031) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -730,11 +846,14 @@ And the response order equals the Tool Inventory row order
     grep -rniE 'TODO|FIXME|stub|fallback|XXX' over the new/changed MCP source: 3 hits, all legitimate vocabulary (refusal.DegradedFallback enum, "no fallback" error text x2)
     ```
 
+- [ ] Descriptor field `DerivedAcrossSources` exists, defaults to `false`, is `true` only on `daily_brief` and `active_topics`, and is consumed by the gate-2 filter with no new ledger outcome (scenario 109-031)
+- [ ] `TP-02-08` integration test passes — restricted clients are not offered the brief or topics and a direct call equals an unknown tool; unrestricted client unaffected; mutation evidence recorded (SCN-109-031)
+
 ---
 
 ## Scope 03: `memory-read` Over The Spec-095 Executor + Projection Enforcement
 
-**Status:** In Progress (18/18 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (18 of 27 DoD ticked; 9 open from the 2027-01-02 audit-round packet; implementation evidenced for the 18, not certified; D2 conformance of the recall matching channel is not established until TP-03-11 to TP-03-14 pass)
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Resolves:** UX-F-001 (via `design.md` §4); mitigates F-109-002; honors F-109-006
 **Surfaces:** `internal/mcp/{capability,authz,projection}`, `internal/retrieval/routing`, the search domain service
@@ -797,6 +916,27 @@ And no URI contains the person name, the email address, or any external identifi
 And no resources/list capability is advertised and no resource-listing method is served
 ```
 
+**SCN-109-032 — Recall matches only on fields the projection discloses**
+
+```gherkin
+Scenario: SCN-109-032 — Recall matches only on fields the projection discloses
+Given artifact A holds a canary token only in content_raw and control artifact B holds it in summary
+When an unrestricted client and a client restricted to A's source call smackerel_recall with the full token, an infix, a prefix, wildcard forms and websearch forms
+Then A is never returned and B is returned for the full token
+And the response for A's token is byte-identical (modulo trace token) to the response for a token that exists nowhere
+And result order depends only on similarity, created_at and id, never on whether content_raw contains the query
+```
+
+**SCN-109-039 — A corrupted extraction row is visible to the operator**
+
+```gherkin
+Scenario: SCN-109-039 — A corrupted extraction row is visible to the operator
+Given an artifact whose stored topics or entities JSON cannot be decoded
+When a client reads it through the records path
+Then the artifact is still returned without entities or topics
+And a server-side log record names the artifact id and the decode failure without the stored value
+```
+
 ### Implementation Plan
 
 - **The seam.** `memory.search`'s handler is a thin adapter over the injected
@@ -843,6 +983,12 @@ And no resources/list capability is advertised and no resource-listing method is
   and F-109-006 spend the whole authorization model withholding. Resources are addressable by
   template, never browsable.
 
+- **Audit-round addendum (2027-01-02, `design.md` §11.1, §11.3, F-109-AUD-02/07/12).** `content_raw` leaves the recall predicate and the ORDER BY tiers; the predicate is `title % $1`, `title`/`summary` `ILIKE` the escaped query, or the `to_tsvector('simple', title || ' ' || COALESCE(summary,''))` match; tiers are title 3, summary 2, full-text 1, then `similarity(title,$1) DESC, created_at DESC, id ASC`.
+- (addendum, continued) Permitted-predicate rule: a predicate or ordering key may reference only columns the closed projection discloses in full. Accepted consequence: recall quality is bounded by processed fields (product tradeoff, Constitution C3). `Records`/`parseEntities` log a decode failure (artifact id, no value) instead of dropping it silently (G048).
+- (addendum, continued) **Ticked claims that change:** `TP-03-04` and `TP-03-08` prove the response bytes carry no `content_raw`; they do not prove the matching oracle is closed, so SCN-109-001's claim "never crosses the boundary" is complete only once TP-03-11 to TP-03-14 pass. The existing `memory_test.go:203` tier-shape assertion is rewritten, not relaxed. No ticked item is re-opened.
+- **Cross-scope dependency (stated, not hidden):** the index support for the new predicate (`idx_artifacts_summary_trgm` and the `to_tsvector` expression index) ships in migration `070`, owned by Scope 08. `TP-03-15` cannot be ticked before that Scope 08 item lands; the rest of this addendum has no such dependency.
+- **Change Boundary addendum (Scope 03):** allowed: `internal/mcpdomain/corpus.go` and `memory_test.go` (predicate, ordering, decode logging), `tests/integration/mcp_memory_toolset_test.go`, `tests/e2e/mcp/mcp_memory_e2e_test.go`, `internal/db/migrations` (read only here; the file is Scope 08's). Excluded: `projection.Artifact` field set (unchanged), the first-party search pipeline in `internal/api`, specs 114-118.
+
 ### Test Plan
 
 | ID | Type | File/Location | What it proves | Command |
@@ -857,6 +1003,12 @@ And no resources/list capability is advertised and no resource-listing method is
 | TP-03-08 | e2e-api | `/mcp` on the ephemeral stack (**T8**) | Byte-level `content_raw` scan across every enabled toolset under **both** egress classes; `smackerel_mcp_projection_raw_content_blocked_total == 0` (§2 Success Signal). | `./smackerel.sh test e2e` |
 | TP-03-09 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-001, SCN-109-003, scenario 109-005, scenario 109-006 and scenario 109-007 against the live stack: raw `content_raw` still never reaches the wire, an ungranted-egress client still gets zero executor dispatches, a corpus-scope denial still renders as Case A while staying granular in the ledger, and a fallback still renders `isError=false`/`degraded-fallback` rather than an empty result set. Fails if the projection type regains an open field, if egress gating moves after dispatch, or if the source predicate becomes a post-filter; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 | TP-03-10 | integration | `tests/integration/mcp_memory_toolset_test.go` `internal/mcp` against the ephemeral test stack | Seed an artifact whose title and extracted entities carry a rare person name and a rare email address, then scan **every** `resource_link` URI in the response: each matches one of the five R-109-RES2 templates, and neither marker — nor any external identifier — appears in any URI. Also asserts `initialize` advertises no resource-listing capability and `resources/list` is unserved (§9B.2). Adversarial: the natural implementation builds a "human-readable" slug from `title`, which passes a body-only `content_raw` scan (TP-03-04 / TP-03-08) and fails only this one, because the leak is in the envelope rather than the payload (SCN-109-021) | `./smackerel.sh test integration` |
+| TP-03-11 | integration | `tests/integration/mcp_memory_toolset_test.go` live DB, adversarial | Canary `zq9-canary-7f3` (built from characters absent from other fixtures) present only in A's `content_raw`, and in B's `summary`. For an unrestricted credential and one restricted to A's source, recall with the full token, a 4-character infix, a prefix, `%`/`_` wildcard forms, `"zq9-canary-7f3"` and `zq9 -other`: A is never returned, B is returned for the full token (no pass on an empty corpus), and the response for A's token equals the response for a never-existing token (modulo trace token). (SCN-109-032) | `./smackerel.sh test integration` |
+| TP-03-12 | integration | `tests/integration/mcp_memory_toolset_test.go` live DB | Two artifacts identical in title, summary and `created_at`, differing only in whether `content_raw` contains the query: order is exactly `(similarity DESC, created_at DESC, id ASC)` and is identical when the `content_raw` values are swapped (ordering oracle). (scenario 109-032) | `./smackerel.sh test integration` |
+| TP-03-13 | unit | `internal/mcpdomain/memory_test.go` (rewrites the assertion at line 203) static SQL guard | After stripping SQL and Go comments, no SQL constant used by recall, records, graph or person paths references `content_raw` in any predicate or ORDER BY; fails if `content_raw` is re-added. Rewritten, not relaxed. (scenario 109-032) | `./smackerel.sh test unit` |
+| TP-03-14 | e2e-api | `tests/e2e/mcp/mcp_memory_e2e_test.go` `/mcp` on the ephemeral stack | The same canary through `tools/call smackerel_recall` returns the empty no-match result, not an error and not a distinguishable shape. (scenario 109-032) | `./smackerel.sh test e2e` |
+| TP-03-15 | integration | `tests/integration/mcp_memory_toolset_test.go` `EXPLAIN` on a seeded corpus (or `enable_seqscan=off`) | The plan for the recall statement contains a bitmap or index scan on both `idx_artifacts_summary_trgm` and the `to_tsvector` expression index; the index expression text equals the query expression. Depends on migration `070` (Scope 08). (scenario 109-032, F-109-AUD-07) | `./smackerel.sh test integration` |
+| TP-03-16 | unit | `internal/mcpdomain/memory_test.go` capturing `slog` handler | Unparseable topics JSON and unparseable entities JSON each produce one log record with the artifact id and the failure, no stored value, and the artifact is still returned without those fields. (SCN-109-039, F-109-AUD-12) | `./smackerel.sh test unit` |
 
 ### Definition of Done
 
@@ -1027,11 +1179,21 @@ And no resources/list capability is advertised and no resource-listing method is
     grep -nE 'TODO|FIXME|XXX|stub' over memory.go, resource.go, corpus.go, memory.go, sources.go -> no hits
     ```
 
+- [ ] `recallIDsSQL` matches and orders only on `title` and `summary` per `design.md` §11.1; `content_raw` appears in no predicate or ORDER BY (scenario 109-032)
+- [ ] `TP-03-11` integration test passes — canary only in `content_raw` is never returned, control in `summary` is, and the response equals a never-existing token's (SCN-109-032)
+- [ ] `TP-03-12` integration test passes — ordering oracle closed (scenario 109-032)
+- [ ] `TP-03-13` unit test passes — static SQL guard, `memory_test.go:203` rewritten not relaxed (scenario 109-032)
+- [ ] `TP-03-14` e2e-api test passes — canary over `/mcp` returns the no-match envelope (scenario 109-032)
+- [ ] `TP-03-15` integration test passes — `EXPLAIN` uses both new indexes (after Scope 08 migration `070`) (scenario 109-032)
+- [ ] `TP-03-16` unit test passes — decode failures are logged, not dropped (SCN-109-039, F-109-AUD-12)
+- [ ] Mutation evidence recorded by the implementer: re-adding `OR content_raw ILIKE ...` turns `TP-03-11` and `TP-03-13` red
+- [ ] Scenario-specific regression E2E for the canary (`TP-03-14`) is part of the `/mcp` regression suite and the broader e2e suite passes (`./smackerel.sh test e2e`)
+
 ---
 
 ## Scope 04: `person-context` Toolset
 
-**Status:** In Progress (10/10 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (10 of 14 DoD ticked; 4 open from the 2027-01-02 audit-round packet; implementation evidenced for the 10, not certified; awaiting bubbles.implement for the open items, then validate / audit)
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Surfaces:** `internal/mcp/capability`, person/entity domain service
 
@@ -1060,6 +1222,29 @@ And the result is not a constant-success payload
 And no field in the response contains content_raw
 ```
 
+**SCN-109-033 — A source-restricted client gets person counts over its own sources only**
+
+```gherkin
+Scenario: SCN-109-033 — A source-restricted client gets person counts over its own sources only
+Given two people linked to artifacts in sources S and T
+When a client restricted to S calls person.get_context for one of them
+Then artifact_count equals the number of artifacts linked in S, never S plus T
+And interaction_count and last_interaction are null with aggregates_withheld true
+When an unrestricted client makes the same call
+Then it receives the full stored values
+```
+
+**SCN-109-034 — An ambiguous person name is reported, not guessed**
+
+```gherkin
+Scenario: SCN-109-034 — An ambiguous person name is reported, not guessed
+Given two people whose names differ only in case
+When a client looks a person up by that name
+Then the result status is "ambiguous" with both person_id, display_name and organization, capped by mcp.graph_limit, and no other person data
+And a unique name still returns status "found"
+And a lookup by person_id is never ambiguous
+```
+
 ### Implementation Plan
 
 - Register `person.get_context` as an explicit `Descriptor`: `Toolset: person-context`, opt-in
@@ -1075,6 +1260,10 @@ And no field in the response contains content_raw
   challenge. `person-context` is never the toolset that first exposes a step-up challenge — that is
   Scope 05, by construction of the gate order.
 
+- **Audit-round addendum (2027-01-02, `design.md` §11.2, §11.4, F-109-AUD-03/13).** For restricted credentials `artifact_count` is recomputed in SQL over `edges` joined to `artifacts` with `source_id = ANY($allowed)`; `interaction_count` and `last_interaction` become nullable pointer fields returned as `null` with `aggregates_withheld: true` (R-109-UX20). The name path queries `LIMIT 2 ORDER BY p.id`; two rows give `status: "ambiguous"` with `candidates`. Projection change is additive;
+- (addendum, continued) `docs/API.md` states which fields are withheld (owner of the text: `bubbles.docs`). **Ticked claim that changes:** the Scope 04 items that describe `person.get_context` output hold for unrestricted credentials and unique names; TP-04-06 and TP-04-07 add the other cases. None is re-opened.
+- **Change Boundary addendum (Scope 04):** allowed: `internal/mcpdomain/person.go` and tests, `internal/mcp/projection` (person projection: pointer fields, `aggregates_withheld`, `candidates`), `internal/mcp/capability` (person handler), `docs/API.md`. Excluded: `projection.Artifact`, the ledger schema, specs 114-118.
+
 ### Test Plan
 
 | ID | Type | File/Location | What it proves | Command |
@@ -1084,6 +1273,8 @@ And no field in the response contains content_raw
 | TP-04-03 | integration | `tests/integration/mcp_person_toolset_test.go` `internal/mcp` against the ephemeral test stack | A granted client receives real person/entity service output — varying with seeded data, not constant — with zero `content_raw` and only Projection Contract fields; one `authorized` ledger row is written (SCN-109-028) | `./smackerel.sh test integration` |
 | TP-04-04 | e2e-api | `/mcp` on the ephemeral stack | End-to-end `initialize` → `tools/list` → `tools/call person.get_context` under `local-inference`: `tools/list` in D5 row order, the seeded person returned by id and by name, an unknown person and a selector-less call refused cleanly, a byte-level scan of every response finding no raw content and no `external_ref`, exactly one `authorized` ledger row per served call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_PersonContextFullSession_TP_04_04` (`tests/e2e/mcp/mcp_person_e2e_test.go`) | `./smackerel.sh test e2e` |
 | TP-04-05 | e2e-api | `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for SCN-109-003 and SCN-109-004 against the live stack: `person-context` stays opt-in (an ungranted client still sees Case A byte-identical to a nonexistent name), the response still carries only Projection Contract fields, and no `external_ref` is ever emitted. Fails if the toolset silently becomes default-on or if a parallel open payload type is introduced for person output; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
+| TP-04-06 | integration | `tests/integration/mcp_person_toolset_test.go` live DB | People linked to artifacts in sources S and T: a client restricted to S gets `artifact_count` equal to the S-linked count (never S+T), `interaction_count`/`last_interaction` `null`, `aggregates_withheld: true`; an unrestricted client gets the full values (the test cannot pass by always withholding). Mutation: removing the source join from the `artifact_count` SQL turns it red. (SCN-109-033) | `./smackerel.sh test integration` |
+| TP-04-07 | integration | `tests/integration/mcp_person_toolset_test.go` live DB | Two people with the same name differing in case: name lookup returns `ambiguous` with both ids and only the three candidate fields, never silently the lowest id; a unique name returns `found`; an id lookup is never ambiguous. (SCN-109-034) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -1196,11 +1387,16 @@ And no field in the response contains content_raw
     go vet -tags integration ./tests/integration -> clean; go vet -tags e2e ./tests/e2e/mcp -> clean (compile checks before the remote runs)
     ```
 
+- [ ] `person.get_context` recomputes `artifact_count` in SQL over the allowed sources and withholds `interaction_count`/`last_interaction` as `null` with `aggregates_withheld: true` for restricted credentials (scenario 109-033)
+- [ ] `TP-04-06` integration test passes — scoped count, withheld aggregates, full values for unrestricted; mutation evidence recorded (SCN-109-033)
+- [ ] `TP-04-07` integration test passes — ambiguous name reported with capped candidates and no other person data (SCN-109-034)
+- [ ] `docs/API.md` states which person and topic fields are withheld for restricted credentials and the `ambiguous` result shape (owner of the text: `bubbles.docs`)
+
 ---
 
 ## Scope 05: `graph-read` Toolset + Scope-Minimized Step-Up Challenge
 
-**Status:** In Progress (11/11 DoD ticked with inline evidence; implementation evidenced, not certified; awaiting bubbles.validate / audit certification)
+**Status:** In Progress (11 of 13 DoD ticked; 2 open from the 2027-01-02 audit-round packet; implementation evidenced for the 11, not certified; awaiting bubbles.implement for the open items, then validate / audit)
 **Depends On:** Scope 01 (the capability foundation), Scope 02, Scope 04
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, knowledge-graph domain service
 
@@ -1239,6 +1435,17 @@ And a client holding only "context" sees neither
 And each list is byte-identical across repeated calls with the same credential
 ```
 
+**SCN-109-035 — A source-restricted client gets no cross-source topic aggregate**
+
+```gherkin
+Scenario: SCN-109-035 — A source-restricted client gets no cross-source topic aggregate
+Given a topic linked to artifacts in sources S and T
+When a client restricted to S calls the graph topic tool
+Then capture_count_30d is null with aggregates_withheld true and the linked artifacts are only those in S
+When an unrestricted client makes the same call
+Then it receives the full capture_count_30d
+```
+
 ### Implementation Plan
 
 - Register `graph.get_neighbors` and `graph.get_topic` as explicit `Descriptor` rows: `Toolset:
@@ -1269,6 +1476,9 @@ And each list is byte-identical across repeated calls with the same credential
 - Resolve through the knowledge-graph domain service (P-SVC). No new search backend, no parallel
   index (Product Principle 5 — a new *view*, not a parallel store).
 
+- **Audit-round addendum (2027-01-02, `design.md` §11.2, F-109-AUD-03).** `smackerel_graph_topic` returns `capture_count_30d` as `null` plus `aggregates_withheld: true` for restricted credentials; the linked-artifact list is already source-filtered in SQL. **Open owner decision unchanged:** OQ-SC05-1 (carriage of the gate-4 denial) stays OPEN and is not decided by this addendum.
+- **Change Boundary addendum (Scope 05):** allowed: `internal/mcpdomain/graph.go` and tests, `internal/mcp/projection` (topic projection), `internal/mcp/capability` (graph handler). Excluded: gate-4 carriage (OQ-SC05-1), step-up challenge strings, specs 114-118.
+
 ### Test Plan
 
 | ID | Type | File/Location | What it proves | Command |
@@ -1279,6 +1489,7 @@ And each list is byte-identical across repeated calls with the same credential
 | TP-05-04 | e2e-api | `/mcp` on the ephemeral stack | A granted client's full session `initialize` → `tools/list` → `tools/call` on both graph tools: D5 row order, real graph-service output carrying `lifecycle_state`, byte-level scan with no `content_raw` and no leak, exactly one `authorized` ledger row per call, `raw_content_blocked_total == 0`. Implemented as `TestE2E_MCP_GraphReadFullSession_TP_05_04` (`tests/e2e/mcp/mcp_graph_e2e_test.go`) | `./smackerel.sh test e2e` |
 | TP-05-05 | e2e-api | `/mcp` on the ephemeral stack | **Regression E2E** — persistent scenario-specific regression for SCN-109-003, scenario 109-010 and scenario 109-016 against the live stack: `graph-read` stays opt-in (neither `context` alone nor any other toolset plus the corpus data scope exposes `graph.*`); a gate-4 challenge still names exactly `mcp:egress-remote-inference` and no registered scope name appears anywhere in the response bytes; gate-2/gate-3 denials still carry no challenge and no envelope and are byte-identical to a nonexistent name. Fails if the challenge is ever broadened into a scope catalogue, emitted on every denial, or made to imply a `graph-read` grant — each turns the challenge into a scope-enumeration oracle; also proves the broader e2e suite shows no green→red drift from this scope. Implemented as `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05` | `./smackerel.sh test e2e` |
 | TP-05-06 | integration | `tests/integration/mcp_graph_toolset_test.go` `internal/mcp` against the ephemeral test stack | **SCN-109-016 (Case A).** A `context`-only client calling `graph.get_neighbors` gets method-not-found (`-32601`) with no `WWW-Authenticate` and no envelope, bytes identical to a nonexistent tool name, and the `mcp_audit_ledger` row has `outcome=unauthorized-toolset` **and** a non-null `denial_reason` of the same closed token. Covered today by the gate-2 block of `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` (bytes, header, outcome) and by `TestGraphGate2AndGate3DenialsCarryNoChallenge_TP_05_02` / `TestE2E_MCP_GraphStepUpChallengeRegression_TP_05_05`; the `denial_reason` assertion now exists in `tests/integration/mcp_graph_toolset_test.go` (the `denialReasons` helper selects the `denial_reason` column and the gate-2 block asserts two non-null `unauthorized-toolset` values, TP-05-06) | `./smackerel.sh test integration` |
+| TP-05-07 | integration | `tests/integration/mcp_graph_toolset_test.go` live DB | A topic linked to artifacts in S and T: restricted-to-S gets `capture_count_30d` `null` with `aggregates_withheld: true` and only S artifacts; unrestricted gets the full value (cannot pass by always withholding). (SCN-109-035) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -1419,6 +1630,9 @@ And each list is byte-identical across repeated calls with the same credential
     go vet -tags integration ./tests/integration -> clean; go vet -tags e2e ./tests/e2e/mcp -> clean
     ```
 
+- [ ] `smackerel_graph_topic` withholds `capture_count_30d` as `null` with `aggregates_withheld: true` for restricted credentials (scenario 109-035)
+- [ ] `TP-05-07` integration test passes — restricted withheld, unrestricted full (SCN-109-035)
+
 ---
 
 ## Scope 06: `hospitality-read` Toolset — **BLOCKED**
@@ -1497,7 +1711,7 @@ And no fabricated external reference is emitted
 
 ## Scope 07: Documentation, Release Packet, Configuration, And Flag Bundles
 
-**Status:** In Progress (24/24 DoD ticked with inline evidence; not certified; awaiting validate/audit)
+**Status:** In Progress (24 of 25 DoD ticked; 1 open from the 2027-01-02 audit-round packet; not certified; awaiting validate/audit)
 **Status note:** The OF-1..OF-5 runbook DoD item was **transferred to Scope 08** by the plan packet of 2027-01-01: the operator surface it documents does not exist (verified in code, see Scope 08 *Verified Gap*), so it cannot be written truthfully here. The transfer is not a deferral out of the plan: Scope 08 owns it, and `spec.md` §15's `docs/Operations.md` row stays unsatisfied until Scope 08 is Done.
 **Depends On:** Scope 03, Scope 04, Scope 05 (all transitively on the Scope 01 capability foundation)
 **Sources:** `spec.md` §15 (documentation / configuration / flag contract), §16 (principle alignment), §17 (release train)
@@ -2103,11 +2317,13 @@ And no document claims a capability the running server does not serve
     Generated /Users/philippekirsanov/Projects/smackerel/internal/experience/catalog.gen.json
     ```
 
+- [ ] `docs/` configuration and metrics documentation covers the three new SST keys (`mcp.recall_query_max_chars`, `mcp.rate_limit_per_client_per_minute`, `mcp.allowed_origins`) and the two new counters (`smackerel_mcp_rate_limited_total`, `smackerel_mcp_gate1_denied_total`), so the ticked "five §11 metrics" item now describes seven (owner of the text: `bubbles.docs`)
+
 ---
 
 ## Scope 08: Operator Client, Credential, And Grant Surface
 
-**Status:** In Progress (20 of 25 DoD ticked, 5 open; not certified)
+**Status:** In Progress (21 of 29 DoD ticked, 8 open: 4 from the earlier audit and 4 from the 2027-01-02 audit-round packet; not certified)
 **Status note:** The design blocker is closed: `design.md` §10 (recorded 2027-01-01 by `bubbles.design`, commit `0ba4f6e4`) decides D-08-1..D-08-6 and adds D-08-7 and F-109-D3-REVERSE. Migration number confirmed against `origin/main` on 2027-01-01: `068_mcp_audit_ledger.sql` is the highest, so the new migration is `069_mcp_client_registry.sql`.
 **Depends On:** Scope 01, Scope 02, Scope 03, Scope 05 (the authorizer, the three grant kinds, the ledger, `memory-read` and `graph-read` must exist for the surface to grant them). Scope 06 is not a dependency: `hospitality-read` is granted through the same surface and reports inert ("exports no tools in this build").
 **Sources:** `spec.md` §8.1 (`MCPClient`, `Grant`, lifecycle `registered → credentialed → granted → active → revoked`), §9A.3 OF-1..OF-5, F-109-OF2-AMEND, §2 Failure Condition (no flow may need a hand-edited config file), §15 (`docs/Operations.md` row); `design.md` §4, §5 (gate order), §10 (the decisions this scope implements), §11 (ledger).
@@ -2198,6 +2414,28 @@ Then the request is rejected with the existing generic 401 body and no session i
 And a legacy token carrying no audience is still accepted at the same route
 ```
 
+**SCN-109-036 — Registry history cannot be erased or un-revoked through ordinary SQL**
+
+```gherkin
+Scenario: SCN-109-036 — Registry history cannot be erased or un-revoked through ordinary SQL
+Given the three registry tables and the audit ledger hold rows
+When a TRUNCATE is attempted on any registry table
+Then it is rejected
+When revoked_at on a grant is updated from a timestamp back to NULL
+Then it is rejected
+And a legitimate revoke (NULL to a timestamp) and a re-grant as a new row still succeed
+And the ledger has an index on (client_id, ts DESC) used by the operator query
+```
+
+**SCN-109-038 — The credential binds to the client the registry resolved**
+
+```gherkin
+Scenario: SCN-109-038 — The credential binds to the client the registry resolved
+Given a token whose subject is client A
+When the registry resolver returns a different client than the token's subject
+Then the request is refused exactly as a bad token
+```
+
 ### Implementation Plan
 
 - **Registry (D-08-1):** migration `069_mcp_client_registry.sql` (three tables, partial unique indexes, DELETE-rejecting and no-resurrection triggers in the style of `068`). New sub-package `internal/mcp/registry`: `MCPClient` lifecycle (`registered → credentialed → revoked`, plus the derived display states), the three grant kinds reusing `authz.GrantKind`, source allow-list, and the `Resolve` implementation of `authz.ClientResolver` (one statement, one snapshot). No second grant vocabulary.
@@ -2220,6 +2458,12 @@ And a legacy token carrying no audience is still accepted at the same route
   - **Allowed file families:** `cmd/core/cmd_mcp.go` (new), `cmd/core/wiring_mcp.go` (resolver wiring and the credential TTL read), `internal/mcp/registry` (new), `internal/mcp/authz`, `internal/mcp/audit` (`RecordOperator`), `internal/mcp/transport` (`initialize` takes the credential and writes an `authorized` row; 401/503 mapping), `internal/mcp/mcptest`, `internal/mcp/importedge_test.go`, `internal/auth` (`FirstPartyAudienceAllowed` only), `internal/api` (`router.go` and `web_login.go` call sites only), `internal/db/migrations/069_mcp_client_registry.sql`, `config/smackerel.yaml` and `scripts/commands/config.sh` (`mcp.credential_ttl_hours` only), `internal/config/mcp_sst_default_free_contract_test.go`, `smackerel.sh` (`mcp)` passthrough only), `docs/Operations.md`, `docs/API.md`.
   - **Excluded surfaces (must stay untouched):** `cmd/core/cmd_auth.go` issuance behaviour (`auth enroll|rotate` keep emitting no-audience tokens), the rest of `internal/auth` (issuance, verification and persistence), the spec-060/108 corpus-grant path, `internal/agent`, projection types, refusal vocabulary, the `068` ledger schema, and specs 114-118.
 
+- **Audit-round addendum (2027-01-02, `design.md` §11.3, §11.4, F-109-AUD-10/11/14).** Migration `070` (next after `069`) carries, in one file: `idx_artifacts_summary_trgm` (GIN `gin_trgm_ops` on `summary`); a GIN index on exactly `to_tsvector('simple', title || ' ' || COALESCE(summary, ''))` (consumed by Scope 03 `TP-03-15`); `mcp_audit_ledger_client_idx ON mcp_audit_ledger (client_id, ts DESC)`;
+- (addendum, continued) `BEFORE TRUNCATE` rejection on the three registry tables; a `BEFORE UPDATE` trigger on `mcp_client_grants` rejecting `revoked_at` from non-NULL to NULL. Accepted residual risk (owner may reopen): the application role can `DISABLE` or `DROP` the triggers; no INSERT-only role is planned.
+- (addendum, continued) `docs/Operations.md` OF-5 step 4 says a refused revoked client is observed on `smackerel_mcp_gate1_denied_total` and in the log, not in the ledger. The owner approved `mcp.credential_ttl_hours` 8760 on 2027-01-02 (*Owner Decision Record*); the existing ticked SST item stands.
+- **Test id note:** `design.md` §11.4 names the trigger test `TP-08-08`, but `TP-08-08` is the first-party audience test (F-109-D3-REVERSE, ticked). Verified by grep on 2027-01-02. The trigger test is therefore `TP-08-12`, and the F-109-AUD-14 test is `TP-08-13`.
+- **Change Boundary addendum (Scope 08):** allowed additionally: `internal/db/migrations/070_*.sql` (indexes and triggers only), `internal/mcp/authz` tests (resolver fake gains a client-mismatch mode), `docs/Operations.md` (OF-5 step 4). The earlier exclusion of "the `068` ledger schema" stands: `070` adds one index to `mcp_audit_ledger` and changes no column, CHECK or trigger of `068`.
+
 ### Test Plan
 
 | ID | Type | File/Location | What it proves | Command |
@@ -2235,6 +2479,8 @@ And a legacy token carrying no audience is still accepted at the same route
 | TP-08-09 | integration | `internal/mcp/transport` against the ephemeral test stack | **Registry unavailable → 503.** With the registry read failing, `/mcp` returns HTTP 503 with no `WWW-Authenticate` challenge, no tool executes, no stale grant is served from any cache, and the slog reason is `registry-unavailable`; when the registry recovers the next request succeeds with no restart. Also: unknown client, revoked client and `jti` mismatch each return the **same** 401 challenge as a bad signature, byte-identical (no oracle). | `./smackerel.sh test integration` |
 | TP-08-10 | integration | `cmd/core` operator command against the ephemeral test stack, with captured logs | **Show-once.** After `mcp client issue`, the wire token is present in stdout exactly once; it is absent from every `mcp_clients` column (only `credential_hash` and `credential_token_id` are stored), from every ledger row, and from the captured process and `slog` output; `mcp client show\|list` never print it; a second `issue` on a non-`registered` client is refused with exit 1 and prints no token. Adversarial: logging the token at debug level or storing it for "reprint" passes every functional test and fails this one. | `./smackerel.sh test integration` |
 | TP-08-11 | unit | `internal/mcp/authz/authz_test.go` | **Canary:** the Scope 01-05 canaries run on their own before any broad rerun. Case A byte-identity, gate order, step-up and TP-01-02 (legacy bearer rejected at `/mcp`) keep their assertions unchanged while fixture construction moves to the registry; first-party bearer tests keep passing. Adversarial: a canary whose assertion was weakened to accommodate the registry fixtures fails the byte-identity comparison. | `./smackerel.sh test unit` |
+| TP-08-12 | integration | `tests/integration/mcp_registry_operator_test.go` against the ephemeral stack (Postgres) | Each of the three registry tables rejects `TRUNCATE`; `revoked_at` non-NULL to NULL is rejected; a legitimate revoke (NULL to non-NULL) and a re-grant as a new row still succeed; `mcp_audit_ledger_client_idx` exists and the operator query plan uses it; the two `artifacts` indexes exist. Mutation: dropping any one trigger turns its assertion red. (SCN-109-036, F-109-AUD-10) | `./smackerel.sh test integration` |
+| TP-08-13 | unit | `internal/mcp/authz/authz_test.go` with a resolver fake that can return a different client | A token whose `sub` is client A and a resolver that returns client B is refused exactly as a bad token. Mutation: dropping the `rc.ClientID != parsed.UserID` check (it survived in the audit) turns this red. (SCN-109-038, F-109-AUD-14) | `./smackerel.sh test unit` |
 
 ### Definition of Done
 
@@ -2648,6 +2894,11 @@ And a legacy token carrying no audience is still accepted at the same route
     ./smackerel.sh config generate exit 0
     # remaining lines of this run are not repeated here; the complete output is in report.md (range or section named in the label above)
     ```
+
+- [ ] Migration `070` exists with the two `artifacts` indexes, the ledger `(client_id, ts DESC)` index, the three `BEFORE TRUNCATE` rejections and the un-revoke trigger, and changes no column or trigger of `068` (scenario 109-036)
+- [ ] `TP-08-12` integration test passes — the three trigger rejections, the legitimate revoke and re-grant paths, and the indexes; mutation evidence recorded (SCN-109-036)
+- [ ] `TP-08-13` unit test passes — resolver client mismatch refused as a bad token; mutation evidence recorded (SCN-109-038)
+- [ ] `docs/Operations.md` OF-5 step 4 states that a refused revoked client is observed on the gate-1 counter and in the log, not in the ledger; the `docs/Operations.md` metrics list names `smackerel_mcp_rate_limited_total` and `smackerel_mcp_gate1_denied_total` (owner of the text: `bubbles.docs`)
 
 ---
 
