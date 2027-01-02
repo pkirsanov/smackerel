@@ -68,7 +68,9 @@ projection already discloses (`content_raw` leaves the predicate and the ORDER B
 source-restricted credentials do not see derived cross-source data (AUD-03); recall query length,
 request rate, Origin and index support are bounded from SST keys whose values are PROPOSALS awaiting
 owner approval (AUD-07, AUD-15); the remaining low findings are decided or accepted as named residual
-risks (§11.5).
+risks (§11.5). Re-audit (2027-01-02, §11.6-§11.7): removing a client's last source needs a typed-back
+confirmation and is ledgered as `operator.source-remove-last` (empty allow-list stays unrestricted, no
+migration); people and topics are scoped by provenance through artifact edges (invisible equals absent).
 
 **Open Questions.** One owner decision, not blocking Scope 08: OD-109-FLAG-PROJECTION (§10.10) — authorize platform-wide bundle-to-SST projection; the conservative interim ships without it. OQ-SC05-1 (owner `bubbles.analyst`, decision path
 operator): does the MCP authorization specification require an HTTP 403 `insufficient_scope`
@@ -1017,7 +1019,7 @@ Operator decisions reuse them:
 | Column | Operator row |
 |---|---|
 | `client_id` | the client acted on |
-| `tool` | reserved prefix `operator.`: `operator.grant:<kind>:<value>`, `operator.revoke:<kind>:<value>`, `operator.revoke-client`, `operator.source-add:<id>`, `operator.source-remove:<id>` |
+| `tool` | reserved prefix `operator.`: `operator.grant:<kind>:<value>`, `operator.revoke:<kind>:<value>`, `operator.revoke-client`, `operator.source-add:<id>`, `operator.source-remove:<id>`, `operator.source-remove-last:<id>` (§11.6: a removal that lifts the restriction) |
 | `toolset` | the toolset id for `kind=toolset`, else `NULL` |
 | `outcome` | `authorized` (the operator's action was authorized and executed; the seven-token set has no "revoked" and R-109-UX1 forbids adding one, so the verb lives in `tool`) |
 | `egress_class` | for an `egress-class` grant/revoke: `remote-inference`; otherwise the client's declared `inference_locality` (the column is `NOT NULL`) |
@@ -1467,6 +1469,173 @@ path cannot be ambiguous (primary key). The client retries by `person_id`. `not-
 - The rate limiter is per-process (§11.3); revisit if core is scaled horizontally.
 - Proposed SST values (256, 30, `[]`) are not owner-approved; implementation is gated on the
   owner setting them.
+- Attribute-level provenance of a visible person or topic is not modelled (§11.7, D-AUD2-07-5); accepted.
+- Lifting a client's last source is a confirmed, audited widening (§11.6), not a prohibition.
+
+### 11.6 F-109-AUD2-06 — Removing a client's last source (decided 2027-01-02, `bubbles.design`)
+
+**Verified facts (read in the repository on this date).**
+
+| Fact | Evidence |
+|---|---|
+| Source restriction is not stored as a flag. It is derived: `SourceRestricted() = len(AllowedSources) > 0`; `SourceFilter()` returns `Restrict:false` for an empty list. | `internal/mcp/authz/authz.go:123,131` |
+| The allow-list is the set of `mcp_client_sources` rows with `removed_at IS NULL`. `mcp_clients` has no restriction column, so "restricted to nothing" is not representable. | §10.1 DDL; `registry.go` `SourceAdd`/`SourceRemove` |
+| `SourceRemove` locks the client row (`getClient(..., true)`), soft-deletes the row and writes ledger `tool = operator.source-remove:<id>`. It does not count the remaining active rows. | `registry.go:669-696` |
+| The CLI prints `source <id> removed from the allow-list of <client>` and exits 0; `client` views print an empty list as `none` (`joinOrNone`). | `opcli.go:735`, `opcli.go:262,265-270` |
+| The repo already has a typed-back confirmation for a change whose consequence widens access: `grant add ... egress-class remote-inference` needs `--confirm-client-id`, returns `ConfirmationRequiredError`, exit code `ExitConfirmation` (3), a `confirmation_required` JSON shape, and a mismatch is `ErrConfirmationMismatch` (usage exit). | `registry.go:37-43,555-562`, `opcli.go:36,638-660` |
+| `tool` in the ledger has no CHECK on its value (the `operator.` prefix is a convention, §10.6). | `068_mcp_audit_ledger.sql` |
+| `context` tools have no data scope (§11.2), so when a restriction lifts, `smackerel_daily_brief` and `smackerel_active_topics` reappear whether or not the client holds `corpus`. | §11.2 |
+
+**Options weighed.**
+
+1. *Ratify as is.* Rejected: the operator step named "remove" silently performs a widening, and the
+   widening includes the two derived tools that §11.2 withholds from a restricted client. §10.9 fixed
+   the semantics; it did not decide that the widening should be silent.
+2. *Fail closed: an empty allow-list means "no sources".* Rejected. It contradicts §4 and §10.9 (a
+   client with the `corpus` grant and no source rows is the normal, ratified unrestricted client, and
+   every existing client is in that state), and it needs a tri-state (a `source_restricted` column plus a
+   backfill that guesses, for each existing client with zero rows, whether it was meant to be
+   restricted). The facts give no way to make that guess.
+3. *Refuse removal of the last source outright.* Rejected as the only control: it strands an operator
+   who legitimately wants to lift the restriction, and the "restricted to nothing" state it protects is
+   already expressible by `grant revoke <client> data-scope corpus` (or `client revoke`).
+4. *Explicit confirmation before a removal that widens (chosen).* Reuses the shipped pattern, needs no
+   schema change, keeps §10.9 semantics, and makes the widening a deliberate, audited act.
+
+**Decision.**
+
+- **D-AUD2-06-1 (semantics ratified, unchanged).** No active source row means unrestricted. The empty
+  list is never "deny all". The only way to take a client's access to nothing is to revoke its
+  `corpus` data scope or revoke the client; the CLI text says so.
+- **D-AUD2-06-2 (guard in the registry service, not only in the CLI).** `registry.Store.SourceRemove`
+  gains `ConfirmClientID string`. Inside the existing transaction, after the client row is locked, it
+  counts the client's active source rows. If the removal would leave zero **and** the client is not
+  `revoked`, then: empty `ConfirmClientID` returns a new `*SourceScopeWideningError{Client, Remaining:0,
+  Source}` with nothing written; `ConfirmClientID != clientID` returns the existing
+  `ErrConfirmationMismatch`; an equal value proceeds. Removing a non-last source, or the last source of a
+  revoked client (it cannot pass gate 1), needs no confirmation. The count and the update share the
+  client-row lock, so two concurrent removals cannot both pass the check as "not last".
+- **D-AUD2-06-3 (CLI contract).** `source remove <client-id> <source-id> [--confirm-client-id ID] [--json]`.
+  A guarded removal without confirmation writes nothing, prints the consequence, and exits
+  `ExitConfirmation` (3). The consequence text states: the client reads the whole corpus if it holds
+  the `corpus` grant; `smackerel_daily_brief` and `smackerel_active_topics` become visible regardless of
+  `corpus`; people and topics become visible without provenance filtering; nothing was changed; the
+  exact re-run command with `--confirm-client-id <id>`; and the alternative "to take access to nothing,
+  revoke the corpus data scope". JSON mode emits `{"confirmation_required":true,"change":"source-scope-widening",
+  "client_id":..., "source_id":..., "rerun":"..."}`. `--confirm-client-id` on `source add`, or on a removal that is not lifting the restriction, is a usage error
+  (`--confirm-client-id applies only to a removal that would lift the restriction`), matching the `grant add`
+  rule at `opcli.go:645`.
+  A confirmed removal prints `source <id> removed; <client> is now UNRESTRICTED (all sources)`; JSON gains
+  `"now_unrestricted": true`.
+- **D-AUD2-06-4 (truthful display).** Everywhere the CLI renders an empty allow-list (`client show`,
+  `client list`, `client effective`) it prints `all sources (unrestricted)`,
+  not `none`; JSON keeps `sources: []` and adds `"source_scope": "unrestricted" | "restricted"`.
+  `none` reads as "no access", which is the opposite of the semantics.
+- **D-AUD2-06-5 (ledger).** A confirmed lifting removal writes `tool = operator.source-remove-last:<id>`
+  (not `operator.source-remove:<id>`), so OF-4 can filter widenings with one predicate. An unconfirmed
+  refusal writes **no** row (nothing changed, same rule as the existing no-op grant add). No new outcome
+  value, no migration, `tool` stays a free-text operator column; §10.6's `tool` list gains the value.
+  The counter-parity filter `tool NOT LIKE 'operator.%'` is unaffected.
+- **D-AUD2-06-6 (no data migration, no config).** No new table, column, trigger or SST key. Existing
+  clients with zero rows stay unrestricted, as before. Rollback is code-only.
+
+**Consequences the planner and implementer must carry.**
+
+| Area | Required change |
+|---|---|
+| Requirements (`spec.md`, owner `bubbles.analyst`) | One requirement (proposed id R-109-UX24): "an operator action that lifts a client's source restriction is an explicit, confirmed, audited act; an empty allow-list is stated as unrestricted, never as none". The analyst, not design, adds it. |
+| Scenarios (`bubbles.plan`) | SCN-109-040: removing the only source without confirmation changes nothing and tells the operator the consequence; SCN-109-041: the same with `--confirm-client-id` lifts the restriction, writes one `operator.source-remove-last` row, and `client effective` shows the derived tools. SCN-109-042: removing one of several sources needs no confirmation. |
+| Scope 08 tests (`scopes.md`) | TP-08-14 (unit, `registry`): last-source removal returns `SourceScopeWideningError`, zero rows written, ledger count unchanged; mismatch returns `ErrConfirmationMismatch`. TP-08-15 (integration, live DB): confirmed removal lifts the restriction, exactly one `operator.source-remove-last:<id>` row, next request sees the whole corpus and the two derived tools; a non-last removal writes `operator.source-remove:<id>`; a revoked client is not guarded. TP-08-16 (integration, concurrency): two concurrent removals of the last two sources, neither confirmed, leave at least one active row or an error, never a silent widening. TP-08-17 (unit, `opcli`): exit code 3, text contains the consequence and the re-run command, JSON shape, `none` never printed for an empty list. Mutation: delete the count check, and TP-08-14 and TP-08-15 must go red. |
+| Scope 08 DoD rows | One row each for D-AUD2-06-2 (guard in the service), -3 (CLI contract), -4 (display), -5 (ledger value), each with raw test output; one row that `docs/Operations.md`, `docs/API.md` and the OF-2 runbook state the guarded behaviour. |
+| Docs (`bubbles.docs`) | Replace the two paragraphs that describe the silent widening (`docs/Operations.md` after the `source add` block; the `docs/API.md` bullet) with the guarded behaviour; add `operator.source-remove-last:<id>` to the OF-4 ledger vocabulary; update the command reference for `--confirm-client-id` on `source remove`. |
+| Code (`bubbles.implement`) | `registry.SourceRemove` signature and error type; `opcli` `runSource`; `joinOrNone` call sites; the `Store` interface at `opcli.go:50`; the in-memory registry double `mcptest/memreg` so unit tests model the same rule. |
+| Migration / config | None. |
+
+### 11.7 F-109-AUD2-07 — People and topics under a source restriction (decided 2027-01-02, `bubbles.design`)
+
+**Verified data model (read in the repository on this date).**
+
+| Fact | Evidence |
+|---|---|
+| `people` and `topics` have **no `source_id`** and no other source column. `people` is unique on `name`; `topics` is unique on `name`. Both rows are shared across sources. | `internal/db/migrations/001_initial_schema.sql` (`people`, `topics`) |
+| An entity's only link to a source is through `edges` rows whose `src_type = 'artifact'`: `artifact -> person` (`MENTIONS`, `internal/graph/linker.go:197`) and `artifact -> topic` (`BELONGS_TO`, `linker.go:266`, `connector/bookmarks/topics.go`). Artifacts carry `source_id`. `topic -> topic` (`CHILD_OF`) exists as well. | `linker.go`, `bookmarks/topics.go` |
+| Every people/topic read in MCP goes through `personSQL`, `topicSQL`, and the topic and person arms of `nodeSQL`/`neighborsSQL`. None applies the source predicate to the entity itself; only the artifact arms and the counts do. | `internal/mcpdomain/person.go:40-58`, `graph.go:34-76` |
+| The closed projection discloses a person's `person_id`, `display_name`, `organization` (and the ambiguous-candidate triple) and a topic's `name` and `state`. It does not disclose `email`, `phone`, `notes`, `follow_ups`, `interests`. | §11.4 AUD-13, `projection/person.go` |
+| `edges` has indexes on `(src_type, src_id)` and `(dst_type, dst_id)`; `artifacts.id` is the primary key. | `001_initial_schema.sql:135-136` |
+
+**The leak, stated precisely.** A restricted client can call `smackerel_person_context` or
+`smackerel_graph_topic` with a name it guesses, or walk a `graph_neighbors` edge, and learn that a
+person or topic exists and what its name, organization or state is, even when every artifact that
+mentions it lives in a source the client may not read. That is an existence and name oracle over
+out-of-scope sources, the same class as F-109-006 (which is why artifact rows are filtered in SQL), and
+it also contradicts the wording of the restriction itself: "the client reads ONLY its allow-listed
+sources" (`opcli.go:725`).
+
+**Options weighed.**
+
+1. *Accept and document.* Rejected as the long-term behavior. The provenance needed to scope is
+   already in the model, so accepting is a choice to leak, not a forced one; it also leaves the
+   ambiguity-candidate list and the neighbour walk disclosing out-of-scope names.
+2. *Withhold people and topics from every restricted client (as §11.2 does for the derived tools).*
+   Rejected. Unlike the brief, a person or topic **can** be scoped exactly, from edges to in-scope
+   artifacts, so removing the tools would delete a working capability for no safety gain.
+3. *Add `source_id` to `people` and `topics`.* Rejected. An entity is shared by design (one row per
+   name, unique index) and is mentioned from many sources; a single column is wrong, a join table is a
+   new pipeline-owned model and a backfill across a graph shared by other specs.
+4. *Scope by provenance from existing edges (chosen).*
+
+**Decision.**
+
+- **D-AUD2-07-1 (visibility rule).** For a source-restricted credential, a person or topic is
+  **visible** if and only if at least one edge `artifact -> person` (resp. `artifact -> topic`) links it to an
+  artifact whose `source_id` is in the credential's allow-list. The rule is evaluated in SQL as an
+  `EXISTS` over `edges` joined to `artifacts`, in the WHERE, before `LIMIT`, in every read path
+  (person by id, person by name, the ambiguity probe, topic by id or name, the topic and person arms
+  of the graph node lookup, and the topic/person rows of the neighbour walk). Unrestricted credentials
+  are not filtered. The rule is direct provenance only; it is not transitive through `CHILD_OF`.
+- **D-AUD2-07-2 (invisible equals absent).** An entity that fails the rule returns the same
+  `not-found` result and bytes as an entity that does not exist (R-109-UX12), modulo trace token. It is
+  never listed as a candidate, a neighbour or a node.
+- **D-AUD2-07-3 (ambiguity is computed after scoping).** The `LIMIT 2` name probe runs over visible
+  people only. Two people who share a name but only one is in scope return `found` for that one; the
+  client never learns that an out-of-scope namesake exists. (Name uniqueness makes this rare:
+  `idx_people_name_unique` is on `name`, and the case-insensitive match is the only source of
+  ambiguity.)
+- **D-AUD2-07-4 (fail closed on orphans).** A person or topic with no artifact edge at all (never
+  linked, or linked only by a `CHILD_OF` edge) is invisible to every restricted credential. Such an entity
+  has no source, so the restricted client has no provenance to read it by. Unrestricted credentials still
+  see it.
+- **D-AUD2-07-5 (accepted residual, recorded, not an owner gate).** The *attributes* of a visible
+  entity (name, organization, topic state, and the person/topic labels) are stored once and may have been
+  written while processing an out-of-scope artifact. There is no per-field provenance in the model
+  (fact above), so they cannot be scoped finer than the entity. Only attributes the projection already
+  discloses are affected. The owner may reopen this; reopening is a pipeline and data-model change outside
+  spec 109, not a design choice here. The aggregates stay withheld as decided in §11.2.
+- **D-AUD2-07-6 (no migration).** The rule uses `idx_edges_dst` and the `artifacts` primary key that
+  exist. TP-05-08 asserts the plan uses `idx_edges_dst`; if the planner does not, an index on
+  `edges (dst_type, dst_id, src_type)` is a follow-up finding, not part of this decision.
+- **D-AUD2-07-7 (interaction with D-AUD2-06).** Lifting the last source makes the client unrestricted and
+  removes this filter; that is why the D-AUD2-06-3 consequence text lists it.
+
+**Consequences the planner and implementer must carry.**
+
+| Area | Required change |
+|---|---|
+| Requirements (`spec.md`, owner `bubbles.analyst`) | One requirement (proposed R-109-UX25): "a source-restricted client reads only entities whose provenance includes an allowed source; an entity outside it is indistinguishable from one that does not exist". |
+| Scenarios (`bubbles.plan`) | SCN-109-043: a person mentioned only in a non-allowed source is `not-found` by id and by name. SCN-109-044: a topic linked only to a non-allowed source is `not-found` by id and by name, and is absent from the neighbours of an in-scope artifact. SCN-109-045: a namesake in another source does not make an in-scope person `ambiguous`. SCN-109-046: a person in both an allowed and a non-allowed source is visible to the restricted client, with aggregates withheld, and to the unrestricted client with full values. |
+| Scope 04 tests | TP-04-08 (integration, live DB): people P1 (source S only), P2 (source T only), P3 (S and T), P4 (no edges); restricted-to-S sees P1 and P3, gets byte-identical `not-found` for P2 and P4 and for a name that exists nowhere; unrestricted sees all four. TP-04-09 (integration): two people whose names differ only in case, one in S and one in T; restricted-to-S gets `found`, unrestricted gets `ambiguous`. Mutation: removing the provenance `EXISTS` from `personSQL` turns TP-04-08 red. |
+| Scope 05 tests | TP-05-08 (integration): topics T1 (S), T2 (T), T3 (S and T), T4 (no edges, and a `CHILD_OF`-only child); `graph_topic` by id and by name, `graph_neighbors` from an in-scope artifact and from a visible topic and person, and the node lookup for `topic`/`person` node types all apply the rule; the `EXPLAIN` of the person and topic statements uses `idx_edges_dst`. Mutation: removing the rule from `topicSQL`, from the `nodeSQL` topic arm, or from the `neighborsSQL` topic/person rows each turns a named test red. TP-05-09 (unit, static guard): every SQL constant in `internal/mcpdomain` that selects from `people` or `topics` must contain the provenance predicate (comments stripped), the same style as TP-03-13. |
+| Scope 08 / e2e | TP-08-18 (e2e-api, over `/mcp`): registered client restricted by `source add`; `tools/call smackerel_person_context` for an out-of-scope person returns the no-match envelope, indistinguishable from a nonexistent name; after the confirmed lifting removal (D-AUD2-06) the same call returns the person. |
+| DoD rows | Scope 04: one row for the rule in every person read path; one for the ambiguity rule. Scope 05: one row for the topic and person arms and the neighbour walk; one for the static guard. Each with raw test output. |
+| Docs (`bubbles.docs`) | Replace the sentence that people and topics are not source-scoped (`docs/Operations.md`, `docs/API.md`) with the provenance rule, its orphan consequence, and the residual D-AUD2-07-5. |
+| Code (`bubbles.implement`) | `personSQL`, `topicSQL`, `nodeSQL` (topic and person arms), `neighborsSQL` (topic and person neighbour rows); `sourceArgs` is reused. No projection change, no wire-shape change (a hidden entity is the existing `not-found`). |
+| Migration / config | None. |
+
+### 11.8 Owner decisions
+
+None new. OD-109-OWNER-1 and OQ-SC05-1 are untouched by §11.6 and §11.7 and remain as recorded.
+The one choice that an owner may want to revisit is D-AUD2-07-5 (attribute-level provenance), which
+is a recorded residual rather than a gate: the recommendation is to accept it.
 
 ---
 
