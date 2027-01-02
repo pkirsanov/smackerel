@@ -2772,7 +2772,7 @@ The owner approved on 2027-01-02: `mcp.credential_ttl_hours` 8760, `mcp.recall_q
 348:		AllowedOrigins:              append([]string(nil), settings.AllowedOrigins...),
 ```
 
-**Command:** `go test -v -count=1 ./internal/config/ -run MCP  (raw, head)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/config/ -run MCP  (raw, head)`
 ```text
 === RUN   TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01
 --- PASS: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
@@ -2794,7 +2794,7 @@ The owner approved on 2027-01-02: `mcp.credential_ttl_hours` 8760, `mcp.recall_q
 --- PASS: TestModelConnections_PerKindParams_AzureFoundryRichest_Spec096 (0.00s)
 ```
 
-**Command:** `go test -v -count=1 ./cmd/core/ -run MCP`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./cmd/core/ -run MCP`
 ```text
 === RUN   TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02
 --- PASS: TestMCPOperatorMintInput_FromSSTNoDefaults_TP_08_02 (0.00s)
@@ -2841,7 +2841,7 @@ ok  	github.com/smackerel/smackerel/cmd/core	3.125s
 --- PASS: TestMCPMemory_GrantVariedDiscoveryNoExistenceLeak_TP_03_03 (0.01s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/capability/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/capability/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_01_09_RecallQueryBoundGeneratedRefusedBeforeSource
 --- PASS: TestTP_01_09_RecallQueryBoundGeneratedRefusedBeforeSource (0.00s)
@@ -2855,7 +2855,7 @@ ok  	github.com/smackerel/smackerel/cmd/core	3.125s
 --- PASS: TestPersonHandler_SchemaViolationsNotFoundAndErrors (0.00s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/config/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/config/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01
 --- PASS: TestMCPKnowledgeServerFlag_OnInExactlyOneTrain_TP_07_01 (0.00s)
@@ -2901,7 +2901,7 @@ ok  	github.com/smackerel/smackerel/cmd/core	3.125s
 --- PASS: TestMCPMemory_InjectionPayloadNeverCrossesTheBoundary_TP_03_04 (0.01s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestRateLimit_PerClient429NoLedgerRow
 2027/01/02 17:27:02 WARN mcp request rate limited client_id=client-a retry_after_seconds=57
@@ -2917,7 +2917,7 @@ ok  	github.com/smackerel/smackerel/cmd/core	3.125s
 
 ### `TP-01-11` unit test passes — one gate-1 denied counter increment per reason, zero ledger rows (scenario 109-0
 
-**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered
 2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
@@ -2976,7 +2976,7 @@ internal/mcp/transport/transport.go:199:		metrics.MCPGate1Denied.WithLabelValues
 --- PASS: TestMCPMemory_RemoteWithoutGrantZeroRetrieveCalls_TP_03_05 (0.01s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_01_12_OriginRefusedBeforeCredentialWork
 2027/01/02 17:27:02 WARN mcp request refused reason=origin
@@ -2992,7 +2992,7 @@ internal/mcp/transport/transport.go:199:		metrics.MCPGate1Denied.WithLabelValues
 
 ### `TP-01-13` unit test passes — failed-call cause is logged server-side and absent from the wire (SCN-109-037, F
 
-**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire
 --- PASS: TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire (0.00s)
@@ -3020,7 +3020,7 @@ internal/mcp/capability/capability.go:167:func (e *OutcomeError) Unwrap() error 
 
 ### `TP-01-14` unit test passes — every emitted `reference:` resolves to a real heading in `docs/Operations.md` or
 
-**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading
 --- PASS: TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading (0.08s)
@@ -3068,7 +3068,7 @@ internal/mcp/transport/transport.go:502:	ExecutionFailureReference = `docs/Opera
 --- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow
 --- PASS: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
@@ -3115,7 +3115,7 @@ internal/mcp/transport/transport.go:502:	ExecutionFailureReference = `docs/Opera
 
 ### Mutation evidence recorded by the implementer: removing the request-size `MaxBytesReader`, the per-client limi
 
-**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
 ```text
 == M2 remove MaxBytesReader | exit 1
 --- FAIL: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
@@ -3156,7 +3156,7 @@ internal/mcp/authz/authz.go:341:	if d.DerivedAcrossSources && c.SourceRestricted
 internal/mcp/authz/authz.go:377:		granted := !(d.DerivedAcrossSources && c.SourceRestricted())
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics
 --- PASS: TestDerivedAcrossSourcesMarksExactlyTheBriefAndTopics (0.00s)
@@ -3168,7 +3168,7 @@ internal/mcp/authz/authz.go:377:		granted := !(d.DerivedAcrossSources && c.Sourc
 --- PASS: TestVerify_MissingAndMalformedAndForeignKey (0.00s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
 --- PASS: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
@@ -3210,7 +3210,7 @@ internal/mcp/authz/authz.go:377:		granted := !(d.DerivedAcrossSources && c.Sourc
 --- PASS: TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11 (0.03s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
 --- PASS: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
@@ -3224,7 +3224,7 @@ internal/mcp/authz/authz.go:377:		granted := !(d.DerivedAcrossSources && c.Sourc
 --- PASS: TestVerify_MissingAndMalformedAndForeignKey (0.00s)
 ```
 
-**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
 ```text
 == M6 drop DerivedAcrossSources predicate in Gate2 | exit 1
 --- FAIL: TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential (0.00s)
@@ -3286,7 +3286,7 @@ func (c *Corpus) VagueRecallFor(ctx context.Context, req routing.RetrievalReques
 	}
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_03_13_NoUndisclosedColumnInAnyStatement
 --- PASS: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
@@ -3298,7 +3298,7 @@ func (c *Corpus) VagueRecallFor(ctx context.Context, req routing.RetrievalReques
 --- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestRecallTsvectorExpressionMatchesMigration070Index
 --- PASS: TestRecallTsvectorExpressionMatchesMigration070Index (0.00s)
@@ -3379,7 +3379,7 @@ func TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12(t *testing.T) {
 
 ### `TP-03-13` unit test passes — static SQL guard, `memory_test.go:203` rewritten not relaxed (scenario 109-032)
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_03_13_NoUndisclosedColumnInAnyStatement
 --- PASS: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
@@ -3393,7 +3393,7 @@ func TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12(t *testing.T) {
 --- PASS: TestParseEntities_DeterministicOrder (0.00s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments
 --- PASS: TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments (0.00s)
@@ -3403,7 +3403,7 @@ func TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12(t *testing.T) {
 --- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
 ```
 
-**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
 ```text
 == M1 re-add content_raw ILIKE to recall predicate | exit 1
 --- FAIL: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
@@ -3467,7 +3467,7 @@ FAIL
 
 ### `TP-03-16` unit test passes — decode failures are logged, not dropped (SCN-109-039, F-109-AUD-12)
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_03_16_DecodeFailuresAreLoggedNotDropped
 --- PASS: TestTP_03_16_DecodeFailuresAreLoggedNotDropped (0.00s)
@@ -3497,7 +3497,7 @@ FAIL
 
 ### Mutation evidence recorded by the implementer: re-adding `OR content_raw ILIKE ...` turns `TP-03-11` and `TP-0
 
-**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
 ```text
 == M1 re-add content_raw ILIKE to recall predicate | exit 1
 --- FAIL: TestTP_03_13_NoUndisclosedColumnInAnyStatement (0.00s)
@@ -3588,7 +3588,7 @@ func (s *People) Lookup(ctx context.Context, q capability.PersonQuery) (projecti
 	defer rows.Close()
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestPeopleLookup_RestrictedWithholdsStoredAggregates
 --- PASS: TestPeopleLookup_RestrictedWithholdsStoredAggregates (0.00s)
@@ -3596,7 +3596,7 @@ PASS
 ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.473s
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestPersonMarshal_WithheldAggregatesAreNullNotZero
 --- PASS: TestPersonMarshal_WithheldAggregatesAreNullNotZero (0.00s)
@@ -3622,7 +3622,7 @@ ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.473s
 === RUN   TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05
 ```
 
-**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
 ```text
 == M7 remove source join predicate in personSQL | exit 1
 --- FAIL: TestPeopleLookup_RestrictedWithholdsStoredAggregates (0.00s)
@@ -3647,7 +3647,7 @@ FAIL
 --- PASS: TestMCPRegistry_RemoteInferenceConfirmation_TP_08_05 (0.01s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcpdomain/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestPeopleLookup_AmbiguousNameReturnsCandidatesOnly
 --- PASS: TestPeopleLookup_AmbiguousNameReturnsCandidatesOnly (0.00s)
@@ -3657,7 +3657,7 @@ PASS
 ok  	github.com/smackerel/smackerel/internal/mcpdomain	0.473s
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/capability/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/capability/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestPersonHandler_AmbiguousNameIsAResultWithCappedCandidates
 --- PASS: TestPersonHandler_AmbiguousNameIsAResultWithCappedCandidates (0.00s)
@@ -3700,7 +3700,7 @@ ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.445s
 
 ### `smackerel_graph_topic` withholds `capture_count_30d` as `null` with `aggregates_withheld: true` for restricte
 
-**Command:** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestGraphTopicMarshal_WithheldCountIsNull
 --- PASS: TestGraphTopicMarshal_WithheldCountIsNull (0.00s)
@@ -3746,7 +3746,7 @@ internal/mcpdomain/graph.go:173:			t.CaptureCount30d, t.AggregatesWithheld = 0, 
 --- PASS: TestMCPMemory_RemoteWithGrantOneRowCounterEqualsRows_TP_03_06 (0.01s)
 ```
 
-**Command:** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/projection/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestGraphTopicMarshal_WithheldCountIsNull
 --- PASS: TestGraphTopicMarshal_WithheldCountIsNull (0.00s)
@@ -3777,7 +3777,7 @@ internal/mcpdomain/graph.go:173:			t.CaptureCount30d, t.AggregatesWithheld = 0, 
 589:| 070 | `070_mcp_audit_round_hardening.sql` | Spec 109 audit round — recall indexes (`idx_artifacts_summary_trgm`, `idx_artifacts_recall_tsv` over title and summary only), `mcp_audit_ledger_client_idx (client_id, ts DESC)`, `BEFORE TRUNCATE` rejection on the three registry tables, and a trigger that rejects un-revoking a grant |
 ```
 
-**Command:** `go test -v -count=1 ./internal/docfreshness/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/docfreshness/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestDocFreshness_AllMigrationsDocumented
     doc_freshness_test.go:182: migration freshness: 53 migration files on disk, 0 undocumented
@@ -3874,7 +3874,7 @@ archive
 
 ### `TP-08-13` unit test passes — resolver client mismatch refused as a bad token; mutation evidence recorded (SCN
 
-**Command:** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
+**Supplementary host check (ad hoc host toolchain, not a repo lane; the repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `go test -v -count=1 ./internal/mcp/authz/  (raw -v output from the test name onward)`
 ```text
 === RUN   TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken
 --- PASS: TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken (0.00s)
@@ -3886,7 +3886,7 @@ archive
 --- PASS: TestVerify_LegacyNoAudBearerRejected_TP_01_02 (0.00s)
 ```
 
-**Command:** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)`
 ```text
 == M8 drop rc.ClientID != parsed.UserID check | exit 1
 --- FAIL: TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken (0.00s)
@@ -3987,7 +3987,7 @@ TP-08-13 TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken (unit
 
 Unit-level set: each mutation was applied to a byte-for-byte `git archive HEAD` copy of the tree (so tests that read SQL constants from disk see the edit; a first `go test -overlay` pass showed `TP-03-13` cannot see an overlay because it parses the source files from disk, so overlay results for the two SQL-text mutations were discarded and re-run on the copy), the `./internal/mcp/...` and `./internal/mcpdomain/...` packages were run, and the file was restored before the next mutation. The working tree was never edited by this set.
 
-**Command:** `python3 pmut/mut2.py` (apply, `go test -count=1`, restore)
+**Supplementary host mutation harness (ad hoc, not a repo lane; repo-lane run is ./smackerel.sh test unit, recorded in the repo-lane sections of this report):** `python3 pmut/mut2.py` (apply, `go test -count=1`, restore)
 ```text
 == M1 content_raw predicate re-added | exit 1 | compiled=True
    FAIL TestTP_03_13_NoUndisclosedColumnInAnyStatement
