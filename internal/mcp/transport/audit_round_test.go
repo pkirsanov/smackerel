@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
@@ -409,5 +411,128 @@ func TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow(t *testing.T) {
 	exact += strings.Repeat(" ", int(h.srv.cfg.MaxRequestBytes)-len(exact))
 	if w, out := h.post(t, tok, exact); w.Code != http.StatusOK || out["error"] != nil {
 		t.Fatalf("a body at the bound was refused: %d %s", w.Code, w.Body)
+	}
+}
+
+// countingBody records whether the transport read the request body.
+type countingBody struct {
+	r io.Reader
+	n int
+}
+
+func (c *countingBody) Read(p []byte) (int, error) { n, err := c.r.Read(p); c.n += n; return n, err }
+
+// F-109-AUD2-02: design 11.3 decides the 429 BEFORE the body is read.
+func TestAUD2_02_RateLimitRefusalHappensBeforeTheBodyIsRead(t *testing.T) {
+	h := newHarnessCfg(t, contextOnlyManifest, func(c *Config) { c.RateLimitPerClientPerMinute = 1 })
+	tok := h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext))
+	if w := h.postWith(t, tok, rpc(1, "ping", ""), nil); w.Code != http.StatusOK {
+		t.Fatalf("first request: %d", w.Code)
+	}
+	body := &countingBody{r: strings.NewReader(rpc(2, "ping", ""))}
+	r := httptest.NewRequest(http.MethodPost, "/mcp", body)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Authorization", "Bearer "+tok)
+	w := httptest.NewRecorder()
+	h.srv.ServeHTTP(w, r)
+	if w.Code != http.StatusTooManyRequests {
+		t.Fatalf("second request: %d, want 429", w.Code)
+	}
+	if body.n != 0 {
+		t.Fatalf("the transport read %d body bytes before refusing with 429", body.n)
+	}
+	if ct := w.Header().Get("Content-Type"); strings.Contains(ct, "json") {
+		t.Fatalf("the 429 body is plain text, got Content-Type %q", ct)
+	}
+	if !strings.Contains(w.Body.String(), "too many requests") {
+		t.Fatalf("429 body = %q", w.Body)
+	}
+}
+
+// F-109-AUD2-02: Retry-After is a whole number of seconds, never below 1, and
+// rounds a sub-second remainder up (never 0, which invites an instant retry).
+func TestAUD2_02_RetryAfterIsAtLeastOneSecondAndRoundsUp(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		remain time.Duration
+		want   string
+	}{
+		{"one nanosecond left", time.Nanosecond, "1"},
+		{"half a second left", 500 * time.Millisecond, "1"},
+		{"exactly one second left", time.Second, "1"},
+		{"one and a bit seconds left", 1500 * time.Millisecond, "2"},
+		{"a full window left", time.Minute, "60"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			now := time.Unix(1_800_000_000, 0)
+			var mu sync.Mutex
+			clock := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+			h := newHarnessCfg(t, contextOnlyManifest, func(c *Config) { c.RateLimitPerClientPerMinute = 1; c.Now = clock })
+			tok := h.mint(t, "client-a", mcptest.Local(capability.ToolsetContext))
+			if w := h.postWith(t, tok, rpc(1, "ping", ""), nil); w.Code != http.StatusOK {
+				t.Fatalf("first request: %d", w.Code)
+			}
+			mu.Lock()
+			now = now.Add(time.Minute - tc.remain)
+			mu.Unlock()
+			w := h.postWith(t, tok, rpc(2, "ping", ""), nil)
+			if w.Code != http.StatusTooManyRequests {
+				t.Fatalf("status %d, want 429", w.Code)
+			}
+			if got := w.Header().Get("Retry-After"); got != tc.want {
+				t.Fatalf("Retry-After = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// F-109-AUD2-03: the client-supplied JSON-RPC id is bounded in the failure log.
+func TestAUD2_03_FailureLogBoundsTheClientSuppliedRequestID(t *testing.T) {
+	var logBuf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logBuf, nil)))
+	defer slog.SetDefault(prev)
+	failing := func(context.Context, capability.Invocation) (capability.Result, error) {
+		return capability.Result{}, &capability.OutcomeError{Outcome: agent.OutcomeToolError, Cause: errors.New("boom")}
+	}
+	h := newHarnessCfg(t, func(h *harness) []capability.Descriptor {
+		return []capability.Descriptor{tool(h, "smackerel_daily_brief", capability.ToolsetContext, capability.EgressLocal, true, failing)}
+	}, func(c *Config) { c.MaxRequestBytes = 1 << 20 })
+	tok := h.mint(t, "c1", mcptest.Local(capability.ToolsetContext))
+	bigID := `"` + strings.Repeat("\u00e9", 200000) + `"`
+	body := `{"jsonrpc":"2.0","id":` + bigID + `,"method":"tools/call","params":{"name":"smackerel_daily_brief","arguments":{}}}`
+	if w, _ := h.post(t, tok, body); w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+	var rec map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(logBuf.String()), "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(line), &m) == nil && m["msg"] == "mcp tool call failed" {
+			rec = m
+		}
+	}
+	if rec == nil {
+		t.Fatalf("no failure record logged")
+	}
+	id, _ := rec["request_id"].(string)
+	if len(id) == 0 || len(id) > 160 {
+		t.Fatalf("logged request_id is %d bytes, want 1..160", len(id))
+	}
+	// slog repairs invalid UTF-8 into U+FFFD, so a cut inside a character shows
+	// up as the replacement rune.
+	if !utf8.ValidString(id) || strings.ContainsRune(id, utf8.RuneError) {
+		t.Fatalf("truncation split a multibyte character: %q", id)
+	}
+	if !strings.HasSuffix(id, "...(truncated)") {
+		t.Fatalf("a cut id must be marked: %q", id)
+	}
+	if len(logBuf.String()) > 4096 {
+		t.Fatalf("one failure record is %d bytes", len(logBuf.String()))
+	}
+	// A normal id is logged verbatim.
+	logBuf.Reset()
+	h.post(t, tok, rpc(7, "tools/call", `{"name":"smackerel_daily_brief","arguments":{}}`))
+	if !strings.Contains(logBuf.String(), `"request_id":"7"`) {
+		t.Fatalf("a short id must be logged verbatim: %s", logBuf.String())
 	}
 }

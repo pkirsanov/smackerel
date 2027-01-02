@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/smackerel/smackerel/internal/agent"
 	"github.com/smackerel/smackerel/internal/mcp/audit"
@@ -292,6 +293,24 @@ func idOrNull(id json.RawMessage) json.RawMessage {
 	return id
 }
 
+// maxLoggedIDBytes bounds the client-supplied JSON-RPC id in a log record: the
+// id is attacker-sized (up to mcp.max_request_bytes), the log line is not.
+const maxLoggedIDBytes = 128
+
+// loggableID renders the request id for a log record, cut at a character
+// boundary and marked when it was cut (F-109-AUD2-03).
+func loggableID(id json.RawMessage) string {
+	s := string(idOrNull(id))
+	if len(s) <= maxLoggedIDBytes {
+		return s
+	}
+	cut := maxLoggedIDBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "...(truncated)"
+}
+
 func writeRPC(w http.ResponseWriter, resp rpcResponse) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
@@ -524,7 +543,7 @@ func (s *Server) failedCall(w http.ResponseWriter, ctx context.Context, req rpcR
 		cause = oe.Cause
 	}
 	slog.Error("mcp tool call failed", "client_id", cred.ClientID, "toolset", string(d.Toolset), "tool", string(d.ID),
-		"outcome", string(outcome), "trace_token", traceToken, "request_id", string(idOrNull(req.ID)), "cause", cause)
+		"outcome", string(outcome), "trace_token", traceToken, "request_id", loggableID(req.ID), "cause", cause)
 	if !s.record(ctx, w, req, audit.Entry{ClientID: cred.ClientID, Toolset: string(d.Toolset), Tool: string(d.ID),
 		Outcome: refusal.ExecutionFailed, EgressClass: cred.Locality}) {
 		return

@@ -235,6 +235,8 @@ func recallHandler(src MemorySource, bound, queryMaxChars int) func(context.Cont
 			return Result{}, err
 		}
 		violation := &OutcomeError{Outcome: agent.OutcomeInputSchemaViolation}
+		// One normalized value is both bounded and passed on: the source (and
+		// so SQL) never sees the untrimmed input (F-109-AUD2-01).
 		q := strings.TrimSpace(in.Query)
 		// Counted in runes after trimming. An over-long query is refused here,
 		// before the source (and so any SQL) is reached (F-109-AUD-07).
@@ -254,7 +256,7 @@ func recallHandler(src MemorySource, bound, queryMaxChars int) func(context.Cont
 		if src == nil {
 			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
 		}
-		res, err := src.Recall(ctx, MemoryQuery{Query: in.Query, Limit: limit, Shape: in.RetrievalShape, Sources: inv.Sources})
+		res, err := src.Recall(ctx, MemoryQuery{Query: q, Limit: limit, Shape: in.RetrievalShape, Sources: inv.Sources})
 		if err != nil {
 			// A genuine error is a tool error, never an empty result set
 			// (R-109-UX20): "no results found" over a provider error is a

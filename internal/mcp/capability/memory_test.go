@@ -281,3 +281,52 @@ func TestMemoryManifest_RequiresQueryBound(t *testing.T) {
 		t.Fatalf("a missing bound must be refused naming the SST key: %v", err)
 	}
 }
+
+// F-109-AUD2-01: the bound is checked on the trimmed query and the SAME trimmed
+// value is what reaches the source (and so SQL). Whitespace padding up to the
+// request-size cap must not travel to the database.
+func TestAUD2_01_RecallPassesTheTrimmedBoundedQueryToTheSource(t *testing.T) {
+	src := &fakeMemory{}
+	ds, err := MemoryManifest(MemoryDeps{Memory: src, RecallLimit: 5, QueryMaxChars: 256, ToolTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recall Descriptor
+	for _, d := range ds {
+		if d.ID == ToolRecall {
+			recall = d
+		}
+	}
+	call := func(q string) error {
+		b, _ := json.Marshal(map[string]any{"query": q})
+		_, err := recall.Handler(context.Background(), Invocation{Arguments: b})
+		return err
+	}
+	padded := strings.Repeat(" ", 900000) + "pricing" + strings.Repeat(" ", 100000)
+	if err := call(padded); err != nil {
+		t.Fatalf("a padded short query must be served: %v", err)
+	}
+	if src.recallQ.Query != "pricing" {
+		t.Fatalf("the source received %d bytes, want the trimmed %q", len(src.recallQ.Query), "pricing")
+	}
+	// Mixed whitespace kinds are trimmed too.
+	if err := call("\t\n \u00a0pricing\u2003 \r\n"); err != nil || src.recallQ.Query != "pricing" {
+		t.Fatalf("mixed whitespace: err=%v received %q", err, src.recallQ.Query)
+	}
+	// Multibyte boundary: exactly 256 runes (512 bytes) is served, padded, and
+	// arrives unpadded; 257 runes is refused whatever the padding.
+	at := strings.Repeat("\u00e9", 256)
+	over := strings.Repeat("\u00e9", 257)
+	n := src.recallN
+	if err := call("   " + at + "   "); err != nil || src.recallN != n+1 || src.recallQ.Query != at {
+		t.Fatalf("256 runes padded: err=%v calls=%d received %d bytes, want %d", err, src.recallN, len(src.recallQ.Query), len(at))
+	}
+	var oe *OutcomeError
+	if err := call("   " + over + "   "); !errors.As(err, &oe) || oe.Outcome != agent.OutcomeInputSchemaViolation || src.recallN != n+1 {
+		t.Fatalf("257 runes padded must be refused before the source: err=%v calls=%d", err, src.recallN)
+	}
+	// A query of only whitespace is refused.
+	if err := call(strings.Repeat(" ", 1000)); !errors.As(err, &oe) || src.recallN != n+1 {
+		t.Fatalf("whitespace-only must be refused: %v", err)
+	}
+}
