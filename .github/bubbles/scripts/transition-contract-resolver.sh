@@ -397,7 +397,11 @@ append_report_record() {
   digest="$(awk '
     /^[[:space:]]*BEGIN AUDIT_RESULT_V1[[:space:]]*$/ { in_audit=1; next }
     /^[[:space:]]*END AUDIT_RESULT_V1[[:space:]]*$/ { in_audit=0; next }
-    !in_audit { print }
+    # BUG-021: hold blank lines until content follows, so blank lines at end of
+    # file (including the separator before an audit block) never enter the digest.
+    in_audit { next }
+    /^[[:space:]]*$/ { blank = blank $0 "\n"; next }
+    { printf "%s%s\n", blank, $0; blank = "" }
   ' "$report_file" | bubbles_sha256_stdin)"
   printf '%s\t%s\n' "$label" "$digest" >> "$target_manifest"
 }

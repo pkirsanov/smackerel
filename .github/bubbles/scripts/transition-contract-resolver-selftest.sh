@@ -502,6 +502,25 @@ audit_owned_repeat="$WORKSPACE/audit-owned-repeat.json"
 bash "$RESOLVER" "$planning_feature" > "$audit_owned_repeat"
 assert_files_equal "$planning_contract" "$audit_owned_repeat" "audit-owned state and report blocks do not invalidate their own target revision"
 
+# BUG-021: the separator before an appended audit block, and blank lines at end of
+# file, carry no content and must not read as a stale target.
+eof_report="$planning_feature/scopes/S01-foundation/report.md"
+printf '\n%s\n%s\n' 'BEGIN AUDIT_RESULT_V1' 'END AUDIT_RESULT_V1' >> "$eof_report"
+printf '\n\n' >> "$eof_report"
+eof_blank_repeat="$WORKSPACE/eof-blank-repeat.json"
+bash "$RESOLVER" "$planning_feature" > "$eof_blank_repeat"
+assert_files_equal "$planning_contract" "$eof_blank_repeat" "trailing blank report lines do not change the target revision (BUG-021)"
+
+cp "$eof_report" "$WORKSPACE/eof-report.bak"
+printf '%s\n' 'Real report text after blank lines.' >> "$eof_report"
+bash "$RESOLVER" "$planning_feature" > "$eof_blank_repeat"
+if [[ "$target_revision" != "$(jq -r '.targetRevision' "$eof_blank_repeat")" ]]; then
+  pass "report text added after blank lines changes the target revision (BUG-021)"
+else
+  fail_test "report text added after blank lines changes the target revision (BUG-021)"
+fi
+cp "$WORKSPACE/eof-report.bak" "$eof_report"
+
 printf '%s\n' 'A non-audit planning artifact changed.' >> "$planning_feature/design.md"
 foreign_mutation_contract="$WORKSPACE/foreign-mutation-contract.json"
 bash "$RESOLVER" "$planning_feature" > "$foreign_mutation_contract"
