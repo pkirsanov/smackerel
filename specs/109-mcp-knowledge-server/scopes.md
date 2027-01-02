@@ -928,6 +928,17 @@ And the envelope reference names a heading that exists in docs/Operations.md
 
 ---
 
+### Re-audit remediation evidence (F-109-AUD2-02, -03, -04), bubbles.implement 2027-01-02
+
+**Phase:** implement
+**Claim Source:** executed
+No DoD item was added, reworded or ticked by this block; the full evidence (RED, GREEN, mutation table, remote-run results) is in `report.md` under "bubbles.implement re-audit remediation (2027-01-02, F-109-AUD2-01 to -05, -08; -06 and -07 documented only)". Commits `21a57ab9` and `f11c47fd`.
+
+- AUD2-02: `TestAUD2_02_RateLimitRefusalHappensBeforeTheBodyIsRead` and `TestAUD2_02_RetryAfterIsAtLeastOneSecondAndRoundsUp` pass; mutations M3 (limiter after `io.ReadAll`), M5 and M5b (ceiling removed) are killed; M4 (the `secs < 1` floor) is an equivalent mutant because `retry` is always positive on a refusal.
+- AUD2-03: `loggableID` cuts the logged JSON-RPC id to 128 bytes at a rune boundary; RED `logged request_id is 400002 bytes`, GREEN, M6 and M7 killed.
+- AUD2-04: `docs/Operations.md` names the core log line `mcp tool call failed` as the cause location.
+
+
 ## Scope 02: `context` Toolset + Readiness-Filtered Deterministic Discovery
 
 **Status:** In Progress (15 of 15 DoD ticked; the 2 audit-round items are now evidenced; not certified; awaiting validate / audit)
@@ -1808,6 +1819,16 @@ And a server-side log record names the artifact id and the decode failure withou
     ```
 
 ---
+
+### Re-audit remediation evidence (F-109-AUD2-01), bubbles.implement 2027-01-02
+
+**Phase:** implement
+**Claim Source:** executed
+No DoD item was added, reworded or ticked by this block; the full evidence (RED, GREEN, mutation table, remote-run results) is in `report.md` under "bubbles.implement re-audit remediation (2027-01-02, F-109-AUD2-01 to -05, -08; -06 and -07 documented only)". Commits `21a57ab9` and `f11c47fd`.
+
+- RED: `the source received 1000007 bytes, want the trimmed "pricing"`. Fix: `recallHandler` passes the trimmed `q`. GREEN: `TestAUD2_01_RecallPassesTheTrimmedBoundedQueryToTheSource` (900000 spaces + `pricing` + 100000 spaces; mixed whitespace; 256 and 257 multibyte runes padded). M1 and M2 killed.
+- `remote-run test integration`: only baseline R-021 and R-022 fail; `TestMCPBounds_OversizeRecallQueryRefusedBeforeDataSource_TP_01_09` passes. `remote-run test e2e`: exit 0.
+
 
 ## Scope 04: `person-context` Toolset
 
@@ -3117,6 +3138,15 @@ And no document claims a capability the running server does not serve
     ```
 
 ---
+
+### Re-audit remediation evidence (F-109-AUD2-04, -05, -06, -07, -08), bubbles.implement 2027-01-02
+
+**Phase:** implement
+**Claim Source:** executed
+No DoD item was added, reworded or ticked by this block; the full evidence (RED, GREEN, mutation table, remote-run results) is in `report.md` under "bubbles.implement re-audit remediation (2027-01-02, F-109-AUD2-01 to -05, -08; -06 and -07 documented only)". Commits `21a57ab9` and `f11c47fd`.
+
+- `docs/API.md` Failure semantics gains `403`, `429` (plain-text body) and `503` rows; the Origin bullet states the exact-match form. `docs/Operations.md` and `docs/API.md` state the current source-remove (empty allow-list is unrestricted) and people/topic behaviour honestly; AUD2-06 and -07 are not changed and await bubbles.design.
+
 
 ## Scope 08: Operator Client, Credential, And Grant Surface
 

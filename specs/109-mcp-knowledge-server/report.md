@@ -4201,3 +4201,89 @@ Checks that passed with no finding: recall SQL has no `content_raw` in predicate
 | Date | Item | Disposition | Reference |
 |------|------|-------------|-----------|
 | 2027-01-02 | Integration failures TestSelfHostedDoesNotHardcodeModels and TestSynthesisBackfill_RepublishesStuckPendingArtifacts; config generate model-envelope error for `muse-glimmer:30b` (report.md line 437) | Pre-existing on main and baseline, unrelated to spec 109 (no MCP code touched); not fixed here | R-021, R-022, commit 44244dfd, report.md section "Remote-host integration and e2e runs, baseline vs main" |
+
+
+## bubbles.implement re-audit remediation (2027-01-02, F-109-AUD2-01 to -05, -08; -06 and -07 documented only)
+
+**Phase:** implement
+**Claim Source:** executed (every command below was run in this session; outputs are quoted from the logs named)
+**Binding:** dispatch echo taken as stated (sessionId wf109-20261216, decisionId rb:wf109-20261216:1, controlRevision 1). `bubbles/scripts/repository-binding.sh` is not present in this checkout, so `preflight` / `validate-packet` could not run (same root as F-109-AUD2-10). Mode ceiling: `workflowMode: full-delivery`, `statusCeiling: done`, so implementation is permitted.
+**Commits:** `21a57ab9` (code and tests), `f11c47fd` (docs). Verified: `git ls-remote origin refs/heads/main` equals `git rev-parse HEAD` (`f11c47fd602f668442697d92c55b271d40a8bfc8`).
+
+### Finding dispositions
+
+| Finding | Disposition | Change |
+|---------|-------------|--------|
+| F-109-AUD2-01 | fixed | `internal/mcp/capability/memory.go` `recallHandler`: `q := strings.TrimSpace(in.Query)` is bounded AND passed (`MemoryQuery{Query: q, ...}`); the untrimmed value no longer reaches the source or SQL. |
+| F-109-AUD2-02 | tests added | `TestAUD2_02_RateLimitRefusalHappensBeforeTheBodyIsRead`, `TestAUD2_02_RetryAfterIsAtLeastOneSecondAndRoundsUp` (5 sub-cases). See the M4 note: the floor line is an equivalent mutant. |
+| F-109-AUD2-03 | fixed | `transport.go` `loggableID`: the logged id is cut to 128 bytes at a rune boundary and marked `...(truncated)`; `maxLoggedIDBytes = 128`. |
+| F-109-AUD2-04 | docs | `docs/Operations.md` "Reading the audit ledger (OF-4)" names the core log line `mcp tool call failed` as the place of the cause, its fields, how to match it to a ledger row, and the 128-byte `request_id`. The heading is unchanged, so TP-01-14 still resolves. |
+| F-109-AUD2-05 | docs | `docs/API.md` Failure semantics table gains three rows: `403` (Origin), `429` (plain-text body, `Retry-After`, before the body is read, no ledger row), `503` (registry unreadable). The recall bullet now says the trimmed query is the one searched. |
+| F-109-AUD2-08 | docs | `docs/API.md` Origin bullet: exact string match, no normalisation (scheme, host, port, case, trailing slash), fail closed, no `Origin` header means no check. The two UPDATE-ability notes (`removed_at`, a set `revoked_at` value) are not documented as guarantees; they were accepted by the audit and are unchanged. |
+| F-109-AUD2-06 | NOT changed (design decision) | Behaviour unchanged. `docs/Operations.md` (after the `source add` block) and `docs/API.md` (new bullet) now state the current behaviour: an empty allow-list is unrestricted, so removing the last source widens the client, with no warning. |
+| F-109-AUD2-07 | NOT changed (design decision) | Behaviour unchanged. Same two doc places state that people and topics are not source-scoped entities. |
+| F-109-AUD2-09 | none (accepted residual) | The 429-before-body-read ordering is now unit-pinned (AUD2-02). |
+| F-109-AUD2-10 | not actionable here | Orchestrator item. |
+
+### RED before the fix (tests written first, run against the unfixed code)
+
+```
+$ go test ./internal/mcp/capability ./internal/mcp/transport
+--- FAIL: TestAUD2_01_RecallPassesTheTrimmedBoundedQueryToTheSource (0.01s)
+    memory_test.go:310: the source received 1000007 bytes, want the trimmed "pricing"
+FAIL	github.com/smackerel/smackerel/internal/mcp/capability	0.419s
+--- FAIL: TestAUD2_03_FailureLogBoundsTheClientSuppliedRequestID (0.01s)
+    audit_round_test.go:519: logged request_id is 400002 bytes, want 1..160
+FAIL	github.com/smackerel/smackerel/internal/mcp/transport	1.052s
+```
+
+`TestAUD2_02_*` passed on the unfixed code by design: F-109-AUD2-02 is a missing pin on behaviour that was already correct, so its proof is the mutation table below, not a RED.
+
+### GREEN after the fix
+
+```
+$ go test -count=1 -v -run AUD2 ./internal/mcp/capability ./internal/mcp/transport
+--- PASS: TestAUD2_01_RecallPassesTheTrimmedBoundedQueryToTheSource (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/capability	0.330s
+--- PASS: TestAUD2_02_RateLimitRefusalHappensBeforeTheBodyIsRead (0.00s)
+--- PASS: TestAUD2_02_RetryAfterIsAtLeastOneSecondAndRoundsUp (0.00s)
+    --- PASS: .../one_nanosecond_left, half_a_second_left, exactly_one_second_left, one_and_a_bit_seconds_left, a_full_window_left
+--- PASS: TestAUD2_03_FailureLogBoundsTheClientSuppliedRequestID (0.00s)
+ok  	github.com/smackerel/smackerel/internal/mcp/transport	0.335s
+$ go vet ./internal/mcp/... -> ok; gofmt -l internal/mcp -> 0 files
+```
+
+The adversarial recall test (`TestAUD2_01_...`) sends 900000 spaces + `pricing` + 100000 spaces (source must receive exactly `pricing`), mixed whitespace (tab, newline, NBSP, em space, CR), a multibyte boundary (256 two-byte runes = 512 bytes, padded, is served and arrives unpadded; 257 runes padded is refused before the source, call count unchanged), and 1000 spaces (refused). The id test sends a 200000-rune (400002 byte) JSON-RPC id and a normal id (`7`, logged verbatim).
+
+### Mutation proof (each applied to a backup copy, the file restored after each run)
+
+| Mutation | Result |
+|----------|--------|
+| M1 pass `in.Query` (untrimmed) to the source | KILLED: `memory_test.go:310: the source received 1000007 bytes, want the trimmed "pricing"` |
+| M2 bound on `in.Query` instead of `q` | KILLED: `a padded short query must be served ... input-schema-violation` |
+| M3 limiter block moved after `io.ReadAll` | KILLED: `audit_round_test.go:442: the transport read 52 body bytes before refusing with 429` |
+| M4 `if secs < 1 { secs = 1 }` floor removed | **SURVIVES, equivalent mutant.** `allow` keeps only hits with `t.After(cutoff)`, so `retry = live[0]+window-now` is strictly positive whenever the request is refused; the ceiling step (`secs++` on any remainder) then already gives at least 1. The floor line is unreachable defensive code; no input can distinguish it. It is not removed (no behaviour change requested); this is reported rather than hidden. |
+| M5 ceiling (`secs++` on remainder) removed, floor kept | KILLED: `Retry-After = "1", want "2"` |
+| M5b ceiling and floor both removed | KILLED: `Retry-After = "0", want "1"` (two cases) and `"1", want "2"` |
+| M6 raw `string(idOrNull(req.ID))` logged | KILLED: `logged request_id is 400002 bytes, want 1..160` |
+| M7 cut not moved back to a rune boundary | KILLED (after tightening the test; the first version survived because slog repairs invalid UTF-8 into U+FFFD, so the test now also rejects U+FFFD and requires the marker): `truncation split a multibyte character: "\"ééé...é\ufffd...(truncated)"` |
+
+### Verification through `./smackerel.sh remote-run` (host evo-x2; live stack checked before and after: `live stack unchanged and healthy` on every run; no clean, down or deploy)
+
+| Command | Exit | Result | Log |
+|---------|------|--------|-----|
+| `remote-run check` | 0 | pass | `/private/tmp/claude-501/s/199904697215/scratchpad/rr-check.log` |
+| `remote-run lint` | 0 | pass | `/private/tmp/claude-501/s/199904697215/scratchpad/rr-lint.log` |
+| `remote-run format --check` | 0 | pass | `/private/tmp/claude-501/s/199904697215/scratchpad/rr-format.log` |
+| `remote-run test unit` | 0 | Go: 163 `ok` package lines, 0 FAIL, including `internal/mcp`, `.../authz`, `.../capability`, `.../transport`, `.../registry/opcli`, `internal/docs/mcpdocs`; Python: `720 passed, 1 skipped, 2 deselected` | `/private/tmp/claude-501/s/199904697215/scratchpad/rr-unit.log` |
+| `remote-run test integration` (background) | 1 | 1339 PASS, 21 SKIP, 2 FAIL: exactly the baseline `TestSelfHostedDoesNotHardcodeModels` (R-021) and `TestSynthesisBackfill_RepublishesStuckPendingArtifacts` (R-022); no other failure. The recall path is covered by `TestMCPBounds_OversizeRecallQueryRefusedBeforeDataSource_TP_01_09`, `TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10` and the memory-read integration tests (28 MCP tests PASS by name filter). | `/private/tmp/claude-501/s/199904697215/scratchpad/rr-int.log` |
+| `remote-run test e2e` (background) | 0 | `PASS: go-e2e`, `PASS: go-e2e-graph-disabled`, `PASS: go-e2e-corpus-enforce`; 336 PASS, 33 SKIP, 0 `--- FAIL`; the `TestE2E_MCP_*` set (bounds, foundation, recall fallback, raw-content) PASS. The line `FAIL: Services did not become healthy within 8s` in the log is an expected negative shell-script case inside a passing run, not a failing lane. | `/private/tmp/claude-501/s/199904697215/scratchpad/rr-e2e.log` |
+
+The integration and e2e lanes ran against the tree snapshot taken BEFORE the two commits (same content as the commits; no later edit to code). The local host also ran `go test -count=1 ./internal/mcp/...`: 9 `ok` packages.
+
+### Residual risk and plan-owned gaps (notes only; no planning artifact edited here)
+
+- The live padded-query probe (report "Judgment calls" item 1 of the re-audit) is still a spy proof; the integration lane has no test that sends a padded query through a real `smackerel_recall` and inspects statement time. Suggested owner: bubbles.plan to decide whether a Test Plan row is wanted.
+- M4 equivalent mutant: bubbles.plan / bubbles.test may prefer deleting the unreachable floor or accepting it.
+- F-109-AUD2-06 and -07 need bubbles.design decisions; the docs now describe the current behaviour and will need a second edit when the decisions land.
+- F-109-AUD-01 (Scope 08, four open DoD items) is not part of this assignment and is untouched.

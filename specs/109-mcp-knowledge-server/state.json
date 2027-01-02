@@ -16,11 +16,11 @@
   "linkedImplementationSpec": null,
   "plannedFixWorkflowMode": "full-delivery",
   "execution": {
-    "activeAgent": "bubbles.validate",
+    "activeAgent": "bubbles.implement",
     "workflowMode": "full-delivery",
     "statusCeiling": "done",
-    "currentPhase": "validate",
-    "focus": "certification_assessment",
+    "currentPhase": "implement",
+    "focus": "re_audit_remediation_F-109-AUD2",
     "completedPhases": [
       "analyze",
       "ux",
@@ -88,6 +88,31 @@
         "mcp.rate_limit_per_client_per_minute",
         "mcp.allowed_origins"
       ]
+    },
+    "substate": "implemented",
+    "reAuditRemediation": {
+      "date": "2027-01-02",
+      "commits": [
+        "21a57ab9",
+        "f11c47fd"
+      ],
+      "fixed": [
+        "F-109-AUD2-01",
+        "F-109-AUD2-03"
+      ],
+      "testsPinned": [
+        "F-109-AUD2-02"
+      ],
+      "docs": [
+        "F-109-AUD2-04",
+        "F-109-AUD2-05",
+        "F-109-AUD2-08"
+      ],
+      "documentedOnlyAwaitingDesign": [
+        "F-109-AUD2-06",
+        "F-109-AUD2-07"
+      ],
+      "evidenceRef": "report.md#bubbles-implement-re-audit-remediation-2027-01-02-f-109-aud2-01-to--05--08--06-and--07-documented-only"
     }
   },
   "certification": {
