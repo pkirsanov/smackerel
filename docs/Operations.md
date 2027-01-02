@@ -5871,7 +5871,7 @@ The credential is printed to stdout only. It is never stored in clear (the regis
 ./smackerel.sh mcp client effective <client-id>
 ```
 
-`memory-read` is inert without the `corpus` data scope; the command says so. A source allow-list only narrows the corpus. `client effective` prints the tools the client would see now and, for every tool it would not, the gate that removes it and the command that fixes it.
+`memory-read` is inert without the `corpus` data scope; the command says so. A source allow-list only narrows the corpus. An empty allow-list means unrestricted: removing a client's last active source (`mcp source remove`) does not lock the client out, it gives the client the whole corpus and the two derived tools (`smackerel_daily_brief`, `smackerel_active_topics`), and the command prints no warning. Run `client effective` after any `source remove`. People and topics are not source-scoped entities, so a source-restricted client can still resolve any person or topic by name; only artifact-derived counts and lists are filtered. Both are current behaviour, open for a design decision (F-109-AUD2-06, F-109-AUD2-07). `client effective` prints the tools the client would see now and, for every tool it would not, the gate that removes it and the command that fixes it.
 
 #### OF-3: revoke a grant
 
@@ -5942,6 +5942,14 @@ docker exec -it <postgres-container> psql -U <user> -d <db> -c \
 ```
 
 `outcome` and `denial_reason` draw only from seven tokens: `authorized`, `unauthorized-toolset`, `unauthorized-egress-class`, `capability-unavailable`, `degraded-fallback`, `refused`, `execution-failed`. The answer is the row set; no summary or verdict is computed for you. A row's `trace_token` matches the `trace_token` the client received in that projection.
+
+The ledger holds only the closed outcome. It never holds why a call failed. A failed tool call (`execution-failed`) returns a client envelope that says to read the audit ledger for the client; that finds the row and its outcome, and the cause is elsewhere. The cause is in the `smackerel-core` log, in the line with message `mcp tool call failed` (level `ERROR`). It carries `client_id`, `toolset`, `tool`, `outcome`, `trace_token`, `request_id` and `cause`. Match the row to the log line by `client_id`, `tool` and the `trace_token` the client received.
+
+```bash
+./smackerel.sh logs smackerel-core 2>&1 | grep 'mcp tool call failed'
+```
+
+`request_id` is the client-supplied JSON-RPC id, cut to 128 bytes and marked `...(truncated)` when longer. The cause is never sent to the client and never written to the ledger.
 
 ### Metrics
 

@@ -535,18 +535,22 @@ Every artifact is returned as a closed-field Projection. Returned fields: `artif
 | Unknown tool, ungranted toolset, missing data scope, unavailable toolset | JSON-RPC `-32601`, byte-identical in every case, no envelope, no challenge |
 | Malformed JSON or request | JSON-RPC `-32700` / `-32600` |
 | Credential rejected | HTTP `401` + `WWW-Authenticate` challenge, no tool executes |
+| `Origin` header not in `mcp.allowed_origins` | HTTP `403`, plain-text body `forbidden`, no JSON-RPC envelope, refused before the credential is verified |
+| Per-client request limit exceeded | HTTP `429`, plain-text body `too many requests` (not JSON-RPC), `Retry-After` in whole seconds (at least 1), decided before the request body is read, no ledger row |
+| Client registry unreadable | HTTP `503`, plain-text body `service unavailable`, no challenge and no tool executes |
 | Remote-inference client without the grant | tool result `isError: true` carrying the four-line refusal envelope (`Observed`, `Required`, `Remediation`, `Reference`) and `unauthorized-egress-class` |
 
 Every outcome is one of seven tokens: `authorized`, `unauthorized-toolset`, `unauthorized-egress-class`, `capability-unavailable`, `degraded-fallback`, `refused`, `execution-failed`. A degraded-fallback retrieval is a successful answer with `retrieval_fell_back: true`, never an error and never presented as confidence.
 
 ### Request limits, origin and recall semantics (spec 109 audit round)
 
-- **Recall matches `title` and `summary` only.** `content_raw` is never matched or used for ordering, so a query cannot probe raw content. The query is capped at `mcp.recall_query_max_chars` characters (256, counted in runes after trimming); a longer query is an input-schema violation (`-32602`) and the source is not called.
+- **Recall matches `title` and `summary` only.** `content_raw` is never matched or used for ordering, so a query cannot probe raw content. The query is capped at `mcp.recall_query_max_chars` characters (256, counted in runes after trimming); a longer query is an input-schema violation (`-32602`) and the source is not called. The trimmed query is the value that is both bounded and searched, so leading and trailing whitespace never reaches the database.
 - **Oversize body.** A body above `mcp.max_request_bytes` is answered with HTTP `200` and JSON-RPC error `-32600` with a `null` id. No tool runs and no ledger row is written.
 - **Batch arrays.** A JSON-RPC batch (a top-level array) is not supported and is answered with `-32700`.
-- **Origin.** A request carrying an `Origin` header that is not in `mcp.allowed_origins` is refused with HTTP `403` and no detail, before the credential is verified. The approved list is empty, so any browser origin is refused.
-- **Rate limit.** Each client is limited to `mcp.rate_limit_per_client_per_minute` requests (30) in a sliding one-minute window. The next request is refused with HTTP `429` and a `Retry-After` header. A rate-limited request writes no ledger row.
+- **Origin.** A request carrying an `Origin` header that is not in `mcp.allowed_origins` is refused with HTTP `403` and no detail, before the credential is verified. The approved list is empty, so any browser origin is refused. The comparison is an exact string match against the configured entries, with no normalisation: scheme, host, port, case and any trailing slash must match byte for byte, and a non-matching spelling is refused (fail closed). A request with no `Origin` header is not checked.
+- **Rate limit.** Each client is limited to `mcp.rate_limit_per_client_per_minute` requests (30) in a sliding one-minute window. The next request is refused with HTTP `429`, a plain-text body and a `Retry-After` header. A rate-limited request writes no ledger row.
 - **Source-restricted credentials.** A credential restricted to a source allow-list is not offered `smackerel_daily_brief` or `smackerel_active_topics`, because they derive from every source. A call to either is refused exactly like an ungranted toolset.
+- **Source removal and people or topics.** An empty source allow-list is unrestricted, so removing a client's last source widens it to the whole corpus. People and topics are not source-scoped entities: a source-restricted credential can resolve any person or topic by name, and only artifact-derived counts and lists are filtered. Both are current behaviour pending a design decision.
 - **Withheld aggregates.** For a source-restricted credential, person `interaction_count` and `last_interaction` and topic `capture_count_30d` are JSON `null` and `aggregates_withheld` is `true`. The person `artifact_count` counts only artifacts from the credential's sources.
 - **Ambiguous person name.** When a name matches more than one person, the result has `status: "ambiguous"` and a capped `candidates` list (three fields per candidate) with no `person` object. `status` is otherwise `found` or `not-found`.
 
