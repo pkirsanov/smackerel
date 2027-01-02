@@ -13,7 +13,7 @@ import (
 
 func memoryManifest(t *testing.T) []capability.Descriptor {
 	t.Helper()
-	ms, err := capability.MemoryManifest(capability.MemoryDeps{Memory: nopMemory{}, RecallLimit: 5, ToolTimeout: time.Second})
+	ms, err := capability.MemoryManifest(capability.MemoryDeps{Memory: nopMemory{}, RecallLimit: 5, QueryMaxChars: 64, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatalf("MemoryManifest: %v", err)
 	}

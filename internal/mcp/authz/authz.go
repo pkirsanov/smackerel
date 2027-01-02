@@ -126,6 +126,10 @@ func (c Credential) SourceFilter() routing.SourceFilter {
 	return routing.SourceFilter{Restrict: true, Allowed: append([]string(nil), c.AllowedSources...)}
 }
 
+// SourceRestricted reports whether the credential's registry row carries an
+// active source allow-list, i.e. the operator narrowed it to some sources.
+func (c Credential) SourceRestricted() bool { return len(c.AllowedSources) > 0 }
+
 // HasToolset reports whether the credential's scope intersects the toolset.
 func (c Credential) HasToolset(t capability.ToolsetID) bool {
 	for _, x := range c.Toolsets {
@@ -281,6 +285,14 @@ func Gate2(d capability.Descriptor, c Credential) (bool, refusal.Token) {
 	if !c.HasToolset(d.Toolset) {
 		return false, refusal.UnauthorizedToolset
 	}
+	// A tool whose answer spans every source cannot honour a source allow-list
+	// (a synthesised digest and stored counters are not filterable after the
+	// fact), so a source-restricted credential is not offered it. Same token and
+	// same Case A as a missing toolset grant: no new outcome, no new gate
+	// (design.md section 11.2, F-109-AUD-03).
+	if d.DerivedAcrossSources && c.SourceRestricted() {
+		return false, refusal.UnauthorizedToolset
+	}
 	for _, need := range d.RequiredData {
 		if !c.HasData(need) {
 			// A corpus denial is client-indistinguishable from a missing
@@ -326,6 +338,9 @@ func operatorReason(d capability.Descriptor, c Credential, tok refusal.Token) st
 	if !c.HasToolset(d.Toolset) {
 		return "toolset " + string(d.Toolset) + " not granted"
 	}
+	if d.DerivedAcrossSources && c.SourceRestricted() {
+		return "tool spans all sources and the client is source-restricted"
+	}
 	for _, need := range d.RequiredData {
 		if !c.HasData(need) {
 			return string(need) + " data scope not granted"
@@ -359,7 +374,7 @@ func GrantedStatuses(ctx context.Context, manifest []capability.Descriptor, c Cr
 		if !c.HasToolset(d.Toolset) {
 			continue
 		}
-		granted := true
+		granted := !(d.DerivedAcrossSources && c.SourceRestricted())
 		for _, need := range d.RequiredData {
 			if !c.HasData(need) {
 				granted = false
@@ -443,6 +458,10 @@ func Effective(manifest []capability.Descriptor, c Credential) []EffectiveTool {
 	return out
 }
 
+// EgressReference is the reference of the gate-4 envelope. The heading must
+// exist in docs/Operations.md (the transport reference test resolves it).
+const EgressReference = `docs/Operations.md — "Grant or revoke remote-inference"`
+
 // EgressEnvelope renders the §9A.2 gate-4 envelope, scope-minimized: it names
 // the one client and the one missing grant, never the catalog.
 func EgressEnvelope(clientID string, tool capability.ToolID) (string, error) {
@@ -450,7 +469,7 @@ func EgressEnvelope(clientID string, tool capability.ToolID) (string, error) {
 		Observed:    fmt.Sprintf("client %s invoked %s at egress class remote-inference", clientID, tool),
 		Required:    fmt.Sprintf("an operator grant of remote-inference for client %s", clientID),
 		Remediation: fmt.Sprintf("grant remote-inference to %s, or point the client at a local model", clientID),
-		Reference:   `docs/Operations.md — "Grant or revoke remote-inference"`,
+		Reference:   EgressReference,
 	}.Render()
 }
 

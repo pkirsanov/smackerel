@@ -25,7 +25,7 @@ func (s *spyPeople) Lookup(context.Context, capability.PersonQuery) (projection.
 func personHarness(t *testing.T, sp *spyPeople) *harness {
 	t.Helper()
 	return newHarness(t, func(*harness) []capability.Descriptor {
-		ds, err := capability.PersonManifest(capability.PersonDeps{People: sp, ToolTimeout: time.Second})
+		ds, err := capability.PersonManifest(capability.PersonDeps{People: sp, CandidateLimit: 5, ToolTimeout: time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}

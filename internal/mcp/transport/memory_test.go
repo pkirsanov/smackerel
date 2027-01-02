@@ -35,7 +35,7 @@ func (s *spyMemory) GetArtifact(context.Context, string, routing.SourceFilter) (
 func memHarness(t *testing.T, sm *spyMemory) *harness {
 	t.Helper()
 	return newHarness(t, func(*harness) []capability.Descriptor {
-		ds, err := capability.MemoryManifest(capability.MemoryDeps{Memory: sm, RecallLimit: 5, ToolTimeout: time.Second})
+		ds, err := capability.MemoryManifest(capability.MemoryDeps{Memory: sm, RecallLimit: 5, QueryMaxChars: 64, ToolTimeout: time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}

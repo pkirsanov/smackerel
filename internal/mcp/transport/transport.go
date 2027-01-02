@@ -15,6 +15,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"sync"
+	"time"
 
 	"github.com/smackerel/smackerel/internal/agent"
 	"github.com/smackerel/smackerel/internal/mcp/audit"
@@ -52,11 +55,64 @@ type Config struct {
 	ServerName      string
 	ServerVersion   string
 	MaxRequestBytes int64
+	// RateLimitPerClientPerMinute is the most requests one registered client may
+	// make in any one-minute window (mcp.rate_limit_per_client_per_minute, design
+	// section 11.3). Required, no default.
+	RateLimitPerClientPerMinute int
+	// AllowedOrigins is the browser-origin allow-list (mcp.allowed_origins,
+	// design section 11.4). An empty list allows no Origin at all; a request that
+	// carries no Origin header is never affected. Required to be supplied by the
+	// caller from the SST; nil and empty mean the same thing, "none".
+	AllowedOrigins []string
+	// Now is the clock of the rate limiter. Nil means time.Now; only tests set
+	// it. It is not configuration.
+	Now func() time.Time
 }
 
 // Server is the /mcp http.Handler.
 type Server struct {
-	cfg Config
+	cfg     Config
+	limiter *rateLimiter
+	origins map[string]struct{}
+}
+
+// rateLimiter is a per-client sliding-window limiter: a client may make at most
+// limit requests in any window. It is in-process, so the bound is per core
+// instance (design section 11.3 residual risk). Memory is bounded by the number
+// of registered clients times limit: only a request that passed gate 1 is ever
+// counted, so an unauthenticated sender cannot grow it.
+type rateLimiter struct {
+	mu     sync.Mutex
+	limit  int
+	window time.Duration
+	now    func() time.Time
+	hits   map[string][]time.Time
+}
+
+func newRateLimiter(limit int, now func() time.Time) *rateLimiter {
+	return &rateLimiter{limit: limit, window: time.Minute, now: now, hits: map[string][]time.Time{}}
+}
+
+// allow records one request for the client and reports whether it is within the
+// budget. When it is not, retryAfter is the time until the oldest counted
+// request leaves the window.
+func (l *rateLimiter) allow(clientID string) (ok bool, retryAfter time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	cutoff := now.Add(-l.window)
+	live := l.hits[clientID][:0]
+	for _, t := range l.hits[clientID] {
+		if t.After(cutoff) {
+			live = append(live, t)
+		}
+	}
+	if len(live) >= l.limit {
+		l.hits[clientID] = live
+		return false, live[0].Add(l.window).Sub(now)
+	}
+	l.hits[clientID] = append(live, now)
+	return true, 0
 }
 
 // New validates the configuration; a missing collaborator is a startup error.
@@ -72,8 +128,21 @@ func New(cfg Config) (*Server, error) {
 		return nil, errors.New("mcp transport: ServerName and ServerVersion are required")
 	case cfg.MaxRequestBytes <= 0:
 		return nil, errors.New("mcp transport: MaxRequestBytes must be > 0 (mcp.max_request_bytes)")
+	case cfg.RateLimitPerClientPerMinute <= 0:
+		return nil, errors.New("mcp transport: RateLimitPerClientPerMinute must be > 0 (mcp.rate_limit_per_client_per_minute)")
 	}
-	return &Server{cfg: cfg}, nil
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	origins := make(map[string]struct{}, len(cfg.AllowedOrigins))
+	for _, o := range cfg.AllowedOrigins {
+		if o == "" {
+			return nil, errors.New("mcp transport: AllowedOrigins contains an empty origin (mcp.allowed_origins)")
+		}
+		origins[o] = struct{}{}
+	}
+	return &Server{cfg: cfg, limiter: newRateLimiter(cfg.RateLimitPerClientPerMinute, now), origins: origins}, nil
 }
 
 type rpcRequest struct {
@@ -111,8 +180,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Origin (design section 11.4, F-109-AUD-15): a browser-originated request
+	// always carries Origin, and DNS rebinding needs a browser, so an Origin that
+	// is not on the SST allow-list is refused BEFORE any credential work. The
+	// response carries no detail. A request with no Origin (every local agent
+	// client) is unaffected.
+	if origin := r.Header.Get("Origin"); origin != "" {
+		if _, ok := s.origins[origin]; !ok {
+			metrics.MCPGate1Denied.WithLabelValues(reasonOrigin).Inc()
+			slog.Warn("mcp request refused", "reason", reasonOrigin)
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+	}
+
 	cred, err := s.cfg.Verifier.Verify(r)
 	if err != nil {
+		metrics.MCPGate1Denied.WithLabelValues(gate1Reason(err)).Inc()
 		if errors.Is(err, authz.ErrRegistryUnavailable) {
 			// Gate 1b could not read the registry. Fail closed: no tool executes,
 			// no stale grant is served from any cache, and no challenge is sent
@@ -125,6 +209,26 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("mcp credential rejected", "reason", gate1Reason(err))
 		w.Header().Set("WWW-Authenticate", authz.Challenge(err))
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	// Per-client request budget (design section 11.3, F-109-AUD-07). It runs
+	// after gate 1 (the client is known, so the bucket is keyed by a registered
+	// client id, never by attacker-chosen text) and before the body is read or
+	// anything is dispatched. A refusal writes NO ledger row: an unbounded
+	// refusal stream must not become an unbounded append-only write.
+	if ok, retry := s.limiter.allow(cred.ClientID); !ok {
+		secs := int(retry / time.Second)
+		if retry%time.Second != 0 {
+			secs++
+		}
+		if secs < 1 {
+			secs = 1
+		}
+		metrics.MCPRateLimited.Inc()
+		slog.Warn("mcp request rate limited", "client_id", cred.ClientID, "retry_after_seconds", secs)
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
 
@@ -161,6 +265,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeRPC(w, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{codeMethodNotFound, "Method not found"}})
 	}
 }
+
+// reasonOrigin is the gate-1 denial reason for a refused Origin. It is not a
+// credential failure, so gate1Reason never returns it.
+const reasonOrigin = "origin"
 
 func gate1Reason(err error) string {
 	switch {
@@ -357,13 +465,13 @@ func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcReques
 		if errors.Is(hctx.Err(), context.DeadlineExceeded) {
 			herr = context.DeadlineExceeded
 		}
-		s.failedCall(w, ctx, req, cred, d, herr)
+		s.failedCall(w, ctx, req, cred, d, res.TraceToken, herr)
 		return
 	}
 
 	structured, merr := marshalContent(res.Content)
 	if merr != nil {
-		s.failedCall(w, ctx, req, cred, d, &capability.OutcomeError{Outcome: agent.OutcomeToolReturnInvalid})
+		s.failedCall(w, ctx, req, cred, d, res.TraceToken, &capability.OutcomeError{Outcome: agent.OutcomeToolReturnInvalid, Cause: merr})
 		return
 	}
 	outcome := refusal.Authorized
@@ -385,10 +493,19 @@ func (s *Server) toolsCall(w http.ResponseWriter, r *http.Request, req rpcReques
 	})
 }
 
+// Wire references. Each names a heading that MUST exist in the named document;
+// TestEmittedReferencesResolveToRealHeadings resolves every one against the
+// document text (F-109-AUD-05).
+const (
+	// ExecutionFailureReference is the reference of the execution-failure
+	// envelope.
+	ExecutionFailureReference = `docs/Operations.md — "Reading the audit ledger (OF-4)"`
+)
+
 // failedCall renders a failed domain call per §12: a tool result with isError
 // true carrying the §9A.2 envelope — never a success-shaped body — except
 // OutcomeInputSchemaViolation, which is a JSON-RPC invalid-params error.
-func (s *Server) failedCall(w http.ResponseWriter, ctx context.Context, req rpcRequest, cred authz.Credential, d capability.Descriptor, herr error) {
+func (s *Server) failedCall(w http.ResponseWriter, ctx context.Context, req rpcRequest, cred authz.Credential, d capability.Descriptor, traceToken string, herr error) {
 	outcome := agent.OutcomeToolError
 	var oe *capability.OutcomeError
 	switch {
@@ -398,6 +515,16 @@ func (s *Server) failedCall(w http.ResponseWriter, ctx context.Context, req rpcR
 		outcome = agent.OutcomeTimeout
 	}
 	r := refusal.MapOutcome(outcome)
+	// The cause of a failed call is the operator's only diagnostic (the ledger
+	// row carries the closed outcome, the client envelope a closed cause), so it
+	// is logged here, server-side, with the client id, tool and trace token, and
+	// is never written to the response or the ledger (F-109-AUD-04).
+	cause := herr
+	if oe != nil && oe.Cause != nil {
+		cause = oe.Cause
+	}
+	slog.Error("mcp tool call failed", "client_id", cred.ClientID, "toolset", string(d.Toolset), "tool", string(d.ID),
+		"outcome", string(outcome), "trace_token", traceToken, "request_id", string(idOrNull(req.ID)), "cause", cause)
 	if !s.record(ctx, w, req, audit.Entry{ClientID: cred.ClientID, Toolset: string(d.Toolset), Tool: string(d.ID),
 		Outcome: refusal.ExecutionFailed, EgressClass: cred.Locality}) {
 		return
@@ -411,7 +538,7 @@ func (s *Server) failedCall(w http.ResponseWriter, ctx context.Context, req rpcR
 		Observed:    "tool " + string(d.ID) + " ended with cause " + r.Cause,
 		Required:    "a domain call that returns a normal result",
 		Remediation: "retry the call, then read the MCP audit ledger for this client",
-		Reference:   `docs/Operations.md — "Read the MCP audit ledger"`,
+		Reference:   ExecutionFailureReference,
 	}.Render()
 	if err != nil {
 		s.internalError(w, req, err)

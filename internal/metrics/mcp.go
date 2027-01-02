@@ -59,8 +59,40 @@ var MCPProjectionRawContentBlocked = prometheus.NewCounter(
 	},
 )
 
+// MCPGate1Denied counts requests refused before any tool ran, by closed
+// reason: the five credential failures gate1Reason yields plus "origin". The
+// ledger deliberately records none of them (its client_id is NOT NULL and an
+// unverified subject must not be written; an unauthenticated flood must not be
+// able to append rows), so this counter and the server log are the durable
+// record of a refused client (design section 11.4, F-109-AUD-11).
+var MCPGate1Denied = prometheus.NewCounterVec(
+	prometheus.CounterOpts{
+		Name: "smackerel_mcp_gate1_denied_total",
+		Help: "MCP requests refused at gate 1 (or by the Origin check) before any tool ran, by closed reason",
+	},
+	[]string{"reason"},
+)
+
+// MCPGate1DeniedReasons is the closed reason set of MCPGate1Denied.
+var MCPGate1DeniedReasons = []string{"missing", "wrong-audience", "client-not-active", "invalid", "registry-unavailable", "origin"}
+
+// MCPRateLimited counts requests refused with HTTP 429 by the per-client
+// request budget. There is no per-client label: client ids are bounded, but the
+// counter is an alarm, not an attribution channel (the log line carries the id).
+var MCPRateLimited = prometheus.NewCounter(
+	prometheus.CounterOpts{
+		Name: "smackerel_mcp_rate_limited_total",
+		Help: "MCP requests refused with HTTP 429 by the per-client rate limit",
+	},
+)
+
 func init() {
+	for _, r := range MCPGate1DeniedReasons {
+		MCPGate1Denied.WithLabelValues(r)
+	}
 	prometheus.MustRegister(
+		MCPGate1Denied,
+		MCPRateLimited,
 		MCPToolInvocations,
 		MCPToolDenied,
 		MCPRemoteEgress,

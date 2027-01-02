@@ -20,7 +20,7 @@ func personAndContextManifest(t *testing.T) []capability.Descriptor {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pm, err := capability.PersonManifest(capability.PersonDeps{People: nopPeople{}, ToolTimeout: time.Second})
+	pm, err := capability.PersonManifest(capability.PersonDeps{People: nopPeople{}, CandidateLimit: 5, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

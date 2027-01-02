@@ -24,11 +24,11 @@ func fourToolsetManifest(t *testing.T, graphReady bool) []capability.Descriptor 
 	if err != nil {
 		t.Fatal(err)
 	}
-	mm, err := capability.MemoryManifest(capability.MemoryDeps{Memory: nopMemory{}, RecallLimit: 3, ToolTimeout: time.Second})
+	mm, err := capability.MemoryManifest(capability.MemoryDeps{Memory: nopMemory{}, RecallLimit: 3, QueryMaxChars: 64, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pm, err := capability.PersonManifest(capability.PersonDeps{People: nopPeople{}, ToolTimeout: time.Second})
+	pm, err := capability.PersonManifest(capability.PersonDeps{People: nopPeople{}, CandidateLimit: 5, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

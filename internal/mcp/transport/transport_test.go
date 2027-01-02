@@ -63,6 +63,13 @@ func (h *harness) mint(t *testing.T, label string, spec mcptest.ClientSpec) stri
 
 func newHarness(t *testing.T, manifest func(*harness) []capability.Descriptor) *harness {
 	t.Helper()
+	return newHarnessCfg(t, manifest, nil)
+}
+
+// newHarnessCfg is newHarness with a hook that may adjust the transport Config
+// (rate limit, origins, clock) before the server is built.
+func newHarnessCfg(t *testing.T, manifest func(*harness) []capability.Descriptor, mod func(*Config)) *harness {
+	t.Helper()
 	h := &harness{fx: mcptest.NewFixture(t, aud), reg: memreg.New(), audit: &fakeAudit{}, calls: map[string]int{}}
 	v, err := authz.NewVerifier(h.fx.VerifyOptions(), aud, h.reg)
 	if err != nil {
@@ -72,8 +79,13 @@ func newHarness(t *testing.T, manifest func(*harness) []capability.Descriptor) *
 	if err := capability.Validate(ms); err != nil {
 		t.Fatalf("test manifest invalid: %v", err)
 	}
-	srv, err := New(Config{Verifier: v, Manifest: func() []capability.Descriptor { return ms },
-		Audit: h.audit, ServerName: "smackerel", ServerVersion: "test", MaxRequestBytes: 1 << 16})
+	cfg := Config{Verifier: v, Manifest: func() []capability.Descriptor { return ms },
+		Audit: h.audit, ServerName: "smackerel", ServerVersion: "test", MaxRequestBytes: 1 << 16,
+		RateLimitPerClientPerMinute: 1000}
+	if mod != nil {
+		mod(&cfg)
+	}
+	srv, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
