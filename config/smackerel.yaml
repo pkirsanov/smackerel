@@ -1193,11 +1193,29 @@ mcp:
   graph_limit: 25
   # Spec 109 SCOPE-08 (design.md section 10.3). Lifetime, in hours, of an MCP
   # client credential minted by `./smackerel.sh mcp client issue`. Required, no
-  # code default. 8760 (one year) is the design's PROPOSED initial value, not an
-  # owner-confirmed policy: revocation is instantaneous (registry, per request),
-  # so a long lifetime is safe, and an expired credential requires a NEW client.
-  # The owner may tighten it.
+  # code default. 8760 (one year) was owner-approved on 2027-01-02: revocation
+  # is instantaneous (registry, per request), so a long lifetime is safe, and an
+  # expired credential requires a NEW client.
   credential_ttl_hours: 8760
+  # Spec 109 audit round (design.md section 11.3, F-109-AUD-07). Maximum length,
+  # in characters (runes, after trimming), of the smackerel_recall `query`.
+  # Required, no code default; owner-approved 256 on 2027-01-02. The recall
+  # input schema's maxLength is generated from this key, and a longer query is
+  # refused before any SQL runs.
+  recall_query_max_chars: 256
+  # Spec 109 audit round (design.md section 11.3, F-109-AUD-07). Per-client
+  # request budget: the most /mcp requests one registered client may make in a
+  # minute. Required, no code default; owner-approved 30 on 2027-01-02. The
+  # (limit+1)th request in the window gets HTTP 429 with Retry-After and writes
+  # no ledger row. In-process bucket: the bound is per core instance.
+  rate_limit_per_client_per_minute: 30
+  # Spec 109 audit round (design.md section 11.4, F-109-AUD-15). Browser origins
+  # permitted to call /mcp. A request that carries an Origin header is refused
+  # with HTTP 403 (DNS-rebinding defence) unless the value is listed here. An
+  # explicit empty list means no browser origin is allowed; every local agent
+  # client is non-browser and sends no Origin. Required, no code default;
+  # owner-approved [] on 2027-01-02.
+  allowed_origins: []
 
 # Spec 061 SCOPE-06c (Round 71d) — Hardware-tier × model-role matrix.
 # Switch key: SMACKEREL_HARDWARE_TIER={cpu,accel}. REQUIRED at

@@ -1,12 +1,14 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -47,6 +49,12 @@ const (
 	mcpGraphLimitEnvVar        = "SMACKEREL_MCP_GRAPH_LIMIT"
 	// Spec 109 SCOPE-08: lifetime of an operator-issued MCP client credential.
 	mcpCredentialTTLEnvVar = "SMACKEREL_MCP_CREDENTIAL_TTL_HOURS"
+	// Spec 109 audit round (design.md section 11): the recall query length
+	// bound, the per-client request budget and the browser-origin allow-list.
+	// None has a code default; absent or malformed is a boot refusal.
+	mcpRecallQueryMaxCharsEnvVar = "SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS"
+	mcpRateLimitPerClientEnvVar  = "SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE"
+	mcpAllowedOriginsJSONEnvVar  = "SMACKEREL_MCP_ALLOWED_ORIGINS_JSON"
 
 	// mcpMountPath is the /mcp mount on the EXISTING smackerel-core listener:
 	// no new port, no new service, no new container.
@@ -70,13 +78,22 @@ type mcpSettings struct {
 	// CredentialTTL is the lifetime of a credential minted by `mcp client issue`
 	// (mcp.credential_ttl_hours). No code default.
 	CredentialTTL time.Duration
+	// RecallQueryMaxChars bounds the smackerel_recall query in characters
+	// (mcp.recall_query_max_chars). No code default.
+	RecallQueryMaxChars int
+	// RateLimitPerClientPerMinute is the per-client /mcp request budget
+	// (mcp.rate_limit_per_client_per_minute). No code default.
+	RateLimitPerClientPerMinute int
+	// AllowedOrigins is the browser-origin allow-list (mcp.allowed_origins). An
+	// explicit empty list allows none. No code default.
+	AllowedOrigins []string
 }
 
 // mcpEnv snapshots the three keys with os.LookupEnv (not os.Getenv) so an
 // absent key stays distinguishable from an empty one.
 func mcpEnv() map[string]string {
 	env := map[string]string{}
-	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar, mcpGraphLimitEnvVar, mcpCredentialTTLEnvVar} {
+	for _, k := range []string{mcpKnowledgeServerEnvVar, mcpAudienceEnvVar, mcpMaxRequestBytesEnvVar, mcpToolTimeoutEnvVar, mcpActiveTopicsLimitEnvVar, mcpRecallLimitEnvVar, mcpGraphLimitEnvVar, mcpCredentialTTLEnvVar, mcpRecallQueryMaxCharsEnvVar, mcpRateLimitPerClientEnvVar, mcpAllowedOriginsJSONEnvVar} {
 		if v, present := os.LookupEnv(k); present {
 			env[k] = v
 		}
@@ -150,7 +167,47 @@ func resolveMCPSettings(env map[string]string) (mcpSettings, error) {
 		return s, err
 	}
 	s.CredentialTTL = time.Duration(ttl) * time.Hour
+
+	qc, err := requiredPositiveInt(env, mcpRecallQueryMaxCharsEnvVar, "mcp.recall_query_max_chars", "the recall query length bound has no default")
+	if err != nil {
+		return s, err
+	}
+	s.RecallQueryMaxChars = int(qc)
+
+	rpm, err := requiredPositiveInt(env, mcpRateLimitPerClientEnvVar, "mcp.rate_limit_per_client_per_minute", "the per-client rate limit has no default")
+	if err != nil {
+		return s, err
+	}
+	s.RateLimitPerClientPerMinute = int(rpm)
+
+	origins, err := requiredStringList(env, mcpAllowedOriginsJSONEnvVar, "mcp.allowed_origins", "the browser-origin allow-list has no default; an explicit empty list is required to allow none")
+	if err != nil {
+		return s, err
+	}
+	s.AllowedOrigins = origins
 	return s, nil
+}
+
+// requiredStringList reads one MCP JSON string-array key with no fallback:
+// absent, empty, not a JSON array of non-empty strings, or a JSON null is a
+// refusal naming the key. "[]" is a valid, explicit "none".
+func requiredStringList(env map[string]string, envVar, yamlKey, why string) ([]string, error) {
+	raw, present := env[envVar]
+	if !present || strings.TrimSpace(raw) == "" {
+		return nil, fmt.Errorf("%s is absent or empty — refusing to start (spec 109: %s). Set %s in config/smackerel.yaml and run ./smackerel.sh config generate", envVar, why, yamlKey)
+	}
+	var list []string
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&list); err != nil || dec.More() || list == nil {
+		return nil, fmt.Errorf("%s has value %q, which is not a JSON array of strings — refusing to start", envVar, raw)
+	}
+	for _, o := range list {
+		if strings.TrimSpace(o) == "" {
+			return nil, fmt.Errorf("%s contains an empty origin — refusing to start", envVar)
+		}
+	}
+	return list, nil
 }
 
 // requiredPositiveInt reads one MCP integer key with no fallback: absent,
@@ -208,13 +265,13 @@ func buildMCPManifest(settings mcpSettings, ctxSources mcpContextSources, server
 		return nil, fmt.Errorf("mcp: export manifest is invalid: %w", err)
 	}
 	memManifest, err := capability.MemoryManifest(capability.MemoryDeps{
-		Memory: ctxSources.Memory, RecallLimit: settings.RecallLimit, ToolTimeout: settings.ToolTimeout,
+		Memory: ctxSources.Memory, RecallLimit: settings.RecallLimit, QueryMaxChars: settings.RecallQueryMaxChars, ToolTimeout: settings.ToolTimeout,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("mcp: memory-read manifest is invalid: %w", err)
 	}
 	personManifest, err := capability.PersonManifest(capability.PersonDeps{
-		People: ctxSources.People, ToolTimeout: settings.ToolTimeout,
+		People: ctxSources.People, CandidateLimit: settings.GraphLimit, ToolTimeout: settings.ToolTimeout,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("mcp: person-context manifest is invalid: %w", err)
@@ -285,6 +342,10 @@ func mountMCP(router http.Handler, settings mcpSettings, cfg *config.Config, db 
 		ServerName:      serverName,
 		ServerVersion:   serverVersion,
 		MaxRequestBytes: settings.MaxRequestBytes,
+		// Audit-round bounds (design.md section 11): both come from the SST and
+		// have no code default.
+		RateLimitPerClientPerMinute: settings.RateLimitPerClientPerMinute,
+		AllowedOrigins:              append([]string(nil), settings.AllowedOrigins...),
 	})
 	if err != nil {
 		return err

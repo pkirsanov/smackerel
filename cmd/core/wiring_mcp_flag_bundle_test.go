@@ -52,6 +52,10 @@ func TestMCPFlagBundles_GateTheMountPerTrain_TP_07_05(t *testing.T) {
 			mcpRecallLimitEnvVar:       "5",
 			mcpGraphLimitEnvVar:        "5",
 			mcpCredentialTTLEnvVar:     "5",
+
+			mcpRecallQueryMaxCharsEnvVar: "100",
+			mcpRateLimitPerClientEnvVar:  "30",
+			mcpAllowedOriginsJSONEnvVar:  "[]",
 		})
 		if err != nil {
 			t.Fatalf("train %s: %v", train, err)

@@ -19,6 +19,7 @@ func mcpOperatorEnvMap(ttl string) map[string]string {
 	env := map[string]string{
 		mcpKnowledgeServerEnvVar: "true", mcpAudienceEnvVar: "smackerel-mcp-cmd-test", mcpMaxRequestBytesEnvVar: "1048576",
 		mcpToolTimeoutEnvVar: "7", mcpActiveTopicsLimitEnvVar: "13", mcpRecallLimitEnvVar: "9", mcpGraphLimitEnvVar: "11",
+		mcpRecallQueryMaxCharsEnvVar: "100", mcpRateLimitPerClientEnvVar: "30", mcpAllowedOriginsJSONEnvVar: "[]",
 	}
 	if ttl != "" {
 		env[mcpCredentialTTLEnvVar] = ttl

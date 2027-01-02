@@ -45,6 +45,9 @@ var mcpSSTKeys = []mcpSSTKey{
 	{"mcp.recall_limit", "SMACKEREL_MCP_RECALL_LIMIT", "required_value mcp.recall_limit", "!!int"},
 	{"mcp.graph_limit", "SMACKEREL_MCP_GRAPH_LIMIT", "required_value mcp.graph_limit", "!!int"},
 	{"mcp.credential_ttl_hours", "SMACKEREL_MCP_CREDENTIAL_TTL_HOURS", "required_value mcp.credential_ttl_hours", "!!int"},
+	{"mcp.recall_query_max_chars", "SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS", "required_value mcp.recall_query_max_chars", "!!int"},
+	{"mcp.rate_limit_per_client_per_minute", "SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE", "required_value mcp.rate_limit_per_client_per_minute", "!!int"},
+	{"mcp.allowed_origins", "SMACKEREL_MCP_ALLOWED_ORIGINS_JSON", "required_json_value mcp.allowed_origins", "!!seq"},
 }
 
 type mcpSSTDoc struct {
@@ -57,6 +60,9 @@ type mcpSSTDoc struct {
 		RecallLimit     yaml.Node `yaml:"recall_limit"`
 		GraphLimit      yaml.Node `yaml:"graph_limit"`
 		CredentialTTL   yaml.Node `yaml:"credential_ttl_hours"`
+		RecallQueryMax  yaml.Node `yaml:"recall_query_max_chars"`
+		RateLimit       yaml.Node `yaml:"rate_limit_per_client_per_minute"`
+		AllowedOrigins  yaml.Node `yaml:"allowed_origins"`
 	} `yaml:"mcp"`
 }
 
@@ -74,6 +80,10 @@ func assertMCPSSTHasNoDefault(sstYAML, resolution string) error {
 		"mcp.recall_limit":         doc.MCP.RecallLimit,
 		"mcp.graph_limit":          doc.MCP.GraphLimit,
 		"mcp.credential_ttl_hours": doc.MCP.CredentialTTL,
+
+		"mcp.recall_query_max_chars":           doc.MCP.RecallQueryMax,
+		"mcp.rate_limit_per_client_per_minute": doc.MCP.RateLimit,
+		"mcp.allowed_origins":                  doc.MCP.AllowedOrigins,
 	}
 	for _, k := range mcpSSTKeys {
 		n := nodes[k.yamlPath]
@@ -116,6 +126,9 @@ const mcpSSTBaselineYAML = `mcp:
   recall_limit: 10
   graph_limit: 25
   credential_ttl_hours: 8760
+  recall_query_max_chars: 256
+  rate_limit_per_client_per_minute: 30
+  allowed_origins: []
 `
 
 const mcpSSTBaselineResolution = `SMACKEREL_MCP_KNOWLEDGE_SERVER="$(env_override_value mcp_knowledge_server mcp.knowledge_server)"
@@ -126,6 +139,9 @@ SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT="$(required_value mcp.active_topics_limit)"
 SMACKEREL_MCP_RECALL_LIMIT="$(required_value mcp.recall_limit)"
 SMACKEREL_MCP_GRAPH_LIMIT="$(required_value mcp.graph_limit)"
 SMACKEREL_MCP_CREDENTIAL_TTL_HOURS="$(required_value mcp.credential_ttl_hours)"
+SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS="$(required_value mcp.recall_query_max_chars)"
+SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE="$(required_value mcp.rate_limit_per_client_per_minute)"
+SMACKEREL_MCP_ALLOWED_ORIGINS_JSON="$(required_json_value mcp.allowed_origins)"
 SMACKEREL_MCP_KNOWLEDGE_SERVER=${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}
 SMACKEREL_MCP_AUDIENCE=${SMACKEREL_MCP_AUDIENCE:?resolved empty}
 SMACKEREL_MCP_MAX_REQUEST_BYTES=${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}
@@ -134,6 +150,9 @@ SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=${SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT:?resolved 
 SMACKEREL_MCP_RECALL_LIMIT=${SMACKEREL_MCP_RECALL_LIMIT:?resolved empty}
 SMACKEREL_MCP_GRAPH_LIMIT=${SMACKEREL_MCP_GRAPH_LIMIT:?resolved empty}
 SMACKEREL_MCP_CREDENTIAL_TTL_HOURS=${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?resolved empty}
+SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS=${SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS:?resolved empty}
+SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE=${SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE:?resolved empty}
+SMACKEREL_MCP_ALLOWED_ORIGINS_JSON=${SMACKEREL_MCP_ALLOWED_ORIGINS_JSON:?resolved empty}
 `
 
 func TestMCPSST_LiveFiles(t *testing.T) {
@@ -156,19 +175,29 @@ func TestMCPSST_BaselineConformsAndAdversarialMutationsAreRefused(t *testing.T) 
 		return strings.Replace(src, old, repl, 1)
 	}
 	for name, c := range map[string]struct{ yaml, res string }{
-		"colon-dash default on flag": {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}", "${SMACKEREL_MCP_KNOWLEDGE_SERVER:-false}")},
-		"colon-dash default on aud":  {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_AUDIENCE:?resolved empty}", "${SMACKEREL_MCP_AUDIENCE:-smackerel-mcp}")},
-		"bare emission":              {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}", "$SMACKEREL_MCP_MAX_REQUEST_BYTES")},
-		"|| fallback read":           {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_value mcp.audience)"`, `"$(yaml_get mcp.audience)" || X=""`)},
-		"getenv with default":        {mcpSSTBaselineYAML, mcpSSTBaselineResolution + `a := os.Getenv("SMACKEREL_MCP_AUDIENCE", "smackerel-mcp")` + "\n"},
-		"key removed from yaml":      {mut(mcpSSTBaselineYAML, "  audience: \"smackerel-mcp\"\n", ""), mcpSSTBaselineResolution},
-		"null flag":                  {mut(mcpSSTBaselineYAML, "knowledge_server: false", "knowledge_server:"), mcpSSTBaselineResolution},
-		"empty audience":             {mut(mcpSSTBaselineYAML, `audience: "smackerel-mcp"`, `audience: ""`), mcpSSTBaselineResolution},
-		"string bound":               {mut(mcpSSTBaselineYAML, "max_request_bytes: 1048576", `max_request_bytes: "big"`), mcpSSTBaselineResolution},
-		"ttl colon-dash default":     {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?resolved empty}", "${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:-8760}")},
-		"ttl key removed from yaml":  {mut(mcpSSTBaselineYAML, "  credential_ttl_hours: 8760\n", ""), mcpSSTBaselineResolution},
-		"ttl string value":           {mut(mcpSSTBaselineYAML, "credential_ttl_hours: 8760", `credential_ttl_hours: "a year"`), mcpSSTBaselineResolution},
-		"ttl || fallback read":       {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_value mcp.credential_ttl_hours)"`, `"$(yaml_get mcp.credential_ttl_hours)" || X=8760`)},
+		"colon-dash default on flag":    {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_KNOWLEDGE_SERVER:?resolved empty}", "${SMACKEREL_MCP_KNOWLEDGE_SERVER:-false}")},
+		"colon-dash default on aud":     {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_AUDIENCE:?resolved empty}", "${SMACKEREL_MCP_AUDIENCE:-smackerel-mcp}")},
+		"bare emission":                 {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_MAX_REQUEST_BYTES:?resolved empty}", "$SMACKEREL_MCP_MAX_REQUEST_BYTES")},
+		"|| fallback read":              {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_value mcp.audience)"`, `"$(yaml_get mcp.audience)" || X=""`)},
+		"getenv with default":           {mcpSSTBaselineYAML, mcpSSTBaselineResolution + `a := os.Getenv("SMACKEREL_MCP_AUDIENCE", "smackerel-mcp")` + "\n"},
+		"key removed from yaml":         {mut(mcpSSTBaselineYAML, "  audience: \"smackerel-mcp\"\n", ""), mcpSSTBaselineResolution},
+		"null flag":                     {mut(mcpSSTBaselineYAML, "knowledge_server: false", "knowledge_server:"), mcpSSTBaselineResolution},
+		"empty audience":                {mut(mcpSSTBaselineYAML, `audience: "smackerel-mcp"`, `audience: ""`), mcpSSTBaselineResolution},
+		"string bound":                  {mut(mcpSSTBaselineYAML, "max_request_bytes: 1048576", `max_request_bytes: "big"`), mcpSSTBaselineResolution},
+		"ttl colon-dash default":        {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?resolved empty}", "${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:-8760}")},
+		"ttl key removed from yaml":     {mut(mcpSSTBaselineYAML, "  credential_ttl_hours: 8760\n", ""), mcpSSTBaselineResolution},
+		"ttl string value":              {mut(mcpSSTBaselineYAML, "credential_ttl_hours: 8760", `credential_ttl_hours: "a year"`), mcpSSTBaselineResolution},
+		"query max colon-dash default":  {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS:?resolved empty}", "${SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS:-256}")},
+		"query max key removed":         {mut(mcpSSTBaselineYAML, "  recall_query_max_chars: 256\n", ""), mcpSSTBaselineResolution},
+		"rate limit colon-dash default": {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE:?resolved empty}", "${SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE:-30}")},
+		"rate limit key removed":        {mut(mcpSSTBaselineYAML, "  rate_limit_per_client_per_minute: 30\n", ""), mcpSSTBaselineResolution},
+		"rate limit string value":       {mut(mcpSSTBaselineYAML, "rate_limit_per_client_per_minute: 30", `rate_limit_per_client_per_minute: "thirty"`), mcpSSTBaselineResolution},
+		"origins key removed":           {mut(mcpSSTBaselineYAML, "  allowed_origins: []\n", ""), mcpSSTBaselineResolution},
+		"origins null":                  {mut(mcpSSTBaselineYAML, "allowed_origins: []", "allowed_origins:"), mcpSSTBaselineResolution},
+		"origins scalar":                {mut(mcpSSTBaselineYAML, "allowed_origins: []", `allowed_origins: "*"`), mcpSSTBaselineResolution},
+		"origins || [] fallback read":   {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_json_value mcp.allowed_origins)"`, `"$(yaml_get_json mcp.allowed_origins)" || X="[]"`)},
+		"origins colon-dash default":    {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, "${SMACKEREL_MCP_ALLOWED_ORIGINS_JSON:?resolved empty}", "${SMACKEREL_MCP_ALLOWED_ORIGINS_JSON:-[]}")},
+		"ttl || fallback read":          {mcpSSTBaselineYAML, mut(mcpSSTBaselineResolution, `"$(required_value mcp.credential_ttl_hours)"`, `"$(yaml_get mcp.credential_ttl_hours)" || X=8760`)},
 	} {
 		if err := assertMCPSSTHasNoDefault(c.yaml, c.res); err == nil {
 			t.Errorf("%s: contract accepted a defaulted/degraded shape", name)

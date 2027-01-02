@@ -1981,6 +1981,9 @@ SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT="$(required_value mcp.active_topics_limit)"
 SMACKEREL_MCP_RECALL_LIMIT="$(required_value mcp.recall_limit)"
 SMACKEREL_MCP_GRAPH_LIMIT="$(required_value mcp.graph_limit)"
 SMACKEREL_MCP_CREDENTIAL_TTL_HOURS="$(required_value mcp.credential_ttl_hours)"
+SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS="$(required_value mcp.recall_query_max_chars)"
+SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE="$(required_value mcp.rate_limit_per_client_per_minute)"
+SMACKEREL_MCP_ALLOWED_ORIGINS_JSON="$(required_json_value mcp.allowed_origins)"
 
 # Agent (spec 037 — LLM Scenario Agent & Tool Registry). SST zero-defaults:
 # every value is REQUIRED. Missing keys → config generate exits non-zero.
@@ -2929,6 +2932,9 @@ SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT=${SMACKEREL_MCP_ACTIVE_TOPICS_LIMIT:?mcp.activ
 SMACKEREL_MCP_RECALL_LIMIT=${SMACKEREL_MCP_RECALL_LIMIT:?mcp.recall_limit resolved empty — spec 109 forbids a default recall bound}
 SMACKEREL_MCP_GRAPH_LIMIT=${SMACKEREL_MCP_GRAPH_LIMIT:?mcp.graph_limit resolved empty — spec 109 forbids a default graph traversal bound}
 SMACKEREL_MCP_CREDENTIAL_TTL_HOURS=${SMACKEREL_MCP_CREDENTIAL_TTL_HOURS:?mcp.credential_ttl_hours resolved empty — spec 109 forbids a default MCP credential lifetime}
+SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS=${SMACKEREL_MCP_RECALL_QUERY_MAX_CHARS:?mcp.recall_query_max_chars resolved empty — spec 109 forbids a default recall query bound}
+SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE=${SMACKEREL_MCP_RATE_LIMIT_PER_CLIENT_PER_MINUTE:?mcp.rate_limit_per_client_per_minute resolved empty — spec 109 forbids a default per-client rate limit}
+SMACKEREL_MCP_ALLOWED_ORIGINS_JSON=${SMACKEREL_MCP_ALLOWED_ORIGINS_JSON:?mcp.allowed_origins resolved empty — spec 109 forbids a default origin list (an explicit [] is required)}
 EXPENSES_ENABLED=${EXPENSES_ENABLED}
 EXPENSES_DEFAULT_CURRENCY=${EXPENSES_DEFAULT_CURRENCY}
 EXPENSES_EXPORT_MAX_ROWS=${EXPENSES_EXPORT_MAX_ROWS}
