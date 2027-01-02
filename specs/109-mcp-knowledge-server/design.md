@@ -1024,7 +1024,9 @@ Operator decisions reuse them:
 | `denial_reason`, `trace_token` | `NULL` |
 
 `tool` is never attacker-supplied: an invocation of a name outside the D5 inventory records
-`tool = NULL` (`068` header), so no client can forge an `operator.*` row.
+`tool = NULL` (`068` header), so no client can forge an `operator.*` row. An in-inventory name
+is recorded as-is, including when the call is denied at gate 2 (for example a source-restricted
+client calling a derived tool, §11.2): the name is a manifest constant, not client text.
 
 **Counter parity (resolves a spec tension).** OF-3 step 3 requires the grant row to carry
 `egress_class=remote-inference`, while OF-4 step 3 equates `smackerel_mcp_remote_egress_total`
@@ -1301,7 +1303,7 @@ separated, because the spec ships the `context` toolset default-on with no data 
 
 | Surface | Unrestricted credential (no active source rows) | Source-restricted credential |
 |---|---|---|
-| `smackerel_daily_brief` | **Ratified**: unchanged; default-on, no data scope. The brief is the product's processed digest, not raw content; the `corpus` grant gates artifact-level retrieval, not the product's own derived summary. | **Not offered**: the descriptor is removed from the credential's effective manifest (`tools/list`) and a call is refused exactly as a name in no manifest (identical -32601 bytes, tool NULL in the ledger, no challenge). |
+| `smackerel_daily_brief` | **Ratified**: unchanged; default-on, no data scope. The brief is the product's processed digest, not raw content; the `corpus` grant gates artifact-level retrieval, not the product's own derived summary. | **Not offered**: the descriptor is removed from the credential's effective manifest (`tools/list`) and a call is refused exactly as a name in no manifest (identical -32601 bytes, no challenge). Ledger row: `tool` = the in-inventory derived-tool name, `toolset` = its toolset, `outcome=unauthorized-toolset` (see the ledger `tool` ruling below). |
 | `smackerel_active_topics` | Ratified, as above. | Not offered, same mechanism. Topic names and `capture_count_30d` are cross-source. |
 | `smackerel_person_context` `artifact_count` | Ratified (opt-in `person-context` grant is the gate; the count is the tool's purpose). | **Recomputed in SQL** over `edges` joined to `artifacts` with `source_id = ANY($allowed)`; never the unrestricted count. |
 | `person_context` `interaction_count`, `last_interaction` | Ratified. | **Withheld**: returned as JSON `null` (pointer fields in the closed projection), not `0` and not a stale value, so the client is told the server does not know (R-109-UX20). The projection gains `aggregates_withheld: true`. |
@@ -1315,6 +1317,22 @@ untouched). No new gate number is introduced; it is a predicate inside gate 2. T
 change for person/topic is the only wire-contract change and is additive (new nullable field
 semantics); `docs/API.md` must say which fields are withheld for restricted credentials.
 
+**Ruling: ledger `tool` for a restricted client calling a derived tool (closes OPD-109-LEDGER-TOOL-1).**
+The row records the in-inventory tool name (`smackerel_daily_brief` or `smackerel_active_topics`),
+its `toolset`, and `outcome=unauthorized-toolset`. The earlier text "tool NULL in the ledger" is
+withdrawn: it contradicted §10.6, where `tool = NULL` is reserved for a name **outside the D5
+inventory**, and a derived tool is inside it. The basis is what `tool = NULL` is for. NULL exists
+because an out-of-inventory name is attacker-supplied text that must never reach the column (a
+client could otherwise forge an `operator.*` value); an in-inventory name is a manifest constant
+the client cannot choose freely, so recording it carries no forgery risk. Existence non-disclosure
+(R-109-UX12) is a property of the **wire**, and the wire is unchanged: the response bytes stay
+identical to an unknown name. The ledger is append-only and operator-only, and the operator needs
+to see which tool a restricted client tried; a NULL would erase that and make the row
+indistinguishable from a typo. The transport records the descriptor's tool and toolset for every
+denial of an in-inventory name, so this is also the uniform behaviour. The counter-parity filter `tool IS NULL OR tool NOT LIKE 'operator.%'` (§10.6)
+is unaffected. No code change: the implementation (`internal/mcp/authz/authz.go`,
+`internal/mcp/transport/transport.go`) already records this. `TP-02-08` and SCN-109-031 are reworded by `bubbles.plan` to match.
+
 **Accepted residual.** For an unrestricted client, derived aggregates span all sources. An
 unrestricted credential is, by construction, authorized for the whole corpus, so no
 restriction is crossed. A client with **no `corpus` grant** still receives the brief, topics,
@@ -1326,7 +1344,7 @@ wants those tools gated on `corpus`, that is a spec change (D5 manifest) routed 
 **Proof obligations.**
 - **TP-02-08 (integration):** a credential restricted to source S (and another with the empty
   allow-list row case) sees neither brief nor topics in `tools/list`; a direct call is
-  byte-identical to a call of a nonexistent tool name; no tool name appears in the ledger row.
+  byte-identical to a call of a nonexistent tool name (modulo trace token); the ledger row records `outcome=unauthorized-toolset` with `tool` = the derived tool's in-inventory name and `toolset` populated, not NULL; the operator-side reason names the source-restriction axis.
 - **TP-04-06 / TP-05-07 (integration, live DB):** two people/topics linked to artifacts in
   sources S and T; restricted-to-S `artifact_count` equals the S-linked count, never S+T;
   `interaction_count`/`last_interaction`/`capture_count_30d` are `null` with
@@ -1344,6 +1362,24 @@ them from the SST and fail loudly when absent (no code default, no `${VAR:-x}`).
 |---|---|---|---|
 | `mcp.recall_query_max_chars` | **256** | No repo fact fixes it. Recall queries are short free text ("that pricing video"); the only comparable caps are far larger (`assistant.http.max_text_chars` 4096, `max_request_bytes` 1 MiB) and exist for different purposes. 256 is the proposal, not a fact. | Counted in runes after trimming; the recall input schema's `maxLength` is **generated from this key**, not hard-coded; the handler re-checks and refuses with the existing invalid-arguments path (schema violation; no new ledger outcome). A query over the bound never reaches SQL. |
 | `mcp.rate_limit_per_client_per_minute` | **30** | Mirrors `rate_limit.retrieval.requests_per_minute: 30`, the repo's existing figure for the same kind of read call. | Per `client_id`, counted after gate 1 (the client is known) and before body parsing and dispatch. In-process token bucket (core is one process; if it is ever scaled out, the bound becomes per-instance and this section must be revisited). Breach returns HTTP 429 with `Retry-After`, **no ledger row** (an unbounded refusal stream must not become an unbounded append-only write), a `slog.Warn` with client id, and a counter `smackerel_mcp_rate_limited_total` (no per-client label). |
+
+**Ruling: oversize request body (closes OPD-109-OVERSIZE-STATUS-1).** A body larger than
+`mcp.max_request_bytes` is answered with **HTTP 200 and JSON-RPC error `-32600` with a `null`
+id**; no handler runs and no ledger row is written. HTTP 413 is not adopted. Basis, from this
+design and the shipped code only: (1) the design's own split (§12, SCN-109-009, and the gate-4
+carriage paragraph) is that HTTP-level rejection belongs to the authentication gate (gate 1:
+401/403 with challenge); every protocol-level failure of the JSON-RPC exchange, including the
+`-32700` parse error and the `-32600` invalid request that the transport already returns for a
+malformed body, is a JSON-RPC error on HTTP 200. An oversize body is a body-level protocol
+failure detected while reading the body, after gate 1, so it takes the same carriage. (2) The
+one other non-gate-1 HTTP refusal, the 429 rate limit above, is a per-client admission decision
+made before the body is read and carrying `Retry-After`; it is not a request-shape error, so it
+does not set a precedent for 413. (3) No ledger row, same reason as the 429 (an unbounded
+refusal stream must not become unbounded appends). The repository does not state what the MCP
+specification requires for an oversize body, so this design does not assert it either way; the
+ruling rests on the points above. Tests `TP-01-15`, `TP-01-16` and `docs/API.md` already assert
+this shape and stay as is. Reopen only if the owner supplies a specific client-interop
+requirement for 413.
 
 Statement-level cost is bounded by three existing facts plus one addition: the
 `tool_timeout_seconds` deadline (10, cooperative; the driver cancels the statement when the
