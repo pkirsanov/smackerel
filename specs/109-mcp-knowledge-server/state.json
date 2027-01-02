@@ -10,17 +10,17 @@
     "mcpKnowledgeServer"
   ],
   "createdAt": "2026-07-29T00:00:00Z",
-  "lastUpdatedAt": "2027-01-01T18:10:00Z",
+  "lastUpdatedAt": "2027-01-02T20:00:00Z",
   "planningOnly": false,
   "planningOnlyJustification": "CLEARED 2026-12-14 on the transition into delivery. Historical record: this packet was authored under workflow mode product-to-planning (statusCeiling specs_hardened) with Gate G073 Source Code Edit Lockout ACTIVE: zero source files were modified and zero tests were executed during authoring. The two delivery conditions recorded here were both satisfied before the transition: (1) the spec.md section 18 operator review gate closed RATIFIED on 2026-07-29 ('Operator Decision Record - RATIFIED (review gate CLOSED)'); (2) the operator directed Package A step 3 (implement 109 read-only) on 2026-12-14. This transition releases the G073 lockout and moves the packet to full-delivery / in_progress. It is a state edit plus the spec.md workflow-mode header correction only: no implementation code was written by this transition and no tests were executed. certification.* is deliberately untouched and remains owned by bubbles.validate. Scope 06 remains blocked on BUG-019-003, unchanged.",
   "linkedImplementationSpec": null,
   "plannedFixWorkflowMode": "full-delivery",
   "execution": {
-    "activeAgent": "bubbles.implement",
+    "activeAgent": "bubbles.validate",
     "workflowMode": "full-delivery",
     "statusCeiling": "done",
-    "currentPhase": "implement",
-    "focus": "scope_execution",
+    "currentPhase": "validate",
+    "focus": "certification_assessment",
     "completedPhases": [
       "analyze",
       "ux",
@@ -35,43 +35,29 @@
     "runStartedAt": "2026-12-14T00:00:00Z",
     "statusBefore": "specs_hardened",
     "statusAfter": "in_progress",
-    "currentScope": "SCOPE-07",
-    "scope01Progress": "14/14 DoD checked with inline evidence blocks in scopes.md (report.md sections SCOPE-01). Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
-    "scope02Progress": "13/13 DoD checked with inline evidence (TP-02-04/05/06 closed by remote-run integration and e2e). Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
-    "scope05Progress": "11/11 DoD checked 2027-01-01: TP-05-06 closed by remote-run test integration (gate-2 ledger denial_reason asserted non-null = unauthorized-toolset), TP-05-04/05 by remote-run test e2e. Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
-    "scope03Progress": "18/18 DoD checked with inline evidence (TP-03-03..10, SQL-predicate test closed by remote-run integration and e2e). Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
-    "scope04Progress": "10/10 DoD checked with inline evidence. Broader e2e closed 2027-01-01 by `./smackerel.sh remote-run test e2e` exit 0 (40/40 shell, 0 Go FAIL; BUG-031-009 nested-runner test fixed in tests/e2e/test_timeout_process_cleanup.sh). Awaiting bubbles.validate / audit certification; scopes[] status is validate-owned and not touched here.",
+    "currentScope": "SCOPE-08",
+    "scope01Progress": "25/25 DoD ticked (reconciled 2027-01-02; earlier 14/14 was stale). Not certified Done.",
+    "scope02Progress": "15/15 DoD ticked (reconciled; earlier 13/13 stale). Not certified Done.",
+    "scope05Progress": "13/13 DoD ticked (reconciled; earlier 11/11 stale). Not certified Done.",
+    "scope03Progress": "27/27 DoD ticked (reconciled; earlier 18/18 stale). Not certified Done.",
+    "scope04Progress": "14/14 DoD ticked (reconciled; earlier 10/10 stale). Not certified Done.",
     "scope06Progress": "0/11 DoD. BLOCKED on BUG-019-003 (artifacts.source_ref is never persisted); no hospitality tool is registered or served, and docs/API.md records hospitality-read as specified, not delivered. Unchanged.",
-    "scope07Progress": "23/24 DoD checked 2027-01-01 with inline evidence: docs (smackerel.md 17.1/17.2/21/22, API.md, Architecture.md, INVESTOR_OVERVIEW.md, Product-Principles.md, Development.md row), release packet delivery-state subsection, config/feature-flags.{next,mvp}.yaml mcpKnowledgeServer (true/false), release-trains.yaml targeting comment, TP-07-01..06 (unit internal/config + cmd/core + internal/docs, integration TP-07-04, live e2e TP-07-05/06), Build Quality Gate. OPEN: the docs/Operations.md OF-1..OF-5 runbook item, because no MCP client registry or operator issuance/grant surface exists (auth enroll|rotate pass no Audience); recorded as an Uncertainty Declaration in scopes.md, not ticked. Also open and routed: no mechanism projects the flag bundles into SST mcp.knowledge_server.",
+    "scope07Progress": "25/25 DoD ticked (reconciled; earlier 23/24 stale, the Operations.md runbook item is now ticked). Not certified Done.",
     "scope09Progress": {
       "status": "implemented-evidence-recorded",
-      "commit": "56526583",
       "dodTicked": "8/8",
-      "notes": "no production change; TP-09-01..03 executed; e2e exit 0"
+      "notes": "no production change"
     },
     "scope08Progress": {
       "status": "implemented-partially-open",
-      "commits": [
-        "ff8b25df",
-        "b2954671"
-      ],
-      "dodTicked": "19/22",
+      "dodTicked": "25/29",
       "open": [
-        "./smackerel.sh mcp passthrough not executed (bash -n only)",
-        "Shared Infrastructure canaries-unchanged precondition not literally met (fixtures moved to registry in the same change)",
-        "docs/Operations.md runbook commands not all executed live (corpus, source, list/show/effective, wrapper)"
+        "mcp CLI and ./smackerel.sh mcp passthrough exercised",
+        "rollback path for shared-infrastructure change verified",
+        "Shared Infrastructure canaries-unchanged clause (false as written)",
+        "docs/Operations.md OF-1..OF-5 runbook executed live"
       ],
-      "proposals": [
-        "mcp.credential_ttl_hours=8760 is a PROPOSAL (design 10.3), not an owner-approved value"
-      ],
-      "lanes": {
-        "check": "exit 0",
-        "lint": "exit 0",
-        "format": "exit 0",
-        "unit": "exit 0",
-        "integration": "2 baseline failures only (R-021, R-022)",
-        "e2e": "exit 0"
-      }
+      "reconciledBy": "bubbles.validate 2027-01-02 (earlier 19/22 stale)"
     },
     "auditRoundRemediation": {
       "date": "2027-01-02",
@@ -108,65 +94,102 @@
     "status": "in_progress",
     "certifiedBy": null,
     "certifiedAt": null,
-    "ceilingReached": "specs_hardened",
+    "ceilingReached": "in_progress",
     "evidenceComplete": false,
-    "evidenceNote": "bubbles.validate 2027-01-01: NO scope is certified Done. Re-verified live: go test -count=1 over internal/mcp/..., internal/mcpdomain, internal/docs/..., cmd/core and internal/config MCP tests all pass on the Air; remote-run test integration shows 16 TestMCP* PASS and only two pre-existing non-MCP failures (TestSelfHostedDoesNotHardcodeModels, TestSynthesisBackfill_RepublishesStuckPendingArtifacts). Implementation and recorded evidence for Scopes 01-05, 07, 09 are consistent with the code. Certification is refused mechanically: state-transition-guard (target done, delivery-completion-v1) exit 1 with 66 failures; scenario states are not receipt-derived (scenario-manifest.json has no requiredTestType/linkedTests/evidenceRefs), scopes.md carries non-canonical scope statuses, Test Plan table parse error, no Code Diff Evidence section, no RED-to-GREEN ordering marker, and the phase records for implement/test/regression/validate/audit do not exist. Scope 06 is Blocked on BUG-019-003; Scope 08 has 3 open DoD items.",
+    "evidenceNote": "bubbles.validate 2027-01-02: NO scope certified Done. Re-verified: ./smackerel.sh remote-run test unit exit 0 (163 package ok lines, 0 FAIL); artifact-lint exit 0; traceability-guard exit 0 (37/37 scenarios mapped); state-transition-guard target done exit 1 with 21 failures (66 at 2027-01-01). Remaining guard failures: G057/Check 4 scenario states PLANNED (no receipts), Check 5 scopes In Progress/Blocked, G022 12 missing phase records, Check 7A zero-duration executionHistory entries, G082/G128 caller cap authority invalid (runner-supplied, not a spec defect), G090 retro convergence (session file absent), G095 (report.md:437 disposition row, closed by the Discovered Issues table appended this run).",
     "gatesEvaluated": [],
     "certifiedCompletedPhases": [],
-    "certifiedCompletedPhasesNote": "EMPTY by design (Gate G022): no phase has an independently-provenanced certified record for this delivery window. validate has not passed, so it is not recorded.",
+    "certifiedCompletedPhasesNote": "EMPTY, reasoned (Gate G022/G027, validate 2027-01-02). implement and test have recorded specialist runs in report.md (bubbles.implement sections, bubbles.test independent and post-audit passes) but cannot be certified: G027 forbids implement/test in certifiedCompletedPhases while certification.completedScopes is empty, and no scope is certifiable Done. audit has only a REWORK_REQUIRED verdict (HEAD a87aa8c4) and no re-audit after remediation. regression, simplify, gaps, harden, stabilize, security, chaos and docs have no specialist run at all; bubbles.test lane reruns are test-phase evidence, not the regression specialist. validate is not recorded because it does not pass. executionHistory holds no implement/test/audit entries (those specialists appended report.md sections only); validate does not author foreign-agent history entries and will not backfill them.",
     "scopeProgress": [
       {
         "scope": "SCOPE-01",
         "status": "in_progress",
-        "dod": "14/14 ticked",
-        "verdict": "implemented-verified-not-certifiable"
+        "dod": "25/25 ticked",
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       },
       {
         "scope": "SCOPE-02",
         "status": "in_progress",
-        "dod": "13/13 ticked",
-        "verdict": "implemented-verified-not-certifiable"
+        "dod": "15/15 ticked",
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       },
       {
         "scope": "SCOPE-03",
         "status": "in_progress",
-        "dod": "18/18 ticked",
-        "verdict": "implemented-verified-not-certifiable"
+        "dod": "27/27 ticked",
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       },
       {
         "scope": "SCOPE-04",
         "status": "in_progress",
-        "dod": "10/10 ticked",
-        "verdict": "implemented-verified-not-certifiable"
+        "dod": "14/14 ticked",
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       },
       {
         "scope": "SCOPE-05",
         "status": "in_progress",
-        "dod": "11/11 ticked; TP-05-03/05 evidence re-read against reworded DoD, tests assert the new wording",
-        "verdict": "implemented-verified-not-certifiable"
+        "dod": "13/13 ticked",
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       },
       {
         "scope": "SCOPE-06",
         "status": "blocked",
-        "blockedReason": "Gated on BUG-019-003: artifacts.source_ref is never persisted, so no stable external reference exists; spec.md section 9 forbids synthesizing one."
+        "dod": "0/11 ticked",
+        "blockedReason": "Gated on BUG-019-003 (artifacts.source_ref never persisted); also OD-109-OWNER-1 and OQ-SC05-1 owner decisions open.",
+        "verdict": "blocked"
       },
       {
         "scope": "SCOPE-07",
         "status": "in_progress",
-        "dod": "24/24 ticked; OF-1..OF-5 runbook transferred to Scope 08",
-        "verdict": "implemented-verified-not-certifiable"
+        "dod": "25/25 ticked",
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       },
       {
         "scope": "SCOPE-08",
         "status": "in_progress",
-        "dod": "20 of 23 ticked; 3 open: ./smackerel.sh mcp wrapper not executed, Shared Infrastructure canaries-unchanged clause false as written, docs/Operations.md runbook not fully executed",
+        "dod": "25/29 ticked; 4 open: mcp CLI + ./smackerel.sh mcp passthrough exercised, rollback path for shared-infra change, Shared Infrastructure canaries-unchanged clause (false as written), docs/Operations.md OF-1..OF-5 runbook executed",
         "verdict": "open"
       },
       {
         "scope": "SCOPE-09",
         "status": "in_progress",
         "dod": "8/8 ticked",
-        "verdict": "implemented-verified-not-certifiable"
+        "verdict": "implemented-verified-not-certifiable",
+        "blockedFromDoneBy": [
+          "G057 scenario states not receipt-derived",
+          "G022 audit phase: last verdict REWORK_REQUIRED, no re-audit",
+          "G022 regression/validate phase records absent"
+        ]
       }
     ],
     "lockdownState": {
@@ -265,7 +288,8 @@
         "blocking": false
       }
     ],
-    "completedScopes": []
+    "completedScopes": [],
+    "lastValidated": "2027-01-02"
   },
   "policySnapshot": {
     "source": ".specify/memory/bubbles.config.json",
@@ -747,6 +771,23 @@
         "state.json"
       ],
       "summary": "Reconciled top-level status with certification.status (in_progress), scopes[] to nine entries, totalScopes 9 and string-ID scopeProgress. No scope certified Done: guard exit 1 (66 failures), scenario states not receipt-derived. Routed findings to bubbles.plan, bubbles.design, bubbles.test, bubbles.implement, bubbles.docs."
+    },
+    {
+      "agent": "bubbles.validate",
+      "mode": "full-delivery",
+      "phasesExecuted": [
+        "validate"
+      ],
+      "startedAt": "2027-01-02T19:40:00Z",
+      "finishedAt": "2027-01-02T20:00:00Z",
+      "statusBefore": "in_progress",
+      "statusAfter": "in_progress",
+      "outcome": "route_required",
+      "artifactsWritten": [
+        "state.json",
+        "report.md"
+      ],
+      "summary": "Guard target done exit 1, 21 failures (was 66). No scope certified Done; certifiedCompletedPhases stays empty with reason. Counters reconciled (AUD-08). Unit lane re-run exit 0. Routed: bubbles.test (scenario receipts), bubbles.audit (re-audit), bubbles.implement (Scope 08 open items, Scope 01 bounds/Origin regression e2e), bubbles.regression/simplify/gaps/harden/stabilize/security/chaos/docs phases, owner decisions OD-109-OWNER-1 and OQ-SC05-1 untouched."
     }
   ]
 }

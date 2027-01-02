@@ -4066,3 +4066,23 @@ The RED run used the name `..._TP_01_16` before the test was renamed to `..._SCN
 Traceability guard before this pass: `RESULT: PASSED (0 warnings)`, 37 scenarios, 79 test rows, 37 mapped to DoD, 37 report evidence references. State-transition guard before this pass: `verdict: FAIL`, 23 failures, 3 warnings (blockingCode DELIVERY_COMPLETION_FAILED): scenario states not receipt-derived, 8 scopes not Done, 12 specialist phases not recorded, artifact lint, G021 near-duplicate evidence blocks, G082/G128 cap authority, G090 retro health, G095 discovered-issue disposition. This is the expected uncertified state; this pass writes no `certification.*` and does not attempt to clear those gates.
 
 Guards re-run after this pass's edits (new e2e test, new authz unit test, this section, the scope 01 DoD tick): traceability guard `RESULT: PASSED (0 warnings)` with the same counts (37 scenarios, 79 test rows, 37 mapped, 37 report evidence references, 0 unmapped); state-transition guard `verdict: FAIL`, 23 failures, 3 warnings, failed gates unchanged (G057, G022, G021, G082, G128, G090, G095). The G021 finding is the pre-existing near-duplicate pair (blocks 17 and 19 of 155, 25 of 29 lines shared); it is not in the evidence this pass added and is left for `bubbles.plan` / `bubbles.implement`. Verdict for this pass: no failure attributable to spec 109; every named Test Plan row ran and passed with no skip; every requested mutation is now killed by a test (two survivors found and closed: one by a new unit test, one by the integration test `TP-04-06`); the Scope 01 regression E2E DoD item is ticked on real RED/GREEN evidence. Nothing here is certification: no `certification.*` was written and no scope was promoted.
+
+## bubbles.validate certification assessment (2027-01-02, HEAD cda17fc9)
+
+**Verdict: NOT CERTIFIABLE.** No scope is Done. Spec status stays in_progress.
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Unit lane | `./smackerel.sh remote-run test unit` | exit 0, 163 `ok` package lines, 0 FAIL, internal/mcp/* all ok |
+| Artifact lint | `bash .github/bubbles/scripts/artifact-lint.sh specs/109-mcp-knowledge-server` | exit 0 |
+| Traceability | `bash .github/bubbles/scripts/traceability-guard.sh specs/109-mcp-knowledge-server` | exit 0, 37/37 scenarios mapped |
+| Transition guard | `bash .github/bubbles/scripts/state-transition-guard.sh specs/109-mcp-knowledge-server` | exit 1, failureCount 21 (profile delivery-completion-v1, target done); failed gates G057 G022 G082 G128 G090 G095 |
+| DoD count | scopes.md | 152 ticked, 15 open (Scope 06: 11, Scope 08: 4) |
+
+Blockers to spec-level done: Scope 06 Blocked (BUG-019-003); Scope 08 four open DoD items; owner decisions OD-109-OWNER-1 and OQ-SC05-1 open (not decided here); scenario states are PLANNED because no receipt log exists; audit verdict on record is REWORK_REQUIRED with no re-audit; phase records for regression, simplify, gaps, harden, stabilize, security, chaos, docs, validate, audit absent.
+
+## Discovered Issues
+
+| Date | Item | Disposition | Reference |
+|------|------|-------------|-----------|
+| 2027-01-02 | Integration failures TestSelfHostedDoesNotHardcodeModels and TestSynthesisBackfill_RepublishesStuckPendingArtifacts; config generate model-envelope error for `muse-glimmer:30b` (report.md line 437) | Pre-existing on main and baseline, unrelated to spec 109 (no MCP code touched); not fixed here | R-021, R-022, commit 44244dfd, report.md section "Remote-host integration and e2e runs, baseline vs main" |
