@@ -3931,3 +3931,138 @@ FAIL
 A revoked client is refused on its next request with the same `401` as a bad token, and is never resurrected. The refusal happens at gate 1, before any ledger row is written, so it is observed on `smackerel_mcp_gate1_denied_total{reason="client-not-active"}` and in the log, not in the ledger.
 ```
 
+
+
+## bubbles.test post-audit pass (2027-01-02, HEAD 8eb39dee, independent of the implementer)
+
+**Phase:** test · **Claim Source:** executed unless a line says otherwise · run from a clean committed `main` (`git status` empty, `HEAD == origin/main == 8eb39dee`) through `./smackerel.sh remote-run` on evo-x2 (lane=stack), one step at a time, logs in the session scratchpad. No `clean`, `down` or `deploy` was issued; the wrapper's own before/after live-stack check reported `live stack unchanged and healthy` for every run. Nothing heavy ran on the Air (only `go test` of small packages and Python text edits).
+
+### Baseline counts and failure attribution
+
+**Command:** `./smackerel.sh remote-run {check | lint | format --check | test unit | test integration | test e2e}`
+```text
+check exit=0
+lint exit=0
+format --check exit=0
+test unit exit=0
+test integration exit=1
+test e2e exit=0
+ALLDONE
+# snapshot sha for the integration run: 8eb39dee26a10260b5bb0394e76e37aa07f92f82 (== HEAD)
+# test unit: 163 Go packages ok, 0 FAIL; python 720 passed, 1 skipped, 2 deselected
+# test integration (top-level results): 1339 PASS, 2 FAIL, 21 SKIP
+# test e2e (top-level results): 335 PASS, 0 FAIL, 33 SKIP; exit 0
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=8eb39dee26a10260b5bb0394e76e37aa07f92f82 live=smackerel-home-lab
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (3.60s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+```
+Attribution: the two integration failures are exactly the known baseline pair R-021 (`TestSelfHostedDoesNotHardcodeModels`, OLLAMA_MEMORY_LIMIT 20G vs 8G) and R-022 (`TestSynthesisBackfill_RepublishesStuckPendingArtifacts`, NATS err_code=10100). No other failure. The 21 integration SKIPs are browser-history, CLI passthrough, GuestHost, spec-096 and spec-074 tests; none is an MCP test (`grep -i mcp` over the SKIP lines is empty). The 33 e2e SKIPs include three `TestE2E_Spec108_CorpusEnforce_*` tests that share a TP suffix with spec 109 rows; their spec-109 namesakes (`TestE2E_MCP_*`) PASS. The e2e log line `FAIL: Services did not become healthy within 8s` is the deliberate postgres-down readiness scenario (`test_postgres_readiness_gate`) and appears identically on main; the run exits 0. Go unit SKIP inside the MCP-adjacent packages: one (`TestInitAssistantTracing_EnabledReachable_RealProvider`, real-provider gated, `cmd/core`, not an MCP test).
+
+### Test Plan rows verified by name
+
+Method: every `TP-NN-NN` row of `scopes.md` (79 rows) was mapped to the test functions carrying that id in their name; each mapped function was looked up as a top-level `--- PASS` in the run log of its declared type (unit: a local `go test -v` over the unit packages, since the remote unit lane is not verbose; integration and e2e: the remote logs above). Result: 71 of 79 rows have every mapped test PASS with no SKIP or FAIL; 0 rows have a failing mapped test. The eight others: `TP-06-01..04` (Scope 06 is Blocked on BUG-019-003; no tests exist, none claimed), `TP-05-06` (no function carries the id; the assertion lives in `TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03` at `mcp_graph_toolset_test.go:322-328`, which PASSED), and three name collisions with spec-108 tests whose MCP namesake passed. Rows named in the request, by test name, all PASS:
+```text
+TP-01-09 TestMCPBounds_OversizeRecallQueryRefusedBeforeDataSource_TP_01_09 (integration)
+TP-01-10 TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10 (integration)
+TP-01-11 TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered (unit)
+TP-01-12 TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12 (integration)
+TP-01-13 TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire (unit)
+TP-01-14 TestTP_01_14_EveryEmittedReferenceResolvesToARealHeading (unit)
+TP-01-15 TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (integration)
+TP-02-08 TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (integration)
+TP-03-11 TestMCPMemory_ContentRawCanaryNeverMatches_TP_03_11 (integration)
+TP-03-12 TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12 (integration)
+TP-03-13 TestTP_03_13_NoUndisclosedColumnInAnyStatement, TestTP_03_13_GuardRejectsReAddedColumnAndIgnoresComments (unit)
+TP-03-14 TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14 (e2e-api)
+TP-03-15 TestMCPMemory_RecallPlanUsesMigration070Indexes_TP_03_15 (integration)
+TP-03-16 TestTP_03_16_DecodeFailuresAreLoggedNotDropped (unit)
+TP-04-06 TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06 (integration)
+TP-04-07 TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07 (integration)
+TP-05-07 TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07 (integration)
+TP-08-12 TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12 (integration)
+TP-08-13 TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken (unit)
+```
+
+### Independent mutation checks
+
+Unit-level set: each mutation was applied to a byte-for-byte `git archive HEAD` copy of the tree (so tests that read SQL constants from disk see the edit; a first `go test -overlay` pass showed `TP-03-13` cannot see an overlay because it parses the source files from disk, so overlay results for the two SQL-text mutations were discarded and re-run on the copy), the `./internal/mcp/...` and `./internal/mcpdomain/...` packages were run, and the file was restored before the next mutation. The working tree was never edited by this set.
+
+**Command:** `python3 pmut/mut2.py` (apply, `go test -count=1`, restore)
+```text
+== M1 content_raw predicate re-added | exit 1 | compiled=True
+   FAIL TestTP_03_13_NoUndisclosedColumnInAnyStatement
+== M2 ORDER BY content_raw | exit 1 | compiled=True
+   FAIL TestTP_03_13_NoUndisclosedColumnInAnyStatement
+== M3 MaxBytesReader removed | exit 1 | compiled=True
+   FAIL TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow
+== M4 rate limiter global key | exit 1 | compiled=True
+   FAIL TestRateLimit_PerClient429NoLedgerRow
+== M5 Origin check dropped | exit 1 | compiled=True
+   FAIL TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered
+   FAIL TestTP_01_12_OriginRefusedBeforeCredentialWork
+== M6 failed-call log dropped | exit 1 | compiled=True
+   FAIL TestTP_01_13_FailedCallCauseIsLoggedAndNeverOnTheWire
+== M7a DerivedAcrossSources filter dropped (authorize decision) | exit 1 | compiled=True
+   FAIL TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
+== M7b DerivedAcrossSources filter dropped (denial reason text) | exit 0 | compiled=True
+   *** SURVIVED (unit level) ***
+== M7c DerivedAcrossSources filter dropped (listing) | exit 1 | compiled=True
+   FAIL TestTP_02_08_DerivedAcrossSourcesToolsNotOfferedToRestrictedCredential
+== M8a personSQL source predicate made a no-op | exit 0 | compiled=True
+   *** SURVIVED (unit level) ***
+== M8b personSQL source join removed | exit 1 | compiled=True
+   FAIL TestPeopleLookup_RestrictedWithholdsStoredAggregates
+== M9 resolver ClientID check dropped | exit 1 | compiled=True
+   FAIL TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken
+```
+Two survivors, both diagnosed:
+1. `M7b` (operator-log reason for a withheld derived tool): no test read `Decision.Operator` for that case. Closed by the new `internal/mcp/authz/post_audit_test.go` `TestTP_02_08_OperatorReasonNamesTheSourceRestrictionAxis`; re-running M7b against it FAILS it (see below).
+2. `M8a` (personSQL source predicate made a no-op): the SQL executes only against Postgres, so a unit test cannot see it by design. It is closed at integration level by `TP-04-06` in the scratch run below.
+
+`M7b` re-check with the new test (same apply-and-restore on the copy): `--- FAIL: TestTP_02_08_OperatorReasonNamesTheSourceRestrictionAxis`, exit 1.
+
+Integration-level scratch run: the working tree was edited with three mutations (`M2` ORDER BY `content_raw`, `M8a` personSQL source predicate no-op, `M10` un-revoke trigger removed from migration 070), `./smackerel.sh remote-run test integration` snapshotted it (snapshot sha differs from HEAD, proving the mutated tree was what ran), the three files were restored immediately after the snapshot line appeared, and `sha256sum` of the three files matched the pre-mutation values (`git status` empty, `git diff` empty). Results, top-level: 1336 PASS, 5 FAIL, 21 SKIP; the five failures are the two baseline ones plus exactly the three expected kills, each attributable to one mutation; `TP-03-11` (predicate canary) still PASSES under `M2`, as it should:
+```text
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=69e4bd7c91957f5c9ba449ead2f83de32712f8f0 live=smackerel-home-lab
+--- FAIL: TestSelfHostedDoesNotHardcodeModels (4.65s)
+--- FAIL: TestSynthesisBackfill_RepublishesStuckPendingArtifacts (0.01s)
+--- FAIL: TestMCPMemory_OrderingIsNotAnOracleOverContentRaw_TP_03_12 (0.02s)
+--- FAIL: TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06 (0.02s)
+--- FAIL: TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12 (0.01s)
+FAIL	github.com/smackerel/smackerel/tests/integration	34.425s
+```
+
+### Scenario-specific regression E2E for the audit-round bounds, Origin and gate-1 counter (Scope 01 DoD item)
+
+New file `tests/e2e/mcp/mcp_bounds_e2e_test.go`, `TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030`, five subtests against the live disposable stack (real HTTP to the core, real minted credentials, bounds read from the generated test env, ledger rows read from the live Postgres, counters read from the live `/metrics`): oversize request body (HTTP 200 + JSON-RPC -32600 with a null id, no ledger row, and the same request at exactly the bound is served as control); oversize recall query (-32602; exactly-at-bound served); the (limit+1)th call is 429 with `Retry-After` 1..60, no ledger row, `smackerel_mcp_rate_limited_total` +1, a second client unaffected; a foreign `Origin` is 403 with no body detail, no challenge, no ledger row, `gate1_denied{reason="origin"}` +2, and the same credential with no Origin is served; each gate-1 denial (`missing`, `wrong-audience`, `invalid`) moves only its own reason counter by one. Adversarial RED: with `M3` (MaxBytesReader removed), `M4` (limiter keyed globally) and `M5` (Origin check dropped) applied to the tree before the snapshot, three subtests FAIL and the two unaffected subtests PASS; restored and verified (sha256 equal). GREEN on the unmutated code: all five PASS, and the whole `test e2e` lane exits 0 with 336 PASS / 0 FAIL / 33 SKIP (baseline 335 + the new test).
+
+**Command (RED, mutated snapshot):** `./smackerel.sh remote-run test e2e`
+```text
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=46873cbbce5653bf6f67febbf37c5eb3aa309fd8 live=smackerel-home-lab
+    mcp_bounds_e2e_test.go:124: oversize body = 200 {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"{\"source_kind\":\"vague_recall_set\",\"retrieval_strategy\":\"vague_recall\",\"retrieval_reason\":\
+    mcp_bounds_e2e_test.go:146: ledger rows 1 -> 3 after over-bound queries (invalid-arguments refusals are ledgered by design)
+    mcp_bounds_e2e_test.go:162: in-budget: not JSON: invalid character 'o' in literal true (expecting 'r') "too many requests\n"
+    mcp_bounds_e2e_test.go:214: statuses 429 / 401, want 403 for both
+```
+**Command (GREEN, unmutated code plus the new test):** `./smackerel.sh remote-run test e2e` (exit 0)
+```text
+remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=603ce71dc665cab3fa05a4d34d814543b2ed4b3f live=smackerel-home-lab
+ok  	github.com/smackerel/smackerel/tests/e2e	209.591s
+--- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030 (0.12s)
+    --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/oversize_request_body_is_refused_with_the_documented_shape_and_writes_no_row_(SCN-109-029) (0.03s)
+    --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/oversize_recall_query_is_invalid_params,_the_bound_itself_is_served_(SCN-109-029) (0.01s)
+    --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/the_(limit+1)th_call_is_429_with_Retry-After,_writes_no_row,_moves_the_counter,_and_another_client_is_unaffected_(SCN-109-029) (0.03s)
+    --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/a_foreign_Origin_is_refused_403_before_credential_work,_with_no_detail,_no_challenge_and_no_row_(SCN-109-030) (0.01s)
+    --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/each_gate-1_denial_moves_its_own_reason_counter_by_exactly_one_and_writes_no_row_(SCN-109-030) (0.05s)
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.522s
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	0.009s [no tests to run]
+ok  	github.com/smackerel/smackerel/tests/e2e/mcp	0.011s [no tests to run]
+# whole lane: 336 PASS, 0 FAIL, 33 SKIP, exit=0, live stack unchanged and healthy
+```
+The RED run used the name `..._TP_01_16` before the test was renamed to `..._SCN_109_029_030` (the DoD item has no Test Plan row, so no TP id is invented); the GREEN run is the renamed test. The scope 01 DoD item is ticked on this evidence. A Test Plan row and a `scenario-manifest.json` `linkedTests` entry for SCN-109-029 and SCN-109-030 are planning content and are routed to `bubbles.plan`.
+
+### Guards
+
+Traceability guard before this pass: `RESULT: PASSED (0 warnings)`, 37 scenarios, 79 test rows, 37 mapped to DoD, 37 report evidence references. State-transition guard before this pass: `verdict: FAIL`, 23 failures, 3 warnings (blockingCode DELIVERY_COMPLETION_FAILED): scenario states not receipt-derived, 8 scopes not Done, 12 specialist phases not recorded, artifact lint, G021 near-duplicate evidence blocks, G082/G128 cap authority, G090 retro health, G095 discovered-issue disposition. This is the expected uncertified state; this pass writes no `certification.*` and does not attempt to clear those gates.
+
+Guards re-run after this pass's edits (new e2e test, new authz unit test, this section, the scope 01 DoD tick): traceability guard `RESULT: PASSED (0 warnings)` with the same counts (37 scenarios, 79 test rows, 37 mapped, 37 report evidence references, 0 unmapped); state-transition guard `verdict: FAIL`, 23 failures, 3 warnings, failed gates unchanged (G057, G022, G021, G082, G128, G090, G095). The G021 finding is the pre-existing near-duplicate pair (blocks 17 and 19 of 155, 25 of 29 lines shared); it is not in the evidence this pass added and is left for `bubbles.plan` / `bubbles.implement`. Verdict for this pass: no failure attributable to spec 109; every named Test Plan row ran and passed with no skip; every requested mutation is now killed by a test (two survivors found and closed: one by a new unit test, one by the integration test `TP-04-06`); the Scope 01 regression E2E DoD item is ticked on real RED/GREEN evidence. Nothing here is certification: no `certification.*` was written and no scope was promoted.

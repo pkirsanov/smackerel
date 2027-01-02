@@ -942,7 +942,31 @@ And the envelope reference names a heading that exists in docs/Operations.md
     FAIL
     # (10 more raw lines in report.md)
     ```
-- [ ] Scenario-specific regression E2E for the new behaviours (bounds, Origin, gate-1 counter) is added to the `/mcp` regression suite and the broader e2e suite passes (`./smackerel.sh test e2e`)
+- [x] Scenario-specific regression E2E for the new behaviours (bounds, Origin, gate-1 counter) is added to the `/mcp` regression suite and the broader e2e suite passes (`./smackerel.sh test e2e`)
+  - **Evidence** — **Phase:** test · **Claim Source:** executed · bubbles.test post-audit pass, 2027-01-02; the full capture and the mutation method are in report.md section "bubbles.test post-audit pass". Test: `tests/e2e/mcp/mcp_bounds_e2e_test.go` `TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030` (live stack, real HTTP, bounds from the generated test env, ledger from live Postgres, counters from live `/metrics`). The first block is the RED run with `MaxBytesReader` removed, the rate limiter keyed globally and the Origin check dropped (snapshot sha differs from HEAD); the second is GREEN on unmutated code with the whole `test e2e` lane exit 0 (336 PASS, 0 FAIL, baseline 335).
+    ```text
+    # RED: ./smackerel.sh remote-run test e2e  (tree mutated before snapshot, restored and sha256-verified after)
+    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=46873cbbce5653bf6f67febbf37c5eb3aa309fd8 live=smackerel-home-lab
+    --- FAIL: TestE2E_MCP_BoundsOriginGate1Regression_TP_01_16 (0.12s)
+        --- FAIL: TestE2E_MCP_BoundsOriginGate1Regression_TP_01_16/oversize_request_body_is_refused_with_the_documented_shape_and_writes_no_row_(SCN-109-029) (0.02s)
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_TP_01_16/oversize_recall_query_is_invalid_params,_the_bound_itself_is_served_(SCN-109-029) (0.02s)
+        --- FAIL: TestE2E_MCP_BoundsOriginGate1Regression_TP_01_16/the_(limit+1)th_call_is_429_with_Retry-After,_writes_no_row,_moves_the_counter,_and_another_client_is_unaff
+        --- FAIL: TestE2E_MCP_BoundsOriginGate1Regression_TP_01_16/a_foreign_Origin_is_refused_403_before_credential_work,_with_no_detail,_no_challenge_and_no_row_(SCN-109-03
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_TP_01_16/each_gate-1_denial_moves_its_own_reason_counter_by_exactly_one_and_writes_no_row_(SCN-109-030) (0.06s)
+    ```
+    ```text
+    # GREEN: ./smackerel.sh remote-run test e2e  (unmutated code + the new test; lane exit=0)
+    remote-run: host=root@100.106.147.105 dir=~/smackerel-dev/main-ops lane=stack snapshot=603ce71dc665cab3fa05a4d34d814543b2ed4b3f live=smackerel-home-lab
+    ok  	github.com/smackerel/smackerel/tests/e2e	209.591s
+    --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030 (0.12s)
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/oversize_request_body_is_refused_with_the_documented_shape_and_writes_no_row_(SCN-109-029) (0.03s)
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/oversize_recall_query_is_invalid_params,_the_bound_itself_is_served_(SCN-109-029) (0.01s)
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/the_(limit+1)th_call_is_429_with_Retry-After,_writes_no_row,_moves_the_counter,_and_another_client_i
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/a_foreign_Origin_is_refused_403_before_credential_work,_with_no_detail,_no_challenge_and_no_row_(SCN
+        --- PASS: TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030/each_gate-1_denial_moves_its_own_reason_counter_by_exactly_one_and_writes_no_row_(SCN-109-030) (0.05
+    ok  	github.com/smackerel/smackerel/tests/e2e/mcp	2.522s
+    # whole lane: 336 PASS, 0 FAIL, 33 SKIP (baseline before the new test: 335 PASS, 0 FAIL, 33 SKIP)
+    ```
 
 ---
 
