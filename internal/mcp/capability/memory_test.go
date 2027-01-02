@@ -36,7 +36,7 @@ func (f *fakeMemory) GetArtifact(_ context.Context, id string, s routing.SourceF
 
 func memDesc(t *testing.T, m MemorySource) map[ToolID]Descriptor {
 	t.Helper()
-	ds, err := MemoryManifest(MemoryDeps{Memory: m, RecallLimit: 5, ToolTimeout: time.Second})
+	ds, err := MemoryManifest(MemoryDeps{Memory: m, RecallLimit: 5, QueryMaxChars: 64, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatalf("MemoryManifest: %v", err)
 	}
@@ -54,7 +54,7 @@ func art(id string, topics ...projection.Topic) projection.Artifact {
 }
 
 func TestMemoryManifest_D5RowsRequireCorpusAndCarryProvenance(t *testing.T) {
-	ds, err := MemoryManifest(MemoryDeps{Memory: &fakeMemory{}, RecallLimit: 5, ToolTimeout: time.Second})
+	ds, err := MemoryManifest(MemoryDeps{Memory: &fakeMemory{}, RecallLimit: 5, QueryMaxChars: 64, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestMemoryManifest_D5RowsRequireCorpusAndCarryProvenance(t *testing.T) {
 		t.Error("zero tool timeout accepted")
 	}
 	// nil source: registered honestly not-ready, never a fabricating handler.
-	nilDs, _ := MemoryManifest(MemoryDeps{RecallLimit: 1, ToolTimeout: time.Second})
+	nilDs, _ := MemoryManifest(MemoryDeps{RecallLimit: 1, QueryMaxChars: 64, ToolTimeout: time.Second})
 	if r := nilDs[1].Readiness(context.Background()); r.Available || r.Reason == "" {
 		t.Errorf("nil source readiness = %+v", r)
 	}
@@ -85,7 +85,7 @@ func TestManifest_MergesContextAndMemoryInD5Order(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mm, _ := MemoryManifest(MemoryDeps{Memory: &fakeMemory{}, RecallLimit: 1, ToolTimeout: time.Second})
+	mm, _ := MemoryManifest(MemoryDeps{Memory: &fakeMemory{}, RecallLimit: 1, QueryMaxChars: 64, ToolTimeout: time.Second})
 	// Passed in the WRONG order on purpose.
 	all, err := Manifest(mm, cm)
 	if err != nil {
@@ -214,5 +214,70 @@ func TestGetArtifact_FoundAbsentAndSchema(t *testing.T) {
 		if _, err := h(context.Background(), Invocation{Arguments: []byte(args)}); err == nil {
 			t.Errorf("args %q accepted", args)
 		}
+	}
+}
+
+// TP-01-09 (unit half, F-109-AUD-07) — the recall query length bound: the input
+// schema's maxLength is GENERATED from the SST-supplied dependency (two
+// different values give two different schemas), a query over the bound is
+// refused on the invalid-arguments path BEFORE the source is reached (proven by
+// the counting fake), a query exactly at the bound is served, and the bound
+// counts characters, not bytes.
+func TestTP_01_09_RecallQueryBoundGeneratedRefusedBeforeSource(t *testing.T) {
+	for _, bound := range []int{7, 64} {
+		ds, err := MemoryManifest(MemoryDeps{Memory: &fakeMemory{}, RecallLimit: 5, QueryMaxChars: bound, ToolTimeout: time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range ds {
+			if d.ID != ToolRecall {
+				continue
+			}
+			q := d.Input["properties"].(map[string]any)["query"].(map[string]any)
+			if q["maxLength"] != bound {
+				t.Fatalf("schema maxLength = %v, want the supplied bound %d (generated, not hard-coded)", q["maxLength"], bound)
+			}
+		}
+	}
+
+	src := &fakeMemory{}
+	ds, _ := MemoryManifest(MemoryDeps{Memory: src, RecallLimit: 5, QueryMaxChars: 8, ToolTimeout: time.Second})
+	var recall Descriptor
+	for _, d := range ds {
+		if d.ID == ToolRecall {
+			recall = d
+		}
+	}
+	call := func(q string) error {
+		b, _ := json.Marshal(map[string]any{"query": q})
+		_, err := recall.Handler(context.Background(), Invocation{Arguments: b})
+		return err
+	}
+	if err := call("12345678"); err != nil || src.recallN != 1 {
+		t.Fatalf("a query exactly at the bound must be served: err=%v calls=%d", err, src.recallN)
+	}
+	// 8 multi-byte characters = 24 bytes: the bound is in characters.
+	if err := call("\u00e9\u00e8\u00ea\u00eb\u00e0\u00e2\u00ee\u00ef"); err != nil || src.recallN != 2 {
+		t.Fatalf("8 characters (24 bytes) must be served: err=%v calls=%d", err, src.recallN)
+	}
+	for _, over := range []string{"123456789", "\u00e9\u00e8\u00ea\u00eb\u00e0\u00e2\u00ee\u00ef\u00e7", strings.Repeat("x", 100000)} {
+		err := call(over)
+		var oe *OutcomeError
+		if !errors.As(err, &oe) || oe.Outcome != agent.OutcomeInputSchemaViolation {
+			t.Fatalf("over-bound query (%d chars): err = %v, want input-schema-violation", len([]rune(over)), err)
+		}
+	}
+	if src.recallN != 2 {
+		t.Fatalf("the source was reached by an over-bound query (%d calls): the SQL layer would have run", src.recallN)
+	}
+	// Whitespace is trimmed before counting: padding cannot smuggle the bound.
+	if err := call("  12345678  "); err != nil || src.recallN != 3 {
+		t.Fatalf("trimmed query at the bound must be served: %v %d", err, src.recallN)
+	}
+}
+
+func TestMemoryManifest_RequiresQueryBound(t *testing.T) {
+	if _, err := MemoryManifest(MemoryDeps{RecallLimit: 1, ToolTimeout: time.Second}); err == nil || !strings.Contains(err.Error(), "mcp.recall_query_max_chars") {
+		t.Fatalf("a missing bound must be refused naming the SST key: %v", err)
 	}
 }

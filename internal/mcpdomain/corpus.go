@@ -3,7 +3,9 @@ package mcpdomain
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -41,26 +43,35 @@ func NewCorpus(db Querier) (*Corpus, error) {
 }
 
 // recallIDsSQL: the source predicate ($4/$5) sits in the WHERE, before ORDER BY
-// and LIMIT. content_raw participates in MATCHING only (server-side recall
-// quality); it is never selected.
+// and LIMIT. The match predicate and the ordering key reference ONLY columns
+// the closed projection discloses in full (title, summary): a predicate or an
+// ordering on any other column (the raw body, the embedding, source_ref,
+// participants) would be a boolean oracle over data that never leaves
+// (design.md section 11.1, F-109-AUD-02). The raw body is excluded from both.
+// The tsvector expression below is textually identical to the one in migration
+// 070's expression index (idx_artifacts_recall_tsv), or the planner would not
+// use the index.
 const recallIDsSQL = `
 SELECT id FROM artifacts
 WHERE (
         title % $1
      OR title ILIKE '%' || $2 || '%' ESCAPE '\'
      OR summary ILIKE '%' || $2 || '%' ESCAPE '\'
-     OR content_raw ILIKE '%' || $2 || '%' ESCAPE '\'
-     OR to_tsvector('simple', title || ' ' || COALESCE(summary, '') || ' ' || COALESCE(content_raw, '')) @@ websearch_to_tsquery('simple', $1)
+     OR to_tsvector('simple', title || ' ' || COALESCE(summary, '')) @@ websearch_to_tsquery('simple', $1)
       )
   AND (NOT $4::boolean OR source_id = ANY($5::text[]))
 ORDER BY CASE
     WHEN title ILIKE '%' || $2 || '%' ESCAPE '\' THEN 3
     WHEN summary ILIKE '%' || $2 || '%' ESCAPE '\' THEN 2
-    WHEN content_raw ILIKE '%' || $2 || '%' ESCAPE '\' THEN 1
-    WHEN to_tsvector('simple', title || ' ' || COALESCE(summary, '') || ' ' || COALESCE(content_raw, '')) @@ websearch_to_tsquery('simple', $1) THEN 1
+    WHEN to_tsvector('simple', title || ' ' || COALESCE(summary, '')) @@ websearch_to_tsquery('simple', $1) THEN 1
     ELSE 0
   END DESC, similarity(title, $1) DESC, created_at DESC, id ASC
 LIMIT $3`
+
+// RecallStatement returns the recall SQL so an integration test can run EXPLAIN
+// on exactly the statement production executes (design.md section 11.3,
+// TP-03-15). It is read-only text; nothing can execute through it.
+func RecallStatement() string { return recallIDsSQL }
 
 // VagueRecall satisfies routing.VagueRecallExecutor for unrestricted callers
 // that carry no limit; the MCP path always uses VagueRecallFor.
@@ -128,13 +139,8 @@ func (c *Corpus) Records(ctx context.Context, ids []string, sources routing.Sour
 		if err := rows.Scan(&r.ArtifactID, &r.Kind, &r.Title, &r.Summary, &entitiesJSON, &topicsJSON, &r.LifecycleState, &created); err != nil {
 			return nil, fmt.Errorf("corpus records scan: %w", err)
 		}
-		r.Entities = parseEntities(entitiesJSON)
-		var ts []struct{ ID, Name string }
-		if err := json.Unmarshal([]byte(topicsJSON), &ts); err == nil {
-			for _, t := range ts {
-				r.Topics = append(r.Topics, projection.Topic{ID: t.ID, Name: t.Name})
-			}
-		}
+		r.Entities = parseEntities(r.ArtifactID, entitiesJSON)
+		r.Topics = parseTopics(r.ArtifactID, topicsJSON)
 		// artifacts has no distinct observed-at column: observed_at is the
 		// capture time until one exists (recorded as an open planning item).
 		r.CreatedAt, r.ObservedAt = created.UTC(), created.UTC()
@@ -153,12 +159,34 @@ func (c *Corpus) Records(ctx context.Context, ids []string, sources routing.Sour
 	return out, nil
 }
 
+// parseTopics decodes the topic list. Unparseable JSON yields no topics and one
+// log record (artifact id and failure class, never the stored value): the
+// artifact is still served, but a corrupt extraction row is not silent (G048,
+// F-109-AUD-12).
+func parseTopics(artifactID, raw string) []projection.Topic {
+	var ts []struct{ ID, Name string }
+	if err := json.Unmarshal([]byte(raw), &ts); err != nil {
+		slog.Warn("mcp corpus: artifact topics could not be decoded; served without topics",
+			"artifact_id", artifactID, "field", "topics", "failure", decodeFailure(err))
+		return nil
+	}
+	var out []projection.Topic
+	for _, t := range ts {
+		out = append(out, projection.Topic{ID: t.ID, Name: t.Name})
+	}
+	return out
+}
+
 // parseEntities flattens the stored {kind: [names]} object into a
 // deterministic (kind, name) ordered list. Unparseable JSON yields no
-// entities: an extraction-output detail never becomes an error.
-func parseEntities(raw string) []projection.Entity {
+// entities and one log record (artifact id and failure, never the stored
+// value): an extraction-output detail does not fail the call, but it is not
+// silent either (G048, F-109-AUD-12).
+func parseEntities(artifactID, raw string) []projection.Entity {
 	var m map[string][]string
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		slog.Warn("mcp corpus: artifact entities could not be decoded; served without entities",
+			"artifact_id", artifactID, "field", "entities", "failure", decodeFailure(err))
 		return nil
 	}
 	kinds := make([]string, 0, len(m))
@@ -175,4 +203,20 @@ func parseEntities(raw string) []projection.Entity {
 		}
 	}
 	return out
+}
+
+// decodeFailure classifies a JSON decode error without echoing any part of the
+// stored value: encoding/json syntax errors quote the offending character, so
+// the error text itself is not logged.
+func decodeFailure(err error) string {
+	var syn *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &syn):
+		return "invalid-json-syntax"
+	case errors.As(err, &typ):
+		return "unexpected-json-type"
+	default:
+		return "undecodable"
+	}
 }

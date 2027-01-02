@@ -1,5 +1,7 @@
 package projection
 
+import "encoding/json"
+
 // The types below are the processed knowledge-graph projections served by the
 // `graph-read` toolset (spec 109 D5 `smackerel_graph_neighbors` and
 // `smackerel_graph_topic`, Scope 05). They sit beside Artifact and Person and
@@ -59,6 +61,30 @@ type GraphTopic struct {
 	CaptureCount30d int                `json:"capture_count_30d"`
 	Artifacts       []GraphArtifactRef `json:"artifacts"`
 	Truncated       bool               `json:"truncated"`
+	// AggregatesWithheld is true when the credential is source-restricted:
+	// capture_count_30d is a stored cross-source counter, so it is serialised as
+	// JSON null and this flag says so (design.md section 11.2, F-109-AUD-03).
+	AggregatesWithheld bool `json:"aggregates_withheld"`
+}
+
+// MarshalJSON serialises the closed GraphTopic. The pointer-typed wire struct is
+// private to this method and only expresses JSON null.
+func (t GraphTopic) MarshalJSON() ([]byte, error) {
+	type wire struct {
+		TopicID            string             `json:"topic_id"`
+		Name               string             `json:"name"`
+		LifecycleState     string             `json:"lifecycle_state"`
+		CaptureCount30d    *int               `json:"capture_count_30d"`
+		Artifacts          []GraphArtifactRef `json:"artifacts"`
+		Truncated          bool               `json:"truncated"`
+		AggregatesWithheld bool               `json:"aggregates_withheld"`
+	}
+	w := wire{TopicID: t.TopicID, Name: t.Name, LifecycleState: t.LifecycleState, Artifacts: t.Artifacts,
+		Truncated: t.Truncated, AggregatesWithheld: t.AggregatesWithheld}
+	if !t.AggregatesWithheld {
+		w.CaptureCount30d = &t.CaptureCount30d
+	}
+	return json.Marshal(w)
 }
 
 // Closed field sets in wire-name form; the projection test asserts set
@@ -68,7 +94,7 @@ var (
 	GraphNeighborClosedFieldSet    = []string{"direction", "edge_type", "weight", "node"}
 	GraphNeighborsClosedFieldSet   = []string{"node", "neighbors", "truncated"}
 	GraphArtifactRefClosedFieldSet = []string{"artifact_id", "kind", "lifecycle_state"}
-	GraphTopicClosedFieldSet       = []string{"topic_id", "name", "lifecycle_state", "capture_count_30d", "artifacts", "truncated"}
+	GraphTopicClosedFieldSet       = []string{"topic_id", "name", "lifecycle_state", "capture_count_30d", "artifacts", "truncated", "aggregates_withheld"}
 )
 
 // GraphNodeTypes is the closed vocabulary of node types a traversal may start

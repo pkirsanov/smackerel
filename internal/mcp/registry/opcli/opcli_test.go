@@ -255,7 +255,7 @@ func TestBuildEffective_InertGrantsAndFixes_TP_08_04(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mm, err := capability.MemoryManifest(capability.MemoryDeps{RecallLimit: 3, ToolTimeout: time.Second})
+	mm, err := capability.MemoryManifest(capability.MemoryDeps{RecallLimit: 3, QueryMaxChars: 64, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

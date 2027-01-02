@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/smackerel/smackerel/internal/agent"
 	"github.com/smackerel/smackerel/internal/mcp/projection"
@@ -68,7 +69,11 @@ type MemorySource interface {
 type MemoryDeps struct {
 	Memory      MemorySource
 	RecallLimit int
-	ToolTimeout time.Duration
+	// QueryMaxChars bounds the smackerel_recall query in characters
+	// (mcp.recall_query_max_chars). The input schema's maxLength is generated
+	// from it and the handler re-checks it; a longer query never reaches SQL.
+	QueryMaxChars int
+	ToolTimeout   time.Duration
 }
 
 // MemoryManifest builds the `memory-read` descriptors in D5 T2 order (name
@@ -77,6 +82,8 @@ func MemoryManifest(d MemoryDeps) ([]Descriptor, error) {
 	switch {
 	case d.RecallLimit <= 0:
 		return nil, errors.New("capability: RecallLimit must be > 0 (mcp.recall_limit)")
+	case d.QueryMaxChars <= 0:
+		return nil, errors.New("capability: QueryMaxChars must be > 0 (mcp.recall_query_max_chars)")
 	case d.ToolTimeout <= 0:
 		return nil, errors.New("capability: ToolTimeout must be > 0 (mcp.tool_timeout_seconds)")
 	}
@@ -140,7 +147,7 @@ func MemoryManifest(d MemoryDeps) ([]Descriptor, error) {
 			Description: "Vague natural-language recall over the knowledge base. Returns compact Projections with all six retrieval provenance fields, plus resource_link references; never raw content.",
 			Toolset:     ToolsetMemoryRead,
 			Input: Schema{"type": "object", "additionalProperties": false, "required": []any{"query"}, "properties": map[string]any{
-				"query": map[string]any{"type": "string", "minLength": 1},
+				"query": map[string]any{"type": "string", "minLength": 1, "maxLength": d.QueryMaxChars},
 				"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": d.RecallLimit},
 				"retrieval_shape": map[string]any{"type": "string", "enum": []any{
 					string(routing.ShapeWholeDocumentSummary), string(routing.ShapeAggregateSpend),
@@ -154,7 +161,7 @@ func MemoryManifest(d MemoryDeps) ([]Descriptor, error) {
 			Provenance:     ProvenanceRequired,
 			Readiness:      ready,
 			Timeout:        d.ToolTimeout,
-			Handler:        recallHandler(d.Memory, d.RecallLimit),
+			Handler:        recallHandler(d.Memory, d.RecallLimit, d.QueryMaxChars),
 		},
 	}
 	if err := Validate(ds); err != nil {
@@ -217,7 +224,7 @@ type getOut struct {
 	Artifact *projection.Artifact `json:"artifact"`
 }
 
-func recallHandler(src MemorySource, bound int) func(context.Context, Invocation) (Result, error) {
+func recallHandler(src MemorySource, bound, queryMaxChars int) func(context.Context, Invocation) (Result, error) {
 	return func(ctx context.Context, inv Invocation) (Result, error) {
 		var in struct {
 			Query          string `json:"query"`
@@ -228,7 +235,10 @@ func recallHandler(src MemorySource, bound int) func(context.Context, Invocation
 			return Result{}, err
 		}
 		violation := &OutcomeError{Outcome: agent.OutcomeInputSchemaViolation}
-		if strings.TrimSpace(in.Query) == "" {
+		q := strings.TrimSpace(in.Query)
+		// Counted in runes after trimming. An over-long query is refused here,
+		// before the source (and so any SQL) is reached (F-109-AUD-07).
+		if q == "" || utf8.RuneCountInString(q) > queryMaxChars {
 			return Result{}, violation
 		}
 		limit := bound
@@ -249,7 +259,7 @@ func recallHandler(src MemorySource, bound int) func(context.Context, Invocation
 			// A genuine error is a tool error, never an empty result set
 			// (R-109-UX20): "no results found" over a provider error is a
 			// forbidden rendering.
-			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
+			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError, Cause: err}
 		}
 		arts := res.Artifacts
 		if arts == nil {
@@ -280,7 +290,7 @@ func getArtifactHandler(src MemorySource) func(context.Context, Invocation) (Res
 		}
 		res, err := src.GetArtifact(ctx, in.ArtifactID, inv.Sources)
 		if err != nil {
-			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
+			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError, Cause: err}
 		}
 		out := getOut{Provenance: res.Provenance}
 		var links []ResourceLink

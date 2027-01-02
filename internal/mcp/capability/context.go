@@ -104,13 +104,14 @@ func ContextManifest(d ContextDeps) ([]Descriptor, error) {
 					},
 				}},
 			}},
-			RequiredScopes: []Scope{"mcp:context"},
-			Egress:         EgressLocal,
-			Annotations:    local,
-			Provenance:     ProvenanceNone,
-			Readiness:      ready(d.Topics != nil, "lifecycle service is not wired"),
-			Timeout:        d.ToolTimeout,
-			Handler:        activeTopicsHandler(d.Topics, d.ActiveTopicsLimit),
+			RequiredScopes:       []Scope{"mcp:context"},
+			Egress:               EgressLocal,
+			DerivedAcrossSources: true,
+			Annotations:          local,
+			Provenance:           ProvenanceNone,
+			Readiness:            ready(d.Topics != nil, "lifecycle service is not wired"),
+			Timeout:              d.ToolTimeout,
+			Handler:              activeTopicsHandler(d.Topics, d.ActiveTopicsLimit),
 		},
 		{
 			ID:          ToolDailyBrief,
@@ -125,13 +126,14 @@ func ContextManifest(d ContextDeps) ([]Descriptor, error) {
 				"is_quiet":     map[string]any{"type": "boolean"},
 				"generated_at": map[string]any{"type": "string"},
 			}},
-			RequiredScopes: []Scope{"mcp:context"},
-			Egress:         EgressLocal,
-			Annotations:    local,
-			Provenance:     ProvenanceNone,
-			Readiness:      ready(d.Briefs != nil, "synthesis service is not wired"),
-			Timeout:        d.ToolTimeout,
-			Handler:        dailyBriefHandler(d.Briefs),
+			RequiredScopes:       []Scope{"mcp:context"},
+			Egress:               EgressLocal,
+			DerivedAcrossSources: true,
+			Annotations:          local,
+			Provenance:           ProvenanceNone,
+			Readiness:            ready(d.Briefs != nil, "synthesis service is not wired"),
+			Timeout:              d.ToolTimeout,
+			Handler:              dailyBriefHandler(d.Briefs),
 		},
 		{
 			ID:          ToolServerContext,
@@ -193,7 +195,7 @@ func dailyBriefHandler(src BriefSource) func(context.Context, Invocation) (Resul
 		}
 		b, ok, err := src.LatestBrief(ctx)
 		if err != nil {
-			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
+			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError, Cause: err}
 		}
 		if !ok {
 			return Result{Content: briefOut{}}, nil
@@ -226,7 +228,7 @@ func activeTopicsHandler(src TopicSource, limit int) func(context.Context, Invoc
 		}
 		ts, err := src.ActiveTopics(ctx, limit)
 		if err != nil {
-			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
+			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError, Cause: err}
 		}
 		out := topicsOut{Topics: make([]topicOut, 0, len(ts))}
 		for _, t := range ts {

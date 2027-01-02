@@ -167,6 +167,11 @@ func (g *Graph) Topic(ctx context.Context, q capability.TopicQuery) (projection.
 			return projection.GraphTopic{}, false, fmt.Errorf("mcpdomain: graph topic scan: %w", err)
 		}
 		t.CaptureCount30d = int(n)
+		if q.Sources.Restrict {
+			// capture_count_30d is a stored cross-source counter: withheld (null
+			// on the wire), never a stale or zero value (design.md section 11.2).
+			t.CaptureCount30d, t.AggregatesWithheld = 0, true
+		}
 		found = true
 	}
 	trows.Close()

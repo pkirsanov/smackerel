@@ -10,6 +10,7 @@ import (
 
 	"github.com/smackerel/smackerel/internal/agent"
 	"github.com/smackerel/smackerel/internal/mcp/projection"
+	"github.com/smackerel/smackerel/internal/retrieval/routing"
 )
 
 type fakePeople struct {
@@ -28,7 +29,7 @@ func (f *fakePeople) Lookup(_ context.Context, q PersonQuery) (projection.Person
 
 func personDescriptor(t *testing.T, src PersonSource) Descriptor {
 	t.Helper()
-	ds, err := PersonManifest(PersonDeps{People: src, ToolTimeout: time.Second})
+	ds, err := PersonManifest(PersonDeps{People: src, CandidateLimit: 5, ToolTimeout: time.Second})
 	if err != nil {
 		t.Fatalf("PersonManifest: %v", err)
 	}
@@ -167,5 +168,79 @@ func TestPersonHandler_SchemaViolationsNotFoundAndErrors(t *testing.T) {
 	pr, err := pd.Handler(context.Background(), Invocation{Arguments: []byte(`{"name":"Ada"}`)})
 	if err != nil || len(pr.Links) != 0 {
 		t.Fatalf("PII-shaped id produced links %v err %v", pr.Links, err)
+	}
+}
+
+// F-109-AUD-13 / TP-04-07 (unit half) — an ambiguous name is a RESULT with
+// status "ambiguous" and only the three candidate fields, capped by
+// CandidateLimit; a unique name is "found"; not found is "not-found". It is not
+// an error and not a tool-error outcome.
+func TestPersonHandler_AmbiguousNameIsAResultWithCappedCandidates(t *testing.T) {
+	cands := []projection.PersonCandidate{{PersonID: "p1", DisplayName: "Ada", Organization: "A"}, {PersonID: "p2", DisplayName: "ADA", Organization: "B"}, {PersonID: "p3", DisplayName: "ada", Organization: "C"}}
+	amb := &fakePeopleFn{fn: func(PersonQuery) (projection.Person, bool, error) {
+		return projection.Person{PersonID: "SHOULD-NOT-LEAK", InteractionCount: 9}, true, &AmbiguousPersonError{Candidates: cands}
+	}}
+	ds, err := PersonManifest(PersonDeps{People: amb, CandidateLimit: 2, ToolTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := ds[0].Handler(context.Background(), Invocation{Arguments: []byte(`{"name":"ada"}`)})
+	if err != nil {
+		t.Fatalf("ambiguity must be a result, got error %v", err)
+	}
+	j, _ := json.Marshal(r.Content)
+	var out struct {
+		Found      bool             `json:"found"`
+		Status     string           `json:"status"`
+		Person     map[string]any   `json:"person"`
+		Candidates []map[string]any `json:"candidates"`
+	}
+	if err := json.Unmarshal(j, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Found || out.Status != "ambiguous" || len(out.Candidates) != 2 {
+		t.Fatalf("ambiguous result: %s", j)
+	}
+	for _, c := range out.Candidates {
+		if len(c) != 3 {
+			t.Fatalf("a candidate carries %d fields, want exactly person_id, display_name, organization: %v", len(c), c)
+		}
+	}
+	if strings.Contains(string(j), "SHOULD-NOT-LEAK") || out.Person != nil || strings.Contains(string(j), `"person"`) || len(r.Links) != 0 {
+		t.Fatalf("person data leaked alongside the candidates: %s links=%v", j, r.Links)
+	}
+
+	one := personDescriptor(t, &fakePeople{ok: true, p: projection.Person{PersonID: "p1", DisplayName: "Ada"}})
+	r, _ = one.Handler(context.Background(), Invocation{Arguments: []byte(`{"name":"ada"}`)})
+	if j, _ := json.Marshal(r.Content); !strings.Contains(string(j), `"status":"found"`) || !strings.Contains(string(j), `"found":true`) {
+		t.Fatalf("unique name: %s", j)
+	}
+	none := personDescriptor(t, &fakePeople{})
+	r, _ = none.Handler(context.Background(), Invocation{Arguments: []byte(`{"name":"ada"}`)})
+	if j, _ := json.Marshal(r.Content); !strings.Contains(string(j), `"status":"not-found"`) {
+		t.Fatalf("not found: %s", j)
+	}
+}
+
+type fakePeopleFn struct {
+	fn   func(PersonQuery) (projection.Person, bool, error)
+	last PersonQuery
+}
+
+func (f *fakePeopleFn) Lookup(_ context.Context, q PersonQuery) (projection.Person, bool, error) {
+	f.last = q
+	return f.fn(q)
+}
+
+// The credential's source predicate reaches the person service unchanged.
+func TestPersonHandler_PassesSourcePredicate(t *testing.T) {
+	src := &fakePeopleFn{fn: func(PersonQuery) (projection.Person, bool, error) { return projection.Person{}, false, nil }}
+	ds, _ := PersonManifest(PersonDeps{People: src, CandidateLimit: 2, ToolTimeout: time.Second})
+	_, err := ds[0].Handler(context.Background(), Invocation{Arguments: []byte(`{"person_id":"p"}`), Sources: routing.SourceFilter{Restrict: true, Allowed: []string{"s1"}}})
+	if err != nil || !src.last.Sources.Restrict || len(src.last.Sources.Allowed) != 1 || src.last.Sources.Allowed[0] != "s1" {
+		t.Fatalf("predicate not forwarded: %v %+v", err, src.last)
+	}
+	if _, err := PersonManifest(PersonDeps{People: src, ToolTimeout: time.Second}); err == nil || !strings.Contains(err.Error(), "mcp.graph_limit") {
+		t.Fatalf("a missing candidate bound must be refused: %v", err)
 	}
 }

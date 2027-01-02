@@ -136,10 +136,12 @@ func GraphManifest(d GraphDeps) ([]Descriptor, error) {
 			Output: Schema{"type": "object", "additionalProperties": false, "properties": map[string]any{
 				"found": map[string]any{"type": "boolean"},
 				"topic": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
-					"topic_id":          map[string]any{"type": "string"},
-					"name":              map[string]any{"type": "string"},
-					"lifecycle_state":   map[string]any{"type": "string"},
-					"capture_count_30d": map[string]any{"type": "integer"},
+					"topic_id":        map[string]any{"type": "string"},
+					"name":            map[string]any{"type": "string"},
+					"lifecycle_state": map[string]any{"type": "string"},
+					// Nullable: withheld (null) for a source-restricted credential.
+					"capture_count_30d":   map[string]any{"type": []any{"integer", "null"}},
+					"aggregates_withheld": map[string]any{"type": "boolean"},
 					"artifacts": map[string]any{"type": "array", "items": map[string]any{
 						"type": "object", "additionalProperties": false, "properties": map[string]any{
 							"artifact_id":     map[string]any{"type": "string"},
@@ -215,7 +217,7 @@ func graphNeighborsHandler(src GraphSource, limit int) func(context.Context, Inv
 		n, ok, err := src.Neighbors(ctx, NeighborQuery{NodeType: nodeType, NodeID: id, Limit: limit, Sources: inv.Sources})
 		if err != nil {
 			// A genuine error is a tool error, never "node not found".
-			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
+			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError, Cause: err}
 		}
 		if !ok {
 			return Result{Content: graphNeighborsOut{Neighbors: []projection.GraphNeighbor{}}}, nil
@@ -248,7 +250,7 @@ func graphTopicHandler(src GraphSource, limit int) func(context.Context, Invocat
 		}
 		t, ok, err := src.Topic(ctx, TopicQuery{ID: id, Name: name, Limit: limit, Sources: inv.Sources})
 		if err != nil {
-			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError}
+			return Result{}, &OutcomeError{Outcome: agent.OutcomeToolError, Cause: err}
 		}
 		if !ok {
 			return Result{Content: graphTopicOut{}}, nil

@@ -224,6 +224,17 @@ func getClient(ctx context.Context, q interface {
 	return c, nil
 }
 
+// clientActivitySQL is the operator's per-client ledger read (derived display
+// state, design section 10.7). It filters the ledger by client_id, which
+// mcp_audit_ledger_client_idx (migration 070) supports.
+const clientActivitySQL = `SELECT EXISTS (SELECT 1 FROM mcp_audit_ledger l
+ WHERE l.client_id = $1 AND l.outcome = 'authorized' AND (l.tool IS NULL OR l.tool NOT LIKE 'operator.%'))`
+
+// ClientActivityStatement returns the per-client ledger read so an integration
+// test can run EXPLAIN on exactly the statement the operator surface executes
+// (TP-08-12). Read-only text.
+func ClientActivityStatement() string { return clientActivitySQL }
+
 // Get returns one client with its active grants, active sources and derived state.
 func (s *Store) Get(ctx context.Context, id string) (View, error) {
 	c, err := getClient(ctx, s.db, id, false)
@@ -268,8 +279,7 @@ func (s *Store) Get(ctx context.Context, id string) (View, error) {
 		return View{}, fmt.Errorf("mcp registry: read sources: %w", err)
 	}
 	var active bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mcp_audit_ledger l
- WHERE l.client_id = $1 AND l.outcome = 'authorized' AND (l.tool IS NULL OR l.tool NOT LIKE 'operator.%'))`, id).Scan(&active); err != nil {
+	if err := s.db.QueryRow(ctx, clientActivitySQL, id).Scan(&active); err != nil {
 		return View{}, fmt.Errorf("mcp registry: read activity: %w", err)
 	}
 	v.Display = Derive(c.State, len(v.Grants) > 0, active)

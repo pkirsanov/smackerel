@@ -153,11 +153,18 @@ type Result struct {
 // RESULT type; the agent registry is never consumed (F-109-005).
 type OutcomeError struct {
 	Outcome agent.Outcome
+	// Cause is the underlying error of the failed call, for the SERVER log only
+	// (F-109-AUD-04). Error() never includes it, and the transport never writes
+	// it to the response or the ledger: a source error can carry row data or SQL.
+	Cause error
 }
 
 func (e *OutcomeError) Error() string {
 	return "mcp capability: domain call ended with outcome " + string(e.Outcome)
 }
+
+// Unwrap exposes the cause to errors.Is/As and to the server-side log.
+func (e *OutcomeError) Unwrap() error { return e.Cause }
 
 // Descriptor is one exported capability.
 type Descriptor struct {
@@ -168,11 +175,17 @@ type Descriptor struct {
 	RequiredScopes []Scope
 	RequiredData   []DataScope
 	Egress         EgressClass
-	Annotations    Annotations
-	Provenance     ProvenanceReq
-	Readiness      func(context.Context) Readiness
-	Timeout        time.Duration
-	Handler        func(context.Context, Invocation) (Result, error)
+	// DerivedAcrossSources marks a tool whose answer is a pre-synthesised or
+	// pre-aggregated value spanning every source (the daily brief, the active
+	// topic counters). Such a value cannot be filtered to a source allow-list
+	// after the fact, so a source-restricted credential is not offered the tool
+	// at all (design.md section 11.2, F-109-AUD-03). The zero value is false.
+	DerivedAcrossSources bool
+	Annotations          Annotations
+	Provenance           ProvenanceReq
+	Readiness            func(context.Context) Readiness
+	Timeout              time.Duration
+	Handler              func(context.Context, Invocation) (Result, error)
 }
 
 // Inventory is the D5 Tool Inventory: the complete set of names `/mcp` may
