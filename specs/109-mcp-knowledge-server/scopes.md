@@ -203,7 +203,7 @@ New items are all **unticked**. No ticked item is re-opened; claims that narrow 
 | AUD-16 issuer literal | none | the audit says "only if the repo convention is changed"; `design.md` §11 does not decide it; no item planned | none |
 | AUD-08 progress claims in `state.json` | none | not a plan item; `state.json` is not edited here (routed to `bubbles.implement` and `bubbles.validate` by the audit) | none |
 
-Open design question carried forward: the HTTP status for an oversize request body (`design.md` is silent; `TP-01-15` pins whatever `docs/API.md` documents). Routed to `bubbles.design`.
+Open design question carried forward: the HTTP status for an oversize request body (`design.md` is silent; `TP-01-15` and `TP-01-16` pin whatever `docs/API.md` documents). Routed to `bubbles.design`; see **OPD-109-OVERSIZE-STATUS-1** under Open Planning Decisions.
 
 ---
 
@@ -211,14 +211,14 @@ Open design question carried forward: the HTTP status for an oversize request bo
 
 | # | Scope | Surfaces | Depends On | Tests | Status |
 |---|---|---|---|---|---|
-| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 15 (8 unit, 5 integration, 2 e2e-api) | In Progress, 14 of 25 DoD ticked, 11 open from the 2027-01-02 audit-round packet (not certified) |
-| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 8 (4 unit, 3 integration, 1 e2e-api) | In Progress, 13 of 15 DoD ticked, 2 open from the audit-round packet (not certified) |
-| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 16 (4 unit, 8 integration, 4 e2e-api) | In Progress, 18 of 27 DoD ticked, 9 open from the audit-round packet (not certified) |
-| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 7 (2 unit, 3 integration, 2 e2e-api) | In Progress, 10 of 14 DoD ticked, 4 open from the audit-round packet (not certified) |
-| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 7 (2 unit, 3 integration, 2 e2e-api) | In Progress, 11 of 13 DoD ticked, 2 open from the audit-round packet (not certified) |
+| 01 | MCP Foundation | `internal/mcp/*`, `internal/auth`, `internal/metrics`, `cmd/core`, `config/` | — | 15 (8 unit, 5 integration, 2 e2e-api) | In Progress, 25 of 25 DoD ticked, 0 open (not certified; awaiting validate/audit) |
+| 02 | `context` Toolset + Discovery | `internal/mcp/capability`, `internal/mcp/authz` | 01 | 8 (4 unit, 3 integration, 1 e2e-api) | In Progress, 15 of 15 DoD ticked, 0 open (not certified; awaiting validate/audit) |
+| 03 | `memory-read` + Projection Enforcement | `internal/mcp/*`, `internal/retrieval/routing`, search domain service | 01, 02 | 16 (4 unit, 8 integration, 4 e2e-api) | In Progress, 27 of 27 DoD ticked, 0 open (not certified; awaiting validate/audit) |
+| 04 | `person-context` Toolset | `internal/mcp/capability`, person/entity service | 01, 02 | 7 (2 unit, 3 integration, 2 e2e-api) | In Progress, 14 of 14 DoD ticked, 0 open (not certified; awaiting validate/audit) |
+| 05 | `graph-read` Toolset + Step-Up Challenge | `internal/mcp/capability`, `internal/mcp/authz`, graph service | 01, 02, 04 | 7 (2 unit, 3 integration, 2 e2e-api) | In Progress, 13 of 13 DoD ticked, 0 open (not certified; awaiting validate/audit) |
 | 06 | `hospitality-read` Toolset (**BLOCKED**) | `internal/mcp/capability`, hospitality projection | 01, 02 | 4 (2 unit, 1 integration, 1 e2e-api) | **Blocked** |
-| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | In Progress, 24 of 25 DoD ticked, 1 open from the audit-round packet (not certified); OF-1..OF-5 runbook transferred to 08 |
-| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` + `internal/api` (audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md` | 01, 02, 03, 05 (design §10 closed D-08-1..D-08-7) | 13 (6 unit, 5 integration, 2 e2e-api) | In Progress, 21 of 29 DoD ticked, 8 open (not certified; 4 of them from the 2027-01-02 audit-round packet: migration 070, TP-08-12, TP-08-13, OF-5 step 4 wording); the open items are the canary suite, the rollback verification, the Shared Infrastructure Impact Sweep, the operator runbook and the `./smackerel.sh mcp` passthrough wrapper |
+| 07 | Docs, Release Packet, Config, Flag Bundles | `docs/`, `docs/releases/`, `config/` | 03, 04, 05 | 6 (3 unit, 1 integration, 2 e2e-api) | In Progress, 25 of 25 DoD ticked, 0 open (not certified; awaiting validate/audit); OF-1..OF-5 runbook transferred to 08 |
+| 08 | Operator Client, Credential, And Grant Surface | `cmd/core`, `internal/mcp/{registry,authz,audit,transport,mcptest}`, `internal/auth` + `internal/api` (audience allow-list only), `internal/db/migrations`, SST (`config/smackerel.yaml`, `config.sh`), `smackerel.sh`, `docs/Operations.md`, `docs/API.md` | 01, 02, 03, 05 (design §10 closed D-08-1..D-08-7) | 13 (6 unit, 5 integration, 2 e2e-api) | In Progress, 25 of 29 DoD ticked, 4 open (not certified); the open items are the canary suite, the rollback verification, the Shared Infrastructure Impact Sweep, the operator runbook and the `./smackerel.sh mcp` passthrough wrapper |
 | 09 | Flag-Projection Parity Guard (no production change) | `internal/config` (test only), `docs/Operations.md` | — | 3 (2 unit, 1 e2e-api) | In Progress, 8/8 DoD (not certified; awaiting validate/audit) |
 
 Total Test Plan rows: **79** (60 before the 2027-01-02 audit-round packet, plus 19 new rows: 7 in Scope 01, 1 in Scope 02, 6 in Scope 03, 2 in Scope 04, 1 in Scope 05, 2 in Scope 08; the 60 were 53 through Scope 07, 11 in Scope 08 and 3 in Scope 09). Each has a matching DoD item. Plus **18 standing regression DoD
@@ -249,7 +249,7 @@ files still use the old ids in comments and names; they are routed to their owne
 
 ## Scope 01: MCP Foundation — Credential, Authorizer, Projection, Refusal, Audit, Transport
 
-**Status:** In Progress (14 of 25 DoD ticked; 11 open from the 2027-01-02 audit-round packet, design.md section 11; implementation evidenced for the 14, not certified; awaiting bubbles.implement for the open items, then validate / audit)
+**Status:** In Progress (25 of 25 DoD ticked; the 11 items from the 2027-01-02 audit-round packet, design.md section 11, are now evidenced; not certified; awaiting validate / audit)
 **Depends On:** — (root scope; blocks 02, 03, 04, 05, 06, 07)
 **Foundation:** `foundation: true` — this is the capability foundation (`design.md` § Capability Foundation)
 **Resolves:** F-109-004 (missing `aud` claim — conformance blocker)
@@ -414,6 +414,7 @@ And the envelope reference names a heading that exists in docs/Operations.md
 | TP-01-13 | unit | `internal/mcp/transport/transport_test.go` failed-call test with a capturing `slog` handler | A handler whose source returns an error produces one server-side log record carrying the wrapped cause, client id, tool name and trace token; the response body and the ledger row contain none of the cause text. Adversarial: the shipped `failedCall` logs nothing and fails this. (SCN-109-037, F-109-AUD-04) | `./smackerel.sh test unit` |
 | TP-01-14 | unit | `internal/mcp/transport/transport_test.go` reading `docs/Operations.md` and `docs/API.md` | Every `reference:` heading any MCP surface can emit (execution-failure included) resolves to an existing heading in the named document. Adversarial: the shipped string `Read the MCP audit ledger` names no heading and fails. (scenario 109-037, F-109-AUD-05) | `./smackerel.sh test unit` |
 | TP-01-15 | integration | `tests/integration/mcp_audit_ledger_test.go` against the ephemeral stack | A body larger than `mcp.max_request_bytes` is refused with the response shape `docs/API.md` documents and no handler runs. Mutation: removing `http.MaxBytesReader` turns this red (it survived in the audit). (scenario 109-029, F-109-AUD-06) | `./smackerel.sh test integration` |
+| TP-01-16 | e2e-api | `tests/e2e/mcp/mcp_bounds_e2e_test.go` `TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030` against the live stack | **Regression E2E** — persistent scenario-specific regression for scenarios 109-029 and 109-030 (the bounds scenario and the gate-1 scenario): an oversize request body is refused with the documented shape (HTTP 200 + JSON-RPC -32600, null id) and writes no ledger row while a body exactly at `mcp.max_request_bytes` is served; an oversize recall query is invalid-params while the bound itself is served; the (limit+1)th call is 429 with `Retry-After`, writes no row and moves the rate-limit counter while another client is unaffected; a foreign `Origin` is refused 403 before credential work with no detail, no challenge and no row; each gate-1 denial moves its own reason counter by exactly one and writes no row. Bounds come from the live SST values, not literals. Also proves the broader e2e suite shows no green-to-red drift from this scope | `./smackerel.sh test e2e` |
 
 ### Definition of Done
 
@@ -730,32 +731,12 @@ And the envelope reference names a heading that exists in docs/Operations.md
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output lines selected for this item (nothing added); the full capture is in report.md section "bubbles.implement audit-round remediation (2027-01-02)", sub-section "`TP-01-10` integration test passes — per-client 429, no ledger row, other client unaffected (scenario 109-029)"
     ```text
     # DoD item this excerpt supports: `TP-01-10` integration test passes — per-client 429, no ledger row, other client unaffected (scenario 109-029)
-    # ./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)
+    # ./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log; rate-limit test only)
     === RUN   TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10
     --- PASS: TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10 (0.02s)
-    === RUN   TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12
-    --- PASS: TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12 (0.02s)
-    === RUN   TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15
-    --- PASS: TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (0.01s)
-    === RUN   TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    === RUN   TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
-    === RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
-    --- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
-    === RUN   TestMCPDocsEqualServedSet_TP_07_04
-    --- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
-    # (8 more raw lines in report.md)
-    # go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)
+    # go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward; limiter unit test)
     === RUN   TestRateLimit_PerClient429NoLedgerRow
     2027/01/02 17:27:02 WARN mcp request rate limited client_id=client-a retry_after_seconds=57
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
     2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
     ```
 - [x] `TP-01-11` unit test passes — one gate-1 denied counter increment per reason, zero ledger rows (scenario 109-030)
@@ -792,33 +773,16 @@ And the envelope reference names a heading that exists in docs/Operations.md
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output lines selected for this item (nothing added); the full capture is in report.md section "bubbles.implement audit-round remediation (2027-01-02)", sub-section "`TP-01-12` integration test passes — `Origin` refused with 403 before credential work (SCN-109-030)"
     ```text
     # DoD item this excerpt supports: `TP-01-12` integration test passes — `Origin` refused with 403 before credential work (SCN-109-030)
-    # ./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log)
+    # ./smackerel.sh remote-run test integration  (raw log from the test onward; log scratchpad/int-r3.log; origin test only)
     === RUN   TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12
     --- PASS: TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12 (0.02s)
-    === RUN   TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15
-    --- PASS: TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15 (0.01s)
-    === RUN   TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05
-    --- PASS: TestMCPContextTools_RealServiceOutputAndAuthorizedLedgerRows_TP_02_05 (0.01s)
-    === RUN   TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04
-    --- PASS: TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04 (0.01s)
-    === RUN   TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08
-    --- PASS: TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08 (0.01s)
-    === RUN   TestMCPDocsEqualServedSet_TP_07_04
-    --- PASS: TestMCPDocsEqualServedSet_TP_07_04 (0.01s)
-    === RUN   TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03
-    --- PASS: TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03 (0.04s)
-    # (8 more raw lines in report.md)
-    # go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward)
+    # go test -v -count=1 ./internal/mcp/transport/  (raw -v output from the test name onward; origin unit test)
     === RUN   TestTP_01_12_OriginRefusedBeforeCredentialWork
     2027/01/02 17:27:02 WARN mcp request refused reason=origin
     2027/01/02 17:27:02 WARN mcp request refused reason=origin
     2027/01/02 17:27:02 WARN mcp request refused reason=origin
     2027/01/02 17:27:02 WARN mcp request refused reason=origin
     --- PASS: TestTP_01_12_OriginRefusedBeforeCredentialWork (0.00s)
-    === RUN   TestRateLimit_PerClient429NoLedgerRow
-    2027/01/02 17:27:02 WARN mcp request rate limited client_id=client-a retry_after_seconds=57
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
-    2027/01/02 17:27:02 WARN mcp credential rejected reason=missing
     ```
 - [x] `TP-01-13` unit test passes — failed-call cause is logged server-side and absent from the wire (SCN-109-037, F-109-AUD-04)
   - **Evidence** — **Phase:** implement · **Claim Source:** executed · raw output lines selected for this item (nothing added); the full capture is in report.md section "bubbles.implement audit-round remediation (2027-01-02)", sub-section "`TP-01-13` unit test passes — failed-call cause is logged server-side and absent from the wire (SCN-109-037, F"
@@ -928,21 +892,16 @@ And the envelope reference names a heading that exists in docs/Operations.md
     # python3 scratchpad/mut109.py  (each mutation applied to the source, `go test -count=1` on the package, source restored)
     == M2 remove MaxBytesReader | exit 1
     --- FAIL: TestTP_01_15_OversizeBodyRefusedNoHandlerNoRow (0.00s)
-    FAIL
     FAIL	github.com/smackerel/smackerel/internal/mcp/transport	0.964s
-    FAIL
     == M3 limiter keyed globally | exit 1
     --- FAIL: TestRateLimit_PerClient429NoLedgerRow (0.00s)
-    FAIL
     FAIL	github.com/smackerel/smackerel/internal/mcp/transport	0.918s
-    FAIL
     == M4 drop Origin check | exit 1
     --- FAIL: TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered (0.00s)
     --- FAIL: TestTP_01_12_OriginRefusedBeforeCredentialWork (0.00s)
-    FAIL
     # (10 more raw lines in report.md)
     ```
-- [x] Scenario-specific regression E2E for the new behaviours (bounds, Origin, gate-1 counter) is added to the `/mcp` regression suite and the broader e2e suite passes (`./smackerel.sh test e2e`)
+- [x] `TP-01-16` Scenario-specific regression E2E for the new behaviours (bounds, Origin, gate-1 counter; scenarios 109-029 and 109-030) is added to the `/mcp` regression suite and the broader e2e suite passes (`./smackerel.sh test e2e`)
   - **Evidence** — **Phase:** test · **Claim Source:** executed · bubbles.test post-audit pass, 2027-01-02; the full capture and the mutation method are in report.md section "bubbles.test post-audit pass". Test: `tests/e2e/mcp/mcp_bounds_e2e_test.go` `TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030` (live stack, real HTTP, bounds from the generated test env, ledger from live Postgres, counters from live `/metrics`). The first block is the RED run with `MaxBytesReader` removed, the rate limiter keyed globally and the Origin check dropped (snapshot sha differs from HEAD); the second is GREEN on unmutated code with the whole `test e2e` lane exit 0 (336 PASS, 0 FAIL, baseline 335).
     ```text
     # RED: ./smackerel.sh remote-run test e2e  (tree mutated before snapshot, restored and sha256-verified after)
@@ -972,7 +931,7 @@ And the envelope reference names a heading that exists in docs/Operations.md
 
 ## Scope 02: `context` Toolset + Readiness-Filtered Deterministic Discovery
 
-**Status:** In Progress (13 of 15 DoD ticked; 2 open from the 2027-01-02 audit-round packet; implementation evidenced for the 13, not certified; awaiting bubbles.implement for the open items, then validate / audit)
+**Status:** In Progress (15 of 15 DoD ticked; the 2 audit-round items are now evidenced; not certified; awaiting validate / audit)
 **Depends On:** Scope 01 (the capability foundation)
 **Resolves:** F-109-005 (the general agent registry is not an MCP source of truth)
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, synthesis / lifecycle services
@@ -1027,7 +986,7 @@ Given client R is restricted to one source and client U holds no source restrict
 When each calls tools/list
 Then R does not see smackerel_daily_brief or smackerel_active_topics and U does
 When R calls smackerel_daily_brief directly
-Then the response bytes equal those for a tool name that is in no manifest, the ledger tool column is NULL, and no challenge is issued
+Then the response bytes equal those for a tool name that is in no manifest, the ledger records outcome unauthorized-toolset (tool-name column: see OPD-109-LEDGER-TOOL-1), and no challenge is issued
 ```
 
 ### Implementation Plan
@@ -1078,7 +1037,7 @@ Then the response bytes equal those for a tool name that is in no manifest, the 
 | TP-02-05 | integration | `internal/mcp` against the ephemeral test stack | `context.get_daily_brief` and `context.get_active_topics` return real synthesis/lifecycle output — not a constant — and | `./smackerel.sh test integration` |
 | TP-02-06 | e2e-api | `tests/e2e/mcp/mcp_context_e2e_test.go` `./smackerel.sh test e2e` | **Regression E2E** — persistent scenario-specific regression for scenario 109-003 and SCN-109-004 against the live stack: repeated `tools/list` calls on distinct connections stay byte-identical for the same credential, and none of the 19 `agent.All()` non-capabilities ever appears in the served manifest. Fails if discovery regains a `range`-over-map ordering or if the manifest is ever re-derived from the general agent registry; also proves the broader e2e suite shows no green→red drift from this scope | `./smackerel.sh test e2e` |
 | TP-02-07 | unit | `internal/mcp/capability/context_test.go` `internal/mcp/capability` tool-name conformance test | The set of `Descriptor.ID` values equals the `spec.md` D5 Tool Inventory by **two-way set equality**; every name satisfies T1 (1–128 chars, `^[A-Za-z0-9_.-]+$`, unique, case-sensitive); and the manifest slice order equals the inventory row order (T2). Adversarial: registration of a well-formed name that is **absent from the inventory** must be refused — the natural implementation accepts any handler a developer registers, which passes a "names are well-formed" test and fails this one (SCN-109-020) | `./smackerel.sh test unit` |
-| TP-02-08 | integration | `tests/integration/mcp_context_toolset_test.go` against the ephemeral stack (two restricted credentials: one source row, and the empty allow-list row case; one unrestricted) | Restricted clients see neither `smackerel_daily_brief` nor `smackerel_active_topics` in `tools/list`; a direct call is byte-identical to a call of a nonexistent tool name (modulo trace token); the ledger row has `tool` NULL; the unrestricted client still sees both. Mutation: dropping the `DerivedAcrossSources` predicate turns it red. (SCN-109-031) | `./smackerel.sh test integration` |
+| TP-02-08 | integration | `tests/integration/mcp_context_toolset_test.go` against the ephemeral stack (two restricted credentials: one source row, and the empty allow-list row case; one unrestricted) | Restricted clients see neither `smackerel_daily_brief` nor `smackerel_active_topics` in `tools/list`; a direct call is byte-identical to a call of a nonexistent tool name (modulo trace token); the ledger row records `outcome=unauthorized-toolset` (the tool-name column is the subject of the open ruling **OPD-109-LEDGER-TOOL-1**: `design.md` §11.2 says NULL, the D5 ledger-naming rule in §10.6 and the implementation record the in-inventory name); the unrestricted client still sees both. The operator-side reason (`Decision.Operator`) names the source-restriction axis, not a missing grant, and an ungranted toolset still reports a missing grant: `internal/mcp/authz/post_audit_test.go` `TestTP_02_08_OperatorReasonNamesTheSourceRestrictionAxis`. Mutation: dropping the `DerivedAcrossSources` predicate turns the integration test red; dropping the `operatorReason` arm turns the unit test red. (SCN-109-031) | `./smackerel.sh test integration` |
 
 ### Definition of Done
 
@@ -1287,7 +1246,7 @@ Then the response bytes equal those for a tool name that is in no manifest, the 
 
 ## Scope 03: `memory-read` Over The Spec-095 Executor + Projection Enforcement
 
-**Status:** In Progress (18 of 27 DoD ticked; 9 open from the 2027-01-02 audit-round packet; implementation evidenced for the 18, not certified; D2 conformance of the recall matching channel is not established until TP-03-11 to TP-03-14 pass)
+**Status:** In Progress (27 of 27 DoD ticked; the 9 audit-round items, including TP-03-11 to TP-03-14 (D2 conformance of the recall matching channel), are now evidenced; not certified; awaiting validate / audit)
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Resolves:** UX-F-001 (via `design.md` §4); mitigates F-109-002; honors F-109-006
 **Surfaces:** `internal/mcp/{capability,authz,projection}`, `internal/retrieval/routing`, the search domain service
@@ -1853,7 +1812,7 @@ And a server-side log record names the artifact id and the decode failure withou
 
 ## Scope 04: `person-context` Toolset
 
-**Status:** In Progress (10 of 14 DoD ticked; 4 open from the 2027-01-02 audit-round packet; implementation evidenced for the 10, not certified; awaiting bubbles.implement for the open items, then validate / audit)
+**Status:** In Progress (14 of 14 DoD ticked; the 4 audit-round items are now evidenced; not certified; awaiting validate / audit)
 **Depends On:** Scope 01 (the capability foundation), Scope 02
 **Surfaces:** `internal/mcp/capability`, person/entity domain service
 
@@ -2159,7 +2118,7 @@ And a lookup by person_id is never ambiguous
 
 ## Scope 05: `graph-read` Toolset + Scope-Minimized Step-Up Challenge
 
-**Status:** In Progress (11 of 13 DoD ticked; 2 open from the 2027-01-02 audit-round packet; implementation evidenced for the 11, not certified; awaiting bubbles.implement for the open items, then validate / audit)
+**Status:** In Progress (13 of 13 DoD ticked; the 2 audit-round items are now evidenced; not certified; awaiting validate / audit)
 **Depends On:** Scope 01 (the capability foundation), Scope 02, Scope 04
 **Surfaces:** `internal/mcp/capability`, `internal/mcp/authz`, knowledge-graph domain service
 
@@ -2524,7 +2483,7 @@ And no fabricated external reference is emitted
 
 ## Scope 07: Documentation, Release Packet, Configuration, And Flag Bundles
 
-**Status:** In Progress (24 of 25 DoD ticked; 1 open from the 2027-01-02 audit-round packet; not certified; awaiting validate/audit)
+**Status:** In Progress (25 of 25 DoD ticked; the audit-round item is now evidenced; not certified; awaiting validate/audit)
 **Status note:** The OF-1..OF-5 runbook DoD item was **transferred to Scope 08** by the plan packet of 2027-01-01: the operator surface it documents does not exist (verified in code, see Scope 08 *Verified Gap*), so it cannot be written truthfully here. The transfer is not a deferral out of the plan: Scope 08 owns it, and `spec.md` §15's `docs/Operations.md` row stays unsatisfied until Scope 08 is Done.
 **Depends On:** Scope 03, Scope 04, Scope 05 (all transitively on the Scope 01 capability foundation)
 **Sources:** `spec.md` §15 (documentation / configuration / flag contract), §16 (principle alignment), §17 (release train)
@@ -3162,7 +3121,7 @@ And no document claims a capability the running server does not serve
 
 ## Scope 08: Operator Client, Credential, And Grant Surface
 
-**Status:** In Progress (21 of 29 DoD ticked, 8 open: 4 from the earlier audit and 4 from the 2027-01-02 audit-round packet; not certified)
+**Status:** In Progress (25 of 29 DoD ticked, 4 open: the canary suite, the rollback verification, the Shared Infrastructure Impact Sweep, the operator runbook / `./smackerel.sh mcp` wrapper items; not certified)
 **Status note:** The design blocker is closed: `design.md` §10 (recorded 2027-01-01 by `bubbles.design`, commit `0ba4f6e4`) decides D-08-1..D-08-6 and adds D-08-7 and F-109-D3-REVERSE. Migration number confirmed against `origin/main` on 2027-01-01: `068_mcp_audit_ledger.sql` is the highest, so the new migration is `069_mcp_client_registry.sql`.
 **Depends On:** Scope 01, Scope 02, Scope 03, Scope 05 (the authorizer, the three grant kinds, the ledger, `memory-read` and `graph-read` must exist for the surface to grant them). Scope 06 is not a dependency: `hospitality-read` is granted through the same surface and reports inert ("exports no tools in this build").
 **Sources:** `spec.md` §8.1 (`MCPClient`, `Grant`, lifecycle `registered → credentialed → granted → active → revoked`), §9A.3 OF-1..OF-5, F-109-OF2-AMEND, §2 Failure Condition (no flow may need a hand-edited config file), §15 (`docs/Operations.md` row); `design.md` §4, §5 (gate order), §10 (the decisions this scope implements), §11 (ledger).
@@ -4041,3 +4000,7 @@ If authorized, the implementation is owed by `bubbles.devops` with `bubbles.trai
    The owner may instead declare source restriction test-only, in which case `AllowedSources` is deleted from `Credential` and the table and commands are dropped from Scope 08. Scope 08 plans the table as designed until that is decided.
 4. **SCN-109-013 / SCN-109-014 acceptance status.** `spec.md` §7 authors both as acceptance scenarios, while D5 sets `memory-write` to `off (later)` and §13 (Non-Goals) does not name it. The plan follows D5, so no scope delivers them (see the Scope Table note).
    The spec should either exclude both scenarios from this release's acceptance or name a re-open trigger for `memory-write`, as D4b does for OAuth. Routed to `bubbles.analyst`; `spec.md` is not edited here.
+
+**OPD-109-OVERSIZE-STATUS-1 — routed to `bubbles.design`; not resolved here.** A request body larger than `mcp.max_request_bytes` is refused today with HTTP 200 and JSON-RPC error `-32600` (null id), with no handler run and no ledger row; `TP-01-15` and `TP-01-16` pin that shape and `docs/API.md` documents it. `design.md` §11.3 names the bound but not the HTTP status, and HTTP 413 is the conventional alternative. The ruling needed from `bubbles.design`: keep 200 + `-32600` (a JSON-RPC transport convention, uniform with the other protocol-level refusals) or move to 413. If it moves, `TP-01-15`, `TP-01-16`, `docs/API.md` and the transport change together; until ruled, the tests assert the shipped, documented shape.
+
+**OPD-109-LEDGER-TOOL-1 — routed to `bubbles.design`; not resolved here.** The ledger `tool` value for a source-restricted client calling a derived tool (`smackerel_daily_brief`, `smackerel_active_topics`). `design.md` §11.2 says "tool NULL in the ledger". The same design's ledger-naming rule (§10.6: "an invocation of a name outside the D5 inventory records `tool = NULL`", which keeps `operator.*` unforgeable) covers only names outside the inventory, and a derived tool is inside it. The implementation records `outcome=unauthorized-toolset` with the in-inventory tool name. The design text therefore conflicts with its own rule, so the plan does not adopt the implemented behaviour silently: the wire bytes are unaffected (byte-identical to an unknown name either way), and only the ledger column differs. The ruling needed: either amend §11.2 to "in-inventory tool name, outcome `unauthorized-toolset`" (the implementation stands, and `TP-02-08` and Gherkin SCN-109-031 are then reworded to say so), or require NULL (the implementation changes, with the counter-parity filter `tool IS NULL OR tool NOT LIKE 'operator.%'` unaffected). `OD-109-OWNER-1` and `OQ-SC05-1` remain open and are untouched.

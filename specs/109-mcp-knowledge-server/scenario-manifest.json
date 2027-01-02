@@ -7,7 +7,7 @@
   "generatedAt": "2027-01-01T00:00:00Z",
   "workflowMode": "product-to-planning",
   "statusCeiling": "specs_hardened",
-  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-017 through SCN-109-026 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to. Revised 2027-01-01 after design.md section 10: Scope 08 ready (P06-P08 unblocked, P09 added), Scope 09 added (P10); Scope 06 remains blocked on BUG-019-003. This manifest version records no behaviorTraits/obligations. Revised 2027-01-02 by bubbles.plan (routed from bubbles.validate, F-109-V-*): added requiredTestType, primaryTestPlanRow, linkedTests (authored tests verified to exist by grep), evidenceRefs (report.md headings with line numbers), scopeRef; SCN-109-027 and SCN-109-028 record the two Scope 04 Gherkin blocks that were slices of SCN-109-003 and SCN-109-004; SCN-109-013 and SCN-109-014 moved out of scenarios[] into specifiedNotDelivered[] (D5): the traceability guard requires every manifest scenario to be authored in a scope, and no scope delivers them. schemaVersion 1 (the reader in scenario-reference-reader.py requires it once scopes.md carries Gherkin scenarios). The SCN-109-P* ids were renumbered SCN-109-017..028 because the reader accepts only SCN-<feature>-<digits>; the old id is kept in formerId. The v2 obligation schema (behaviorTraits, obligations, testMechanism) is not authored here. Revised 2027-01-02 (second packet) by bubbles.plan from design.md section 11: SCN-109-029 to SCN-109-039 added as planned scenarios with plannedTests only (no linkedTests: none of the new tests is authored yet); the specifiedNotDelivered evidenceRefs now cite the renamed report.md heading 'Specified, Not Delivered (Decision D5)'. Owner approved the SST values on 2027-01-02 (scopes.md Owner Decision Record).",
+  "note": "Contract entries only. No scenario has been executed; this packet is planning-only and claims no test evidence. SCN-109-001 through SCN-109-016 originate in spec.md section 7. SCN-109-017 through SCN-109-026 are plan-derived because spec.md section 7 authors no documentation, release, tool-name or resource scenario; each names the exact spec.md requirement it traces to. Revised 2027-01-01 after design.md section 10: Scope 08 ready (P06-P08 unblocked, P09 added), Scope 09 added (P10); Scope 06 remains blocked on BUG-019-003. This manifest version records no behaviorTraits/obligations. Revised 2027-01-02 by bubbles.plan (routed from bubbles.validate, F-109-V-*): added requiredTestType, primaryTestPlanRow, linkedTests (authored tests verified to exist by grep), evidenceRefs (report.md headings with line numbers), scopeRef; SCN-109-027 and SCN-109-028 record the two Scope 04 Gherkin blocks that were slices of SCN-109-003 and SCN-109-004; SCN-109-013 and SCN-109-014 moved out of scenarios[] into specifiedNotDelivered[] (D5): the traceability guard requires every manifest scenario to be authored in a scope, and no scope delivers them. schemaVersion 1 (the reader in scenario-reference-reader.py requires it once scopes.md carries Gherkin scenarios). The SCN-109-P* ids were renumbered SCN-109-017..028 because the reader accepts only SCN-<feature>-<digits>; the old id is kept in formerId. The v2 obligation schema (behaviorTraits, obligations, testMechanism) is not authored here. Revised 2027-01-02 (second packet) by bubbles.plan from design.md section 11: SCN-109-029 to SCN-109-039 added as planned scenarios with plannedTests only (no linkedTests: none of the new tests is authored yet); the specifiedNotDelivered evidenceRefs now cite the renamed report.md heading 'Specified, Not Delivered (Decision D5)'. Owner approved the SST values on 2027-01-02 (scopes.md Owner Decision Record). Revised 2027-01-02 (third packet) by bubbles.plan: SCN-109-029, SCN-109-030 and SCN-109-031 gained linkedTests (each verified by grep); TP-01-16 (tests/e2e/mcp/mcp_bounds_e2e_test.go) added to SCN-109-029/030 expectedTests; their plannedTests entries (stale 'not yet authored') removed. Scenario status stays planned (no certification here).",
   "scenarios": [
     {
       "id": "SCN-109-001",
@@ -1583,6 +1583,11 @@
           "id": "TP-01-15",
           "category": "integration",
           "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-01-16",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
         }
       ],
       "requiredTestType": "integration",
@@ -1591,21 +1596,26 @@
       "evidenceRefs": [
         "report.md#L2628 bubbles.audit findings table (F-109-AUD rows)"
       ],
-      "plannedTests": [
+      "linkedTests": [
         {
-          "path": "tests/integration/mcp_audit_ledger_test.go",
-          "title": "TestMCPBounds_OversizeRecallQueryRefusedBeforeSQL_TP_01_09 (TP-01-09, not yet authored)",
-          "type": "integration"
+          "file": "tests/integration/mcp_audit_ledger_test.go",
+          "type": "integration",
+          "title": "TestMCPBounds_OversizeRecallQueryRefusedBeforeDataSource_TP_01_09"
         },
         {
-          "path": "tests/integration/mcp_audit_ledger_test.go",
-          "title": "TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10 (TP-01-10, not yet authored)",
-          "type": "integration"
+          "file": "tests/integration/mcp_audit_ledger_test.go",
+          "type": "integration",
+          "title": "TestMCPBounds_PerClientRateLimit429NoLedgerRow_TP_01_10"
         },
         {
-          "path": "tests/integration/mcp_audit_ledger_test.go",
-          "title": "TestMCPBounds_OversizeBodyRefusedNoHandler_TP_01_15 (TP-01-15, not yet authored)",
-          "type": "integration"
+          "file": "tests/integration/mcp_audit_ledger_test.go",
+          "type": "integration",
+          "title": "TestMCPBounds_OversizeBodyRefusedWithDocumentedShape_TP_01_15"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_bounds_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030"
         }
       ]
     },
@@ -1631,6 +1641,11 @@
           "id": "TP-01-12",
           "category": "integration",
           "command": "./smackerel.sh test integration"
+        },
+        {
+          "id": "TP-01-16",
+          "category": "e2e-api",
+          "command": "./smackerel.sh test e2e"
         }
       ],
       "requiredTestType": "integration",
@@ -1639,16 +1654,21 @@
       "evidenceRefs": [
         "report.md#L2628 bubbles.audit findings table (F-109-AUD rows)"
       ],
-      "plannedTests": [
+      "linkedTests": [
         {
-          "path": "internal/mcp/transport/transport_test.go",
-          "title": "TestGate1DeniedCounter_OnePerReasonZeroLedgerRows_TP_01_11 (TP-01-11, not yet authored)",
-          "type": "unit"
+          "file": "internal/mcp/transport/audit_round_test.go",
+          "type": "unit",
+          "title": "TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered"
         },
         {
-          "path": "tests/integration/mcp_audit_ledger_test.go",
-          "title": "TestMCPBounds_OriginRefused403_TP_01_12 (TP-01-12, not yet authored)",
-          "type": "integration"
+          "file": "tests/integration/mcp_audit_ledger_test.go",
+          "type": "integration",
+          "title": "TestMCPBounds_OriginRefusedBeforeCredentialWork_TP_01_12"
+        },
+        {
+          "file": "tests/e2e/mcp/mcp_bounds_e2e_test.go",
+          "type": "e2e-api",
+          "title": "TestE2E_MCP_BoundsOriginGate1Regression_SCN_109_029_030"
         }
       ]
     },
@@ -1676,11 +1696,16 @@
       "evidenceRefs": [
         "report.md#L2628 bubbles.audit findings table (F-109-AUD rows)"
       ],
-      "plannedTests": [
+      "linkedTests": [
         {
-          "path": "tests/integration/mcp_context_toolset_test.go",
-          "title": "TestMCPContext_RestrictedClientNotOfferedBriefOrTopics_TP_02_08 (TP-02-08, not yet authored)",
-          "type": "integration"
+          "file": "tests/integration/mcp_context_toolset_test.go",
+          "type": "integration",
+          "title": "TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08"
+        },
+        {
+          "file": "internal/mcp/authz/post_audit_test.go",
+          "type": "unit",
+          "title": "TestTP_02_08_OperatorReasonNamesTheSourceRestrictionAxis"
         }
       ]
     },
