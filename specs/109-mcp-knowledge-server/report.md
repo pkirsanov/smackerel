@@ -4081,6 +4081,121 @@ Guards re-run after this pass's edits (new e2e test, new authz unit test, this s
 
 Blockers to spec-level done: Scope 06 Blocked (BUG-019-003); Scope 08 four open DoD items; owner decisions OD-109-OWNER-1 and OQ-SC05-1 open (not decided here); scenario states are PLANNED because no receipt log exists; audit verdict on record is REWORK_REQUIRED with no re-audit; phase records for regression, simplify, gaps, harden, stabilize, security, chaos, docs, validate, audit absent.
 
+## bubbles.audit re-audit (2027-01-02, HEAD d6da6a81, Scopes 01-05, 07, 08, 09; 06 Blocked)
+
+**Phase:** audit. **Agent:** bubbles.audit. **Mode:** read-only on code, state.json and certification.*; this section of `report.md` is the only artifact written. **Profile:** `delivery-completion-v1`. **Certification:** none issued. Specs 114-118 untouched.
+
+**Verdict: REWORK_REQUIRED (delivery).** The HIGH finding (F-109-AUD-02) is closed and proven by mutation; the security spine stands. The delivery is still not shippable because Scope 08 keeps four open DoD items (F-109-AUD-01, unchanged) and the re-audit found one new medium defect (F-109-AUD2-01) that defeats the query-length bound delivered for F-109-AUD-07. No fabrication and no evidence-integrity violation was found.
+
+Binding: the dispatch echo (sessionId wf109-20261216, decisionId rb:wf109-20261216:1, controlRevision 1) was taken as stated; `repository-binding.sh validate-packet` needs `--session-control-file`, which this invocation was not given (F-109-AUD2-10, carries F-109-AUD-17).
+
+### How this was verified (independent of the implementer)
+
+- Read: `internal/mcpdomain/{corpus,person,graph}.go`, `internal/mcp/transport/transport.go`, `internal/mcp/authz/authz.go`, `internal/mcp/capability/{memory,context}.go`, `internal/mcp/projection/{person,graph}.go`, `internal/metrics/mcp.go`, `cmd/core/wiring_mcp.go`, `scripts/commands/config.sh`, `config/smackerel.yaml`, migration `070`, `docs/API.md` (Request limits section), `docs/Operations.md` (OF-4, metrics), design.md 11.x.
+- Guards: `artifact-lint.sh specs/109-mcp-knowledge-server` -> `Artifact lint PASSED.`; `traceability-guard.sh` -> `RESULT: PASSED (0 warnings)`. `git status` empty at start and at end of the audit; `HEAD == origin/main == d6da6a81` (fetched).
+- Supplementary host check (ad hoc, not a repo lane): `go test -count=1 ./internal/mcp/... ./internal/mcpdomain/...` on a `git archive HEAD` copy: every package `ok` (mcp, audit, authz, capability, projection, refusal, registry, registry/opcli, transport, mcpdomain). Integration and e2e lanes were NOT re-run here (no remote stack run in this audit); their results are taken from the bubbles.test post-audit section and marked as such below.
+- Mutation spot-checks, run only on the archive copy (repo files unchanged, verified by `git status`):
+
+| Mutation (archive copy) | Result |
+|---|---|
+| Origin check neutralised (`&& false`) | KILLED: `TestTP_01_11_Gate1DenialsAreCountedByReasonAndNeverLedgered`, `TestTP_01_12_OriginRefusedBeforeCredentialWork` |
+| Limiter window never expires | KILLED: `TestRateLimit_PerClient429NoLedgerRow` |
+| Limiter block moved AFTER `io.ReadAll` (429 no longer before body read) | **SURVIVED** at unit level (F-109-AUD2-02) |
+| `Retry-After` 1 s floor removed | **SURVIVED** at unit level (F-109-AUD2-02) |
+| Topic `AggregatesWithheld` set false | SURVIVED at unit level; covered only by integration `TP-05-07` (SQL/DB path, by design) |
+| Padded recall query (900000 spaces + `pricing` + 100000 spaces) into `recallHandler(src, 10, 256)` | no refusal; the source spy received `len(q.Query) = 1000007` (F-109-AUD2-01) |
+
+The mutations that the bubbles.test pass already ran (content_raw in predicate and ORDER BY, MaxBytesReader, global limiter key, failed-call log, DerivedAcrossSources, resolver ClientID) were not repeated; their results are taken from that section.
+
+### One-to-one disposition of the prior findings
+
+| Prior ID | Disposition | Evidence |
+|---|---|---|
+| F-109-AUD-01 | **STILL OPEN** (blocking) | `scopes.md` lines 3382, 3664, 3666, 3684 are still `- [ ]`; Scope 08 status "25 of 29 DoD ticked". `state.json` `scope08Progress` now agrees (25/29, four listed). Needs a live `./smackerel.sh mcp` run, a rollback verification, a corrected Shared Infrastructure clause and an executed OF-1..OF-5 runbook. |
+| F-109-AUD-02 (HIGH) | **CLOSED** | `internal/mcpdomain/corpus.go:54-69` (`recallIDsSQL`): predicate and ORDER BY reference `title` and `summary` only; `content_raw` is absent from the statement. Tests `TP-03-11..15`; mutations M1 and M2 killed (bubbles.test section). `docs/API.md` states recall matches title and summary only. |
+| F-109-AUD-03 | **CLOSED, residual F-109-AUD2-06 and -07** | `authz.go:293,341,377` (`DerivedAcrossSources && SourceRestricted()` in Gate2, operatorReason, GrantedStatuses), set on `context.go:109,131`; `personSQL` recomputes `artifact_count` in SQL with the source predicate (`LEFT JOIN artifacts`, NULL source fails `ANY`); `person.go` and `graph.go:169-173` withhold aggregates; `projection/person.go` `MarshalJSON` emits JSON `null` plus `aggregates_withheld:true`, matching design 11.2. `TP-02-08`, `TP-04-06`, `TP-05-07` (integration results from bubbles.test). M7a, M7c, M8b killed; M7b and M8a closed by the new tests. |
+| F-109-AUD-04 | **CLOSED** | `transport.go:failedCall` logs `slog.Error("mcp tool call failed", client_id, toolset, tool, outcome, trace_token, request_id, cause)`; cause is not on the wire or in the ledger. `TP-01-13`, M6 killed. New low issue on the logged `request_id` field: F-109-AUD2-03. |
+| F-109-AUD-05 | **CLOSED** | `transport.go` `ExecutionFailureReference = docs/Operations.md — "Reading the audit ledger (OF-4)"`; heading exists at `docs/Operations.md:5930`; `TP-01-14`. Doc gap on where the cause lives: F-109-AUD2-04. |
+| F-109-AUD-06 | **CLOSED** | `transport.go:235` `http.MaxBytesReader`; `TP-01-15` and e2e `SCN_109_029_030`; M3 killed; `docs/API.md` request-limits section states the 200 / -32600 / null-id shape. |
+| F-109-AUD-07 | **PARTLY CLOSED, reopened as F-109-AUD2-01** | Delivered and verified: SST keys fail loud (`wiring_mcp.go:171-187`, `config.sh:1984-1986` and `:?` at `2935-2937`, no `:-` default for any MCP key), recall `maxLength` generated from the key (`memory.go:150`), per-client limiter, indexes in 070. Not delivered: the bound is checked on the trimmed query but the untrimmed query is sent to SQL (`memory.go:241` checks the trimmed `q`, `memory.go:257` passes `Query: in.Query`), so the bound is bypassable with whitespace padding up to `max_request_bytes`. |
+| F-109-AUD-08 | **CLOSED** | `state.json` `execution.scope0xProgress` and `certification.scopeProgress` reconciled by commit d6da6a81; Scope 08 lists its four open items; counts match `scopes.md` (25/29). |
+| F-109-AUD-09 | **CLOSED** | design.md 10.0 rows relabelled Historical (commit 67e64e77). Not re-opened. |
+| F-109-AUD-10 | **CLOSED as decided; residual accepted per design 11.4** | `070_mcp_audit_round_hardening.sql`: ledger `(client_id, ts DESC)` index, `BEFORE TRUNCATE` triggers on the three registry tables (function `reject_mcp_registry_delete` raises unconditionally, so it works for the statement-level TRUNCATE trigger), `BEFORE UPDATE` trigger blocks `revoked_at` non-NULL to NULL; `TP-08-12` and integration mutation M10 (bubbles.test). The app role can still DISABLE/DROP triggers: accepted residual (design 11.4, 11.5). Note F-109-AUD2-08. |
+| F-109-AUD-11 | **CLOSED** | `metrics/mcp.go:68-77` `MCPGate1Denied{reason}`; the reason set is the closed six-value list (`missing`, `wrong-audience`, `client-not-active`, `invalid`, `registry-unavailable`, `origin`) pre-registered in `init`; `gate1Reason` returns only those five and `reasonOrigin` is a constant, so label cardinality is fixed at 6. `docs/Operations.md:5915,5954`. `TP-01-11`. |
+| F-109-AUD-12 | **CLOSED** | `corpus.go:165-190` logs artifact id and failure class (never the stored value) for undecodable topics and entities; `TP-03-16`. |
+| F-109-AUD-13 | **CLOSED** | `personSQL` `ORDER BY p.id LIMIT 2`; `Lookup` returns `AmbiguousPersonError` with three candidate fields; `TP-04-07`; documented in `docs/API.md`. |
+| F-109-AUD-14 | **CLOSED** | `TP-08-13` `TestTP_08_13_ResolverAnsweringForAnotherClientIsRefusedAsBadToken`; M9 killed. |
+| F-109-AUD-15 | **CLOSED (Origin) and ACCEPTED RESIDUAL (batch)** | Origin check `transport.go` (before `Verify`, 403 with no detail, counted under `origin`), `TP-01-12`, MB killed in this audit; batch arrays accepted per design 11.4 and stated in `docs/API.md`. Note F-109-AUD2-08. |
+| F-109-AUD-16 | **ACCEPTED RESIDUAL** | Issuer literal follows the repo-wide convention; unchanged; not an MCP regression. |
+| F-109-AUD-17 | **STILL OPEN (process)** | See F-109-AUD2-10. |
+
+### New findings (F-109-AUD2-NN)
+
+| ID | Severity | Location | Finding | Route |
+|---|---|---|---|---|
+| F-109-AUD2-01 | medium | `internal/mcp/capability/memory.go:241,257` (`recallHandler`), `internal/mcpdomain/memory.go:74-76`, `corpus.go` `VagueRecallFor` | The length bound is enforced on `q := strings.TrimSpace(in.Query)` but the call passes `Query: in.Query` (untrimmed), and the schema `maxLength` is not enforced server-side (the handler is the control). A query of 900000 spaces, `pricing` and 100000 spaces passes the bound (spy source saw 1000007 bytes) and reaches SQL as `$1`/`$2` (trigram `%`, two `ILIKE`, `websearch_to_tsquery`) at up to `max_request_bytes`, which is the DoS vector F-109-AUD-07 set out to close. The existing test comment "padding cannot smuggle the bound" (`memory_test.go:273`) checks only that a padded short query is accepted, not what the source receives. | bubbles.implement (pass the trimmed `q` to the source), bubbles.test (adversarial: source spy asserts the received query is trimmed and within the bound) |
+| F-109-AUD2-02 | low | `transport.go` limiter placement; `transport_test.go` | Unit-level survivors: moving the limiter after `io.ReadAll` (design 11.3 says 429 is decided before the body is read) and removing the `Retry-After` 1 s floor both leave the unit suite green. The ordering is unpinned below the e2e lane. | bubbles.test |
+| F-109-AUD2-03 | low | `transport.go:failedCall`, field `request_id` | The log field is the raw client-supplied JSON-RPC `id` (`json.RawMessage`), unbounded up to `mcp.max_request_bytes` (1 MiB), so one authenticated client can make a single log record 1 MiB (30 per minute per client). No secret, token or PII is logged anywhere on the failure path (`cause` is a wrapped source error; bearer and credential are not logged; `dec.Operator` carries no client text). | bubbles.implement (truncate or omit the id in the log) |
+| F-109-AUD2-04 | low | `docs/Operations.md` OF-4, `transport.go` remediation text | The envelope tells the client to "read the MCP audit ledger for this client", but the ledger holds only the closed outcome; the cause is in the core log line `mcp tool call failed`, which the doc never names (`grep` in `docs/` is empty). The reference resolves, but it points the operator to the wrong place for the cause. | bubbles.docs |
+| F-109-AUD2-05 | low | `docs/API.md` Failure semantics table | The table lists no HTTP-level outcomes added this round: `403` (Origin), `429` (plain-text body, not JSON-RPC, with `Retry-After`), `503` (registry unreadable). The Request-limits section covers 403 and 429 but not the non-JSON body or 503. | bubbles.docs |
+| F-109-AUD2-06 | medium (decision) | `opcli.go` `source remove`; `authz.go:131` `SourceRestricted() = len(AllowedSources) > 0` | Removing the last active source of a client silently turns a source-restricted client into an UNRESTRICTED one (whole corpus, plus the two derived tools reappear). That is the design 11.2 definition of "unrestricted", but the operator gets no warning or confirmation (`opcli.go:728-735` prints "source ... removed"), so a narrowing step can widen access. | bubbles.design (ratify or require a guard), then bubbles.implement / bubbles.docs |
+| F-109-AUD2-07 | low (decision) | `personSQL`, `topicSQL`, `nodeSQL` | People and topics are not source-scoped entities: a source-restricted client can resolve any person (name, organization, and ambiguous-candidate lists) and any topic (name, state), including those that exist only through other sources; only artifact-derived counts and lists are filtered. Not covered by design 11.2. | bubbles.design (ratify or scope) |
+| F-109-AUD2-08 | low | `transport.go` Origin check; `registry` | Origin is compared as an exact string with no normalisation or validation of configured entries (trailing slash, case). Fail-closed, so no exposure. Separately, `mcp_client_sources.removed_at` and a revoked `revoked_at` value remain directly UPDATE-able (only un-revoke is blocked). | bubbles.docs (state the exact form); accepted otherwise |
+| F-109-AUD2-09 | accepted residual (design 11.3, 11.5) | `transport.go` `rateLimiter` | The bucket is per process. Memory: one slice of at most `limit` timestamps per registered client id, never evicted; bounded by operator-registered clients because only requests that pass gate 1 are counted, so an unauthenticated sender cannot grow it. An authenticated client over the limit still costs one registry read per request (gate 1b precedes the limiter by design). The 429 is decided before the body is read (code, not unit-pinned: F-109-AUD2-02). | none |
+| F-109-AUD2-10 | low (process) | invocation binding | `validate-packet` could not run without a session-control file (same as F-109-AUD-17). | orchestrator |
+
+Checks that passed with no finding: recall SQL has no `content_raw` in predicate or ORDER BY and the `tsvector` expression is textually identical to index `idx_artifacts_recall_tsv` (`title` is `NOT NULL`, `COALESCE(summary, '')`); the source predicate sits in the WHERE before ORDER BY and LIMIT in recall, records, graph neighbours and topic artifacts; limiter is keyed by `cred.ClientID` (never IP, header or body text); Origin is refused before `Verify` and before any body read, with no detail and no challenge, and a request without Origin is unaffected; gate-1 label cardinality is closed at six; SST keys are read with no default in `config.sh` (`required_value`, `${VAR:?}`), `wiring_mcp.go` (`requiredPositiveInt`, `requiredStringList`, `[]` explicit) and the runtime refuses to start otherwise; `docs/API.md` Request-limits section matches the code for Origin (403, before credential), rate limit (429, `Retry-After`, no ledger row), oversize body (200 / -32600 / null id), batch (-32700), withheld aggregates and the recall bound; `docs/Operations.md` metric rows match `metrics/mcp.go`; `docs/Development.md` lists migration 070 accurately.
+
+### Per-scope verdicts
+
+| Scope | Verdict | Basis |
+|---|---|---|
+| 01 Foundation | SHIP_WITH_NOTES | AUD-06, -11, -14, -15 closed with mutation evidence; notes: F-109-AUD2-02, -03, -08, -09. |
+| 02 context toolset | SHIP_WITH_NOTES | AUD-03 (context tools) and AUD-04 closed; note F-109-AUD2-06. |
+| 03 memory-read | SHIP_WITH_NOTES | D2 conformance restored (AUD-02 closed). F-109-AUD2-01 is a required fix before certification because the documented bound is defeated. |
+| 04 person-context | SHIP_WITH_NOTES | AUD-03, -13 closed; notes F-109-AUD2-06, -07. |
+| 05 graph-read | SHIP_WITH_NOTES | AUD-03 closed; note F-109-AUD2-07. |
+| 06 hospitality-read | BLOCKED | BUG-019-003 unchanged; not re-audited. |
+| 07 docs, config, flags | SHIP_WITH_NOTES | AUD-05, -08, -09 closed; notes F-109-AUD2-04, -05, -08. |
+| 08 operator surface | BLOCKED | F-109-AUD-01 (four open DoD items) unchanged. |
+| 09 flag-projection parity | SHIP | No production change; not affected by this round. |
+
+### Spot-Check Recommendations
+
+1. Padded recall query (F-109-AUD2-01): send a 1 MiB whitespace-padded query through a live `smackerel_recall` and watch statement time and the bytes the source receives; the unit proof here is a spy, not the database.
+2. `TP-05-07` and `TP-04-06` are integration-level proofs of withheld aggregates (unit mutation ME survives by design): re-run one of them against the live stack and read the JSON, not the test verdict.
+3. Migration 070 on a large corpus: index creation takes a write lock on `artifacts`; confirm the maintenance-window note is followed before deploy.
+4. F-109-AUD2-06: on a disposable client, remove its only source and run `client effective` to see the tool list widen.
+5. Evidence blocks labelled `Claim Source: interpreted` were not found in the audit-round sections; the host `go test` output in this section is supplementary and not a repo lane.
+
+## RESULT-ENVELOPE
+
+```json
+{
+  "agent": "bubbles.audit",
+  "roleClass": "certification",
+  "outcome": "route_required",
+  "featureDir": "specs/109-mcp-knowledge-server",
+  "scopeIds": ["01","02","03","04","05","07","08","09"],
+  "dodItems": [],
+  "scenarioIds": [],
+  "artifactsCreated": [],
+  "artifactsUpdated": ["report.md"],
+  "evidenceRefs": ["report.md#bubbles-audit-re-audit-2027-01-02-head-d6da6a81-scopes-01-05-07-08-09-06-blocked"],
+  "nextRequiredOwner": "bubbles.implement",
+  "packetRef": "F-109-AUD-01,F-109-AUD2-01",
+  "blockedReason": null
+}
+```
+
+## ROUTE-REQUIRED
+
+- F-109-AUD-01 (Scope 08 four open DoD items), F-109-AUD2-01, F-109-AUD2-03: bubbles.implement
+- F-109-AUD2-01 (adversarial test), F-109-AUD2-02: bubbles.test
+- F-109-AUD2-04, -05, -08: bubbles.docs
+- F-109-AUD2-06, -07: bubbles.design (ratify or require a guard / scope), then bubbles.implement
+- F-109-AUD2-10 (and F-109-AUD-17): orchestrator
+
 ## Discovered Issues
 
 | Date | Item | Disposition | Reference |
