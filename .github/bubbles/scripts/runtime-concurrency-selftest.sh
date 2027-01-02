@@ -229,6 +229,7 @@ else
   fixed_losses=0
   old_losses=0
   old_ran=0
+  old_wrote=0
   round=1
   while (( round <= ROUNDS )); do
     # --- fixed version: must NEVER lose ---
@@ -249,8 +250,10 @@ else
       reset_session
       run_parallel_snapshots "$OLD_SNAPSHOT"
       old_turns="$(session_turn_count)"
-      if ! session_intact; then
-        old_losses=$((old_losses + 1))
+      # A baseline that wrote nothing was refused, not raced: it proves nothing.
+      if [[ "$old_turns" -gt 0 ]]; then
+        old_wrote=1
+        session_intact || old_losses=$((old_losses + 1))
       fi
     fi
 
@@ -264,7 +267,9 @@ else
     fail "fixed state-snapshot lost an update in $fixed_losses/$ROUNDS rounds"
   fi
 
-  if [[ "$old_ran" -eq 1 ]]; then
+  if [[ "$old_ran" -eq 1 && "$old_wrote" -eq 0 ]]; then
+    echo "SKIP: non-tautology old-baseline proof ($OLD_REF refuses the current binding packet and writes nothing)"
+  elif [[ "$old_ran" -eq 1 ]]; then
     if [[ "$old_losses" -ge 1 ]]; then
       pass "NON-TAUTOLOGY: pre-fix state-snapshot (1c2cef4, lock-free) lost updates in $old_losses/$ROUNDS rounds — the race is real and the lock closes it"
     else

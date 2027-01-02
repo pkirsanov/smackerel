@@ -109,8 +109,12 @@ REPO_ROOT="$(cd "$SPEC_DIR" && git rev-parse --show-toplevel 2>/dev/null || true
 REFERENCE_PROJECTION_FILE=""
 cleanup_reference_projection() {
     local original_status=$?
-    if [[ -n "$REFERENCE_PROJECTION_FILE" && -e "$REFERENCE_PROJECTION_FILE" \
-            && -e /dev/fd/9 && "$REFERENCE_PROJECTION_FILE" -ef /dev/fd/9 ]]; then
+    # Compare by fstat: on macOS `-ef /dev/fd/9` is false for the very same file.
+    if [[ -n "$REFERENCE_PROJECTION_FILE" && -e "$REFERENCE_PROJECTION_FILE" ]] &&
+        python3 -c 'import os, sys
+held, named = os.fstat(9), os.lstat(sys.argv[1])
+sys.exit((held.st_dev, held.st_ino) != (named.st_dev, named.st_ino))' \
+            "$REFERENCE_PROJECTION_FILE" 2>/dev/null; then
         rm -f -- "$REFERENCE_PROJECTION_FILE" || true
     fi
     exec 9>&-
