@@ -11,6 +11,7 @@ package mcp_e2e
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -64,6 +65,11 @@ func specFromLegacy(scopes []string) mcptest.ClientSpec {
 			spec.Toolsets = append(spec.Toolsets, capability.ToolsetGraphRead)
 		case "mcp:hospitality-read":
 			spec.Toolsets = append(spec.Toolsets, capability.ToolsetHospitalityRead)
+		default:
+			// "mcp:source:<id>" narrows the client to a source allow-list row.
+			if id, ok := strings.CutPrefix(s, "mcp:source:"); ok && id != "" {
+				spec = spec.OnlySources(append(append([]string(nil), spec.Sources...), id)...)
+			}
 		}
 	}
 	return spec

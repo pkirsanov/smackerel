@@ -68,8 +68,8 @@ func newMCPCtxStack(t *testing.T) mcpCtxStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := transport.New(transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return manifest },
-		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16})
+	srv, err := transport.New(mcpWithSSTBounds(t, transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return manifest },
+		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,6 +229,96 @@ func TestMCPContext_UngrantedAndNonexistentByteIdentical_TP_02_04(t *testing.T) 
 	for _, o := range outcomes {
 		if o != "unauthorized-toolset" {
 			t.Fatalf("ledger outcome %q, want unauthorized-toolset", o)
+		}
+	}
+}
+
+// toolNames returns the names in a tools/list response.
+func (s mcpCtxStack) toolNames(t *testing.T, tok string) map[string]bool {
+	t.Helper()
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
+	r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+	r.Header.Set("Authorization", "Bearer "+tok)
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.srv.ServeHTTP(w, r)
+	var out struct {
+		Result struct {
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatalf("tools/list: %v %s", err, w.Body)
+	}
+	names := map[string]bool{}
+	for _, tl := range out.Result.Tools {
+		names[tl.Name] = true
+	}
+	return names
+}
+
+// TP-02-08 (F-109-AUD-03) — clients restricted to a source (one holding the
+// source with artifacts, one holding a source that matches nothing) are offered
+// neither smackerel_daily_brief nor smackerel_active_topics; a direct call is
+// byte-identical to a call of a name that never existed, carries no challenge,
+// and is ledgered as a closed-vocabulary unauthorized-toolset denial; the
+// unrestricted client still sees and is served both. Mutation: dropping the
+// DerivedAcrossSources predicate from Gate2 turns the restricted half red.
+func TestMCPContext_DerivedToolsNotOfferedToSourceRestrictedClients_TP_02_08(t *testing.T) {
+	s := newMCPCtxStack(t)
+	x := strings.ReplaceAll(time.Now().UTC().Format("150405.000000000"), ".", "")
+	_, free := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0208-free-"+x, mcptest.Local(capability.ToolsetContext))
+	rid1, r1 := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0208-s-"+x, mcptest.Local(capability.ToolsetContext).OnlySources("tp0208-src-"+x))
+	rid2, r2 := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0208-empty-"+x, mcptest.Local(capability.ToolsetContext).OnlySources("tp0208-no-such-source-"+x))
+
+	fl := s.toolNames(t, free)
+	if !fl["smackerel_daily_brief"] || !fl["smackerel_active_topics"] || !fl["smackerel_server_context"] {
+		t.Fatalf("the unrestricted client must still see all context tools: %v", fl)
+	}
+	s.structured(t, s.call(t, free, 1, "smackerel_daily_brief"))
+	s.structured(t, s.call(t, free, 2, "smackerel_active_topics"))
+
+	for name, c := range map[string]struct{ id, tok string }{"restricted": {rid1, r1}, "restricted to a source matching nothing": {rid2, r2}} {
+		l := s.toolNames(t, c.tok)
+		if l["smackerel_daily_brief"] || l["smackerel_active_topics"] {
+			t.Errorf("%s: tools/list offers a derived tool: %v", name, l)
+		}
+		if !l["smackerel_server_context"] {
+			t.Errorf("%s: server_context must remain offered (it is not a derived aggregate): %v", name, l)
+		}
+		for i, tool := range []string{"smackerel_daily_brief", "smackerel_active_topics"} {
+			direct := s.call(t, c.tok, 10+i, tool)
+			ghost := s.call(t, c.tok, 10+i, "totally.nonexistent.tp0208")
+			if string(direct) != string(ghost) {
+				t.Errorf("%s calling %s is distinguishable from a nonexistent tool:\n%s\n%s", name, tool, direct, ghost)
+			}
+			if !strings.Contains(string(direct), `"code":-32601`) || strings.Contains(string(direct), "result") {
+				t.Errorf("%s calling %s: not a bare method-not-found: %s", name, tool, direct)
+			}
+		}
+		// Ledger: each refusal is one closed-vocabulary row (outcome and
+		// denial_reason both unauthorized-toolset), the same as an ungranted
+		// toolset, and nothing in the row distinguishes a derived tool from a
+		// never-granted one.
+		rows, err := s.pool.Query(context.Background(), `SELECT outcome, denial_reason FROM mcp_audit_ledger WHERE client_id = $1 ORDER BY ts`, c.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for rows.Next() {
+			var o string
+			var d *string
+			_ = rows.Scan(&o, &d)
+			n++
+			if o != "unauthorized-toolset" || d == nil || *d != "unauthorized-toolset" {
+				t.Errorf("%s: ledger row outcome=%q denial_reason=%v, want unauthorized-toolset in both", name, o, d)
+			}
+		}
+		rows.Close()
+		if n != 4 {
+			t.Errorf("%s: %d ledger rows, want 4 (two direct calls, two ghost calls)", name, n)
 		}
 	}
 }

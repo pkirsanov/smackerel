@@ -86,7 +86,7 @@ func TestMCPDocsEqualServedSet_TP_07_04(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mm, err := capability.MemoryManifest(capability.MemoryDeps{Memory: mem, RecallLimit: 3, ToolTimeout: 10 * time.Second})
+	mm, err := capability.MemoryManifest(capability.MemoryDeps{QueryMaxChars: mcpRecallQueryMaxChars(t), Memory: mem, RecallLimit: 3, ToolTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestMCPDocsEqualServedSet_TP_07_04(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pm, err := capability.PersonManifest(capability.PersonDeps{People: people, ToolTimeout: 10 * time.Second})
+	pm, err := capability.PersonManifest(capability.PersonDeps{CandidateLimit: 5, People: people, ToolTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func TestMCPDocsEqualServedSet_TP_07_04(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := transport.New(transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return manifest },
-		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16})
+	srv, err := transport.New(mcpWithSSTBounds(t, transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return manifest },
+		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16}))
 	if err != nil {
 		t.Fatal(err)
 	}

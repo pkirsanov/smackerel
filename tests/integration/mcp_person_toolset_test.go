@@ -54,7 +54,7 @@ func newMCPPersonStack(t *testing.T) mcpPersonStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pm, err := capability.PersonManifest(capability.PersonDeps{People: people, ToolTimeout: 10 * time.Second})
+	pm, err := capability.PersonManifest(capability.PersonDeps{CandidateLimit: 5, People: people, ToolTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +62,8 @@ func newMCPPersonStack(t *testing.T) mcpPersonStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := transport.New(transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return pm },
-		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16})
+	srv, err := transport.New(mcpWithSSTBounds(t, transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return pm },
+		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,5 +221,146 @@ func TestMCPPerson_RealServiceOutputVariesWithData_TP_04_03(t *testing.T) {
 	}
 	if o := s.outcomes(t, other); len(o) != 2 || o[0] != "unauthorized-toolset" || o[1] != "unauthorized-toolset" {
 		t.Fatalf("ungranted ledger = %v", o)
+	}
+}
+
+// seedPersonArtifact inserts an artifact in a source and an artifact->person edge.
+func seedPersonArtifact(t *testing.T, s mcpPersonStack, id, source, person, x string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO artifacts (id, artifact_type, title, summary, content_raw, content_hash, source_id, entities, topics, processing_status, created_at, updated_at)
+		VALUES ($1,'note','Title '||$1,'summary','raw',$2,$3,'{}'::jsonb,'[]'::jsonb,'processed',NOW(),NOW())`, id, "hash-"+id, source); err != nil {
+		t.Fatalf("seed artifact: %v", err)
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO edges (id, src_type, src_id, dst_type, dst_id, edge_type) VALUES ($1,'artifact',$2,'person',$3,'mentions')`, "edge-"+id, id, person); err != nil {
+		t.Fatalf("seed edge: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = s.pool.Exec(ctx, `DELETE FROM edges WHERE id = $1`, "edge-"+id)
+		_, _ = s.pool.Exec(ctx, `DELETE FROM artifacts WHERE id = $1`, id)
+	})
+}
+
+// TP-04-06 (F-109-AUD-03) — a person linked to artifacts in two sources. A
+// client restricted to source S gets artifact_count equal to the S-linked count
+// (never S+T), interaction_count and last_interaction as JSON null, and
+// aggregates_withheld true; a client restricted to T gets the T count; an
+// unrestricted client gets the full values, so the test cannot pass by always
+// withholding. Mutation: removing the artifacts join/predicate from personSQL
+// makes the restricted count S+T and turns this red.
+func TestMCPPerson_SourceRestrictedCountScopedAggregatesWithheld_TP_04_06(t *testing.T) {
+	s := newMCPPersonStack(t)
+	ctx := context.Background()
+	x := strings.ReplaceAll(time.Now().UTC().Format("150405.000000000"), ".", "")
+	srcS, srcT := "tp0406-src-s-"+x, "tp0406-src-t-"+x
+	p := "tp0406-person-" + x
+	if _, err := s.pool.Exec(ctx, `INSERT INTO people (id, name, organization, interaction_count, last_interaction) VALUES ($1,$2,'Org',7,'2026-06-01T10:00:00Z')`, p, "Person Tp0406 "+x); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.pool.Exec(ctx, `DELETE FROM people WHERE id = $1`, p) })
+	seedPersonArtifact(t, s, "tp0406-s1-"+x, srcS, p, x)
+	seedPersonArtifact(t, s, "tp0406-s2-"+x, srcS, p, x)
+	seedPersonArtifact(t, s, "tp0406-t1-"+x, srcT, p, x)
+
+	_, free := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0406-free-"+x, mcptest.Local(capability.ToolsetPersonContext))
+	_, onlyS := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0406-s-"+x, mcptest.Local(capability.ToolsetPersonContext).OnlySources(srcS))
+	_, onlyT := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0406-t-"+x, mcptest.Local(capability.ToolsetPersonContext).OnlySources(srcT))
+
+	get := func(tok string, id int) (map[string]any, []byte) {
+		out, raw := s.person(t, tok, id, map[string]any{"person_id": p})
+		pp, _ := out["person"].(map[string]any)
+		if out["found"] != true || out["status"] != "found" || pp == nil {
+			t.Fatalf("person not found: %s", raw)
+		}
+		return pp, raw
+	}
+	full, _ := get(free, 1)
+	if full["artifact_count"] != float64(3) || full["interaction_count"] != float64(7) || full["last_interaction"] != "2026-06-01T10:00:00Z" || full["aggregates_withheld"] != false {
+		t.Fatalf("unrestricted person lost its full values: %v", full)
+	}
+	for name, c := range map[string]struct {
+		tok   string
+		count float64
+	}{"S": {onlyS, 2}, "T": {onlyT, 1}} {
+		pp, raw := get(c.tok, 2)
+		if pp["artifact_count"] != c.count {
+			t.Errorf("restricted to %s: artifact_count = %v, want %v (never the S+T total 3): %s", name, pp["artifact_count"], c.count, raw)
+		}
+		if v, present := pp["interaction_count"]; !present || v != nil {
+			t.Errorf("restricted to %s: interaction_count = %v (present=%v), want JSON null", name, v, present)
+		}
+		if v, present := pp["last_interaction"]; !present || v != nil {
+			t.Errorf("restricted to %s: last_interaction = %v (present=%v), want JSON null", name, v, present)
+		}
+		if pp["aggregates_withheld"] != true {
+			t.Errorf("restricted to %s: aggregates_withheld = %v, want true", name, pp["aggregates_withheld"])
+		}
+		if strings.Contains(string(raw), "2026-06-01") {
+			t.Errorf("restricted response carries the stored last_interaction: %s", raw)
+		}
+	}
+}
+
+// TP-04-07 (F-109-AUD-13) — two people whose names differ only in case. A name
+// lookup is `ambiguous` with both ids and exactly the three candidate fields
+// (and no person object); a unique name is `found`; an id lookup is never
+// ambiguous. Mutation: the old `ORDER BY p.id LIMIT 1` returned the lowest id
+// silently and turns this red.
+func TestMCPPerson_AmbiguousNameIsReportedNotGuessed_TP_04_07(t *testing.T) {
+	s := newMCPPersonStack(t)
+	ctx := context.Background()
+	x := strings.ReplaceAll(time.Now().UTC().Format("150405.000000000"), ".", "")
+	lo, hi := "tp0407-a-"+x, "tp0407-b-"+x
+	nameA, nameB := "Robin Tp0407 "+x, "ROBIN TP0407 "+x
+	uniq, uniqName := "tp0407-u-"+x, "Unique Tp0407 "+x
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO people (id, name, organization, email, notes, interaction_count) VALUES
+		($1,$2,'Org A','a@example.test','PRIVATE-A',3), ($3,$4,'Org B','b@example.test','PRIVATE-B',9), ($5,$6,'Org U','u@example.test','PRIVATE-U',1)`,
+		lo, nameA, hi, nameB, uniq, uniqName); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.pool.Exec(ctx, `DELETE FROM people WHERE id = ANY($1)`, []string{lo, hi, uniq}) })
+	_, tok := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0407-"+x, mcptest.Local(capability.ToolsetPersonContext))
+
+	amb, raw := s.person(t, tok, 1, map[string]any{"name": strings.ToLower(nameA)})
+	if amb["status"] != "ambiguous" || amb["found"] != false {
+		t.Fatalf("a name matching two people must be ambiguous: %s", raw)
+	}
+	if _, has := amb["person"]; has {
+		t.Fatalf("an ambiguous result carries a person object: %s", raw)
+	}
+	cands, _ := amb["candidates"].([]any)
+	if len(cands) != 2 {
+		t.Fatalf("want 2 candidates, got %v", cands)
+	}
+	ids := map[string]string{}
+	for _, c := range cands {
+		m := c.(map[string]any)
+		if len(m) != 3 {
+			t.Fatalf("a candidate carries %d fields, want exactly 3: %v", len(m), m)
+		}
+		ids[m["person_id"].(string)] = m["organization"].(string)
+	}
+	if ids[lo] != "Org A" || ids[hi] != "Org B" {
+		t.Fatalf("candidates are not both seeded people: %v", ids)
+	}
+	for _, leak := range []string{"@example.test", "PRIVATE-", "interaction_count", "artifact_count"} {
+		if strings.Contains(string(raw), leak) {
+			t.Fatalf("ambiguous response carries %q: %s", leak, raw)
+		}
+	}
+
+	u, _ := s.person(t, tok, 2, map[string]any{"name": strings.ToUpper(uniqName)})
+	if u["status"] != "found" || u["found"] != true {
+		t.Fatalf("a unique name must be found: %v", u)
+	}
+	byID, _ := s.person(t, tok, 3, map[string]any{"person_id": hi})
+	if byID["status"] != "found" || byID["person"].(map[string]any)["person_id"] != hi {
+		t.Fatalf("an id lookup must never be ambiguous and must return that person: %v", byID)
+	}
+	miss, _ := s.person(t, tok, 4, map[string]any{"name": "Nobody Tp0407 " + x})
+	if miss["status"] != "not-found" || miss["found"] != false {
+		t.Fatalf("unknown name: %v", miss)
 	}
 }

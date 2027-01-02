@@ -55,7 +55,7 @@ func newMCPGraphStack(t *testing.T, graphLimit int) mcpGraphStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mm, err := capability.MemoryManifest(capability.MemoryDeps{RecallLimit: 3, ToolTimeout: 10 * time.Second})
+	mm, err := capability.MemoryManifest(capability.MemoryDeps{QueryMaxChars: mcpRecallQueryMaxChars(t), RecallLimit: 3, ToolTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func newMCPGraphStack(t *testing.T, graphLimit int) mcpGraphStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pm, err := capability.PersonManifest(capability.PersonDeps{People: people, ToolTimeout: 10 * time.Second})
+	pm, err := capability.PersonManifest(capability.PersonDeps{CandidateLimit: 5, People: people, ToolTimeout: 10 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,8 +83,8 @@ func newMCPGraphStack(t *testing.T, graphLimit int) mcpGraphStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := transport.New(transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return manifest },
-		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16})
+	srv, err := transport.New(mcpWithSSTBounds(t, transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return manifest },
+		Audit: w, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,5 +328,37 @@ func TestMCPGraph_RealOutputAndOneScopeChallenge_TP_05_03(t *testing.T) {
 	// TP-05-06: the denial_reason column is non-null and carries the same closed token.
 	if d := s.denialReasons(t, other); len(d) != 2 || d[0] == nil || d[1] == nil || *d[0] != "unauthorized-toolset" || *d[1] != "unauthorized-toolset" {
 		t.Fatalf("gate-2 ledger denial_reason = %v, want two non-null unauthorized-toolset", d)
+	}
+}
+
+// TP-05-07 (F-109-AUD-03) — a topic linked to artifacts in sources S and T. A
+// client restricted to S gets capture_count_30d as JSON null with
+// aggregates_withheld true and only S's artifact; an unrestricted client gets
+// the stored value (3) and both artifacts, so the test cannot pass by always
+// withholding.
+func TestMCPGraph_SourceRestrictedTopicWithholdsCaptureCount_TP_05_07(t *testing.T) {
+	s := newMCPGraphStack(t, 10)
+	x := strings.ReplaceAll(time.Now().UTC().Format("150405.000000000"), ".", "")
+	topic, _, _, artB, _ := seedGraph(t, s.pool, x)
+
+	_, free := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0507-free-"+x, mcptest.Local(capability.ToolsetGraphRead))
+	_, onlyB := s.fx.MintClient(t, mcpProvisioner(s.pool), "tp0507-b-"+x, mcptest.Local(capability.ToolsetGraphRead).OnlySources("tp0503-src-b-"+x))
+
+	fullOut, _ := s.call(t, free, 1, "smackerel_graph_topic", map[string]any{"topic_id": topic})
+	ft := fullOut["topic"].(map[string]any)
+	if ft["capture_count_30d"] != float64(3) || ft["aggregates_withheld"] != false || len(ft["artifacts"].([]any)) != 2 {
+		t.Fatalf("unrestricted topic lost its stored count or artifacts: %v", ft)
+	}
+	rOut, raw := s.call(t, onlyB, 2, "smackerel_graph_topic", map[string]any{"topic_id": topic})
+	rt := rOut["topic"].(map[string]any)
+	if v, present := rt["capture_count_30d"]; !present || v != nil {
+		t.Fatalf("restricted capture_count_30d = %v (present=%v), want JSON null: %s", v, present, raw)
+	}
+	if rt["aggregates_withheld"] != true {
+		t.Fatalf("aggregates_withheld = %v, want true", rt["aggregates_withheld"])
+	}
+	arts := rt["artifacts"].([]any)
+	if len(arts) != 1 || arts[0].(map[string]any)["artifact_id"] != artB {
+		t.Fatalf("restricted artifacts = %v, want only %s", arts, artB)
 	}
 }

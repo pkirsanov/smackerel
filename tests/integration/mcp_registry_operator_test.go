@@ -216,8 +216,8 @@ func TestMCPRegistry_Gate1bPerRequestAndOutage_TP_08_03_TP_08_09(t *testing.T) {
 	// Over HTTP: the same outage through the real transport is a 503 with no
 	// WWW-Authenticate challenge, and no tool runs.
 	dw := mustWriter(t, s.pool)
-	srv, err := transport.New(transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return nil },
-		Audit: dw, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16})
+	srv, err := transport.New(mcpWithSSTBounds(t, transport.Config{Verifier: v, Manifest: func() []capability.Descriptor { return nil },
+		Audit: dw, ServerName: "smackerel", ServerVersion: "integration", MaxRequestBytes: 1 << 16}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,4 +378,116 @@ func mustWriter(t *testing.T, pool *pgxpool.Pool) *audit.Writer {
 		t.Fatal(err)
 	}
 	return w
+}
+
+// TP-08-12 (F-109-AUD-10) — migration 070 against the real Postgres.
+//   - each of the three registry tables rejects TRUNCATE (the trigger exists and
+//     fires; mcp_clients is exercised through the CASCADE form because the other
+//     two reference it) and no row is lost;
+//   - a grant's revoked_at cannot go from non-NULL back to NULL, while the
+//     legitimate revoke (NULL to non-NULL) and a re-grant as a NEW row succeed;
+//   - mcp_audit_ledger_client_idx and the two artifacts indexes exist, and the
+//     operator's per-client ledger read uses the client index.
+//
+// Mutation: dropping any one of the triggers turns its assertion red.
+func TestMCPRegistry_Migration070HardeningAndIndexes_TP_08_12(t *testing.T) {
+	s := newOpStack(t)
+	ctx := context.Background()
+	x := strings.ReplaceAll(time.Now().UTC().Format("150405.000000000"), ".", "")
+
+	for _, idx := range []string{"mcp_audit_ledger_client_idx", "idx_artifacts_summary_trgm", "idx_artifacts_recall_tsv"} {
+		var n int
+		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM pg_indexes WHERE indexname = $1`, idx).Scan(&n); err != nil || n != 1 {
+			t.Errorf("index %s exists %d times (err %v)", idx, n, err)
+		}
+	}
+
+	// Seed one client, one grant and one source so TRUNCATE has something to lose.
+	cid, gid := "mcpc_tp0812_"+x, "tp0812-grant-"+x
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mcp_clients (client_id, display_name, inference_locality, requested_toolsets, state, registered_at, registered_by)
+		VALUES ($1,$2,'local-inference','{}','registered',now(),'tp0812')`, cid, "tp0812 "+x); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mcp_client_grants (grant_id, client_id, kind, value, granted_at, granted_by) VALUES ($1,$2,'toolset','context',now(),'tp0812')`, gid, cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mcp_client_sources (client_id, source_id, added_at, added_by) VALUES ($1,'tp0812-src',now(),'tp0812')`, cid); err != nil {
+		t.Fatal(err)
+	}
+	count := func() (c, g, so int) {
+		_ = s.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM mcp_clients), (SELECT count(*) FROM mcp_client_grants), (SELECT count(*) FROM mcp_client_sources)`).Scan(&c, &g, &so)
+		return
+	}
+	c0, g0, s0 := count()
+
+	for _, tbl := range []string{"mcp_clients", "mcp_client_grants", "mcp_client_sources"} {
+		var n int
+		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM pg_trigger WHERE tgrelid = $1::regclass AND tgname = $2 AND tgenabled = 'O' AND (tgtype & 32) = 32`, tbl, tbl+"_reject_truncate").Scan(&n); err != nil || n != 1 {
+			t.Errorf("%s has no enabled BEFORE TRUNCATE trigger %s_reject_truncate (count %d, err %v)", tbl, tbl, n, err)
+		}
+	}
+	for name, stmt := range map[string]string{
+		"mcp_client_grants":   `TRUNCATE mcp_client_grants`,
+		"mcp_client_sources":  `TRUNCATE mcp_client_sources`,
+		"mcp_clients cascade": `TRUNCATE mcp_clients CASCADE`,
+	} {
+		_, err := s.pool.Exec(ctx, stmt)
+		if err == nil {
+			t.Errorf("%s: TRUNCATE succeeded; the registry is not history-keeping", name)
+		} else if !strings.Contains(err.Error(), "history-keeping") {
+			t.Errorf("%s: TRUNCATE refused for the wrong reason: %v", name, err)
+		}
+	}
+	if c1, g1, s1 := count(); c1 != c0 || g1 != g0 || s1 != s0 {
+		t.Fatalf("rows changed under rejected TRUNCATE: clients %d->%d grants %d->%d sources %d->%d", c0, c1, g0, g1, s0, s1)
+	}
+
+	// Revocation is terminal for a grant row.
+	if _, err := s.pool.Exec(ctx, `UPDATE mcp_client_grants SET revoked_at = now(), revoked_by = 'tp0812' WHERE grant_id = $1`, gid); err != nil {
+		t.Fatalf("the legitimate revoke (NULL to non-NULL) was refused: %v", err)
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE mcp_client_grants SET revoked_at = NULL, revoked_by = NULL WHERE grant_id = $1`, gid)
+	if err == nil {
+		t.Fatal("un-revoking a grant (revoked_at non-NULL to NULL) succeeded")
+	} else if !strings.Contains(err.Error(), "un-revoked") {
+		t.Fatalf("un-revoke refused for the wrong reason: %v", err)
+	}
+	var stillRevoked bool
+	_ = s.pool.QueryRow(ctx, `SELECT revoked_at IS NOT NULL FROM mcp_client_grants WHERE grant_id = $1`, gid).Scan(&stillRevoked)
+	if !stillRevoked {
+		t.Fatal("the grant is no longer revoked after the rejected un-revoke")
+	}
+	// A re-grant is a NEW row and succeeds (history kept).
+	if _, err := s.pool.Exec(ctx, `INSERT INTO mcp_client_grants (grant_id, client_id, kind, value, granted_at, granted_by) VALUES ($1,$2,'toolset','context',now(),'tp0812')`, gid+"-b", cid); err != nil {
+		t.Fatalf("a re-grant as a new row was refused: %v", err)
+	}
+	var total int
+	_ = s.pool.QueryRow(ctx, `SELECT count(*) FROM mcp_client_grants WHERE client_id = $1`, cid).Scan(&total)
+	if total != 2 {
+		t.Fatalf("history not kept: %d grant rows, want 2", total)
+	}
+
+	// The operator's per-client ledger read uses the client index.
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := tx.Query(ctx, "EXPLAIN "+registry.ClientActivityStatement(), cid)
+	if err != nil {
+		t.Fatalf("EXPLAIN: %v", err)
+	}
+	var plan strings.Builder
+	for rows.Next() {
+		var line string
+		_ = rows.Scan(&line)
+		plan.WriteString(line + "\n")
+	}
+	rows.Close()
+	if !strings.Contains(plan.String(), "mcp_audit_ledger_client_idx") {
+		t.Errorf("the per-client ledger read does not use mcp_audit_ledger_client_idx:\n%s", plan.String())
+	}
 }

@@ -298,3 +298,66 @@ func TestE2E_MCP_MemoryReadRegression_TP_03_09(t *testing.T) {
 		t.Fatalf("raw_content_blocked_total = %s", v)
 	}
 }
+
+// TP-03-14 (F-109-AUD-02, e2e-api) — the content_raw canary over the LIVE /mcp
+// mount. A token that appears only in one artifact's raw body returns the same
+// no-match result as a token that exists nowhere: a success (not an error), the
+// empty `results` array and the provenance fields, with no distinguishable
+// shape. A control artifact carrying the token in its summary IS returned, so an
+// empty corpus or a broken recall path cannot pass this test.
+func TestE2E_MCP_ContentRawCanaryReturnsNoMatchEnvelope_TP_03_14(t *testing.T) {
+	l := newLive(t)
+	pool := e2ePool(t)
+	x := e2eSuffix()
+	const canary = "zq9-canary-7f3"
+	seedArtifact(t, pool, "tp0314-a-"+x, "e2e-tp0314-a", "Alpha relic "+x, "plain summary "+x, "raw body carrying "+canary+" only here")
+	seedArtifact(t, pool, "tp0314-b-"+x, "e2e-tp0314-b", "Beta relic "+x, "summary carrying "+canary+" control "+x, "unrelated raw body")
+	client := "tp0314-" + x
+	tok := l.mint(t, client, l.audience, "mcp:memory-read", "mcp:data-corpus")
+
+	ids := func(c memCall) []string {
+		t.Helper()
+		if c.isError || c.sc == nil || c.rpcErr != nil {
+			t.Fatalf("not a successful recall result: %s", c.body)
+		}
+		res, _ := c.sc["results"].([]any)
+		out := []string{}
+		for _, r := range res {
+			out = append(out, r.(map[string]any)["artifact_id"].(string))
+		}
+		return out
+	}
+	trace := regexp.MustCompile(`"trace_token":"[^"]*"`)
+	norm := func(b []byte) string { return trace.ReplaceAllString(string(b), `"trace_token":""`) }
+
+	// Control: the summary-borne token is found.
+	gotB := false
+	for _, id := range ids(l.callTool(t, tok, "smackerel_recall", map[string]any{"query": canary})) {
+		gotB = gotB || id == "tp0314-b-"+x
+	}
+	if !gotB {
+		t.Fatal("control artifact (token in summary) was not returned: recall is not exercised")
+	}
+	// Probes: none may return artifact A.
+	for _, q := range []string{canary, "nary", "zq9-can", "zq9%7f3", `"` + canary + `"`, "zq9 -other"} {
+		for _, id := range ids(l.callTool(t, tok, "smackerel_recall", map[string]any{"query": q})) {
+			if id == "tp0314-a-"+x {
+				t.Errorf("query %q returned the artifact whose canary exists only in content_raw", q)
+			}
+		}
+	}
+	// A client restricted to A's source sees the no-match envelope, identical to
+	// a token that exists nowhere.
+	rtok := l.mint(t, client+"-r", l.audience, "mcp:memory-read", "mcp:data-corpus", "mcp:source:e2e-tp0314-a")
+	canaryCall := l.callTool(t, rtok, "smackerel_recall", map[string]any{"query": canary})
+	ghostCall := l.callTool(t, rtok, "smackerel_recall", map[string]any{"query": "zq9-nowhere-qjvk"})
+	if len(ids(canaryCall)) != 0 || len(ids(ghostCall)) != 0 {
+		t.Fatalf("restricted-to-A results are not empty: %s / %s", canaryCall.body, ghostCall.body)
+	}
+	if norm(canaryCall.body) != norm(ghostCall.body) {
+		t.Fatalf("the canary no-match response is distinguishable from a never-existing token:\n%s\n%s", canaryCall.body, ghostCall.body)
+	}
+	if _, present := canaryCall.sc["results"]; !present {
+		t.Fatalf("the no-match result must carry an explicit empty results array: %s", canaryCall.body)
+	}
+}
